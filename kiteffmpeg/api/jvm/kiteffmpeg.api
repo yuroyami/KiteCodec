@@ -871,6 +871,8 @@ public final class io/github/yuroyami/kiteffmpeg/EncoderId$Companion {
 
 public final class io/github/yuroyami/kiteffmpeg/FFmpeg {
 	public static final field INSTANCE Lio/github/yuroyami/kiteffmpeg/FFmpeg;
+	public final fun addLogListener (Lio/github/yuroyami/kiteffmpeg/FFmpegLogLevel;Lio/github/yuroyami/kiteffmpeg/FFmpegLogSink;)Ljava/lang/AutoCloseable;
+	public static synthetic fun addLogListener$default (Lio/github/yuroyami/kiteffmpeg/FFmpeg;Lio/github/yuroyami/kiteffmpeg/FFmpegLogLevel;Lio/github/yuroyami/kiteffmpeg/FFmpegLogSink;ILjava/lang/Object;)Ljava/lang/AutoCloseable;
 	public final fun codecOf--6UJowQ (Ljava/lang/String;)Ljava/lang/String;
 	public final fun codecOf-9nzc0N0 (Ljava/lang/String;)Ljava/lang/String;
 	public final fun components (Lio/github/yuroyami/kiteffmpeg/FFmpegComponent;)Ljava/util/List;

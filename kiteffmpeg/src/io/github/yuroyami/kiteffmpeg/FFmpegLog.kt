@@ -20,7 +20,7 @@ public enum class FFmpegLogLevel(internal val code: Int) {
     }
 }
 
-/** Receives FFmpeg's own log lines, as installed with [FFmpeg.setLogSink]. */
+/** Receives FFmpeg's own log lines, as installed with [FFmpeg.setLogSink] or [FFmpeg.addLogListener]. */
 public fun interface FFmpegLogSink {
     /**
      * One line. [component] names what logged, such as `h264` or `mov,mp4,m4a,3gp,3g2,mj2`, and is

@@ -27,6 +27,9 @@ public actual object FFmpeg {
     public actual fun setLogSink(level: FFmpegLogLevel, sink: FFmpegLogSink?) {
     }
 
+    // No FFmpeg, so the listener never hears a line and closing it has nothing to remove.
+    public actual fun addLogListener(level: FFmpegLogLevel, listener: FFmpegLogSink): AutoCloseable = AutoCloseable {}
+
     public actual suspend fun createAsyncRuntime(): AsyncMediaRuntime =
         placeholderBackendUnavailable("Creating an asynchronous runtime")
 }

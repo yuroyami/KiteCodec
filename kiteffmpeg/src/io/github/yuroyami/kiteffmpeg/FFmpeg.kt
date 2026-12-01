@@ -75,6 +75,22 @@ public expect object FFmpeg {
     public fun setLogSink(level: FFmpegLogLevel = FFmpegLogLevel.Warning, sink: FFmpegLogSink?)
 
     /**
+     * Adds [listener] as a further receiver of FFmpeg's own log lines, beside the sink of
+     * [setLogSink]. Close the returned object to remove the listener.
+     *
+     * The listener gets the lines at [level] and more severe, whatever level the sink has. FFmpeg
+     * logs at the most verbose level that the sink or any listener asked for. [setLogSink] replaces
+     * only the sink: it never removes a listener, and a null sink leaves every listener receiving.
+     *
+     * A second close does nothing, and the listener may close its own registration from inside
+     * its callback. An exception from one receiver is dropped, and the other receivers still get
+     * the line. [listener] runs on the thread that logged, under the same rules as the sink of
+     * [setLogSink]. On the web the level also reaches a codec module that loads later. The
+     * placeholder backend has no FFmpeg and never calls [listener].
+     */
+    public fun addLogListener(level: FFmpegLogLevel = FFmpegLogLevel.Warning, listener: FFmpegLogSink): AutoCloseable
+
+    /**
      * Creates a runtime that reads media whose bytes may answer later, from an
      * [AsyncMediaByteSource]. The caller owns the runtime and closes it.
      *

@@ -3393,6 +3393,7 @@ final object io.github.yuroyami.kiteffmpeg/FFmpeg { // io.github.yuroyami.kiteff
     final val versions // io.github.yuroyami.kiteffmpeg/FFmpeg.versions|{}versions[0]
         final fun <get-versions>(): io.github.yuroyami.kiteffmpeg/Versions // io.github.yuroyami.kiteffmpeg/FFmpeg.versions.<get-versions>|<get-versions>(){}[0]
 
+    final fun addLogListener(io.github.yuroyami.kiteffmpeg/FFmpegLogLevel = ..., io.github.yuroyami.kiteffmpeg/FFmpegLogSink): kotlin/AutoCloseable // io.github.yuroyami.kiteffmpeg/FFmpeg.addLogListener|addLogListener(io.github.yuroyami.kiteffmpeg.FFmpegLogLevel;io.github.yuroyami.kiteffmpeg.FFmpegLogSink){}[0]
     final fun codecOf(io.github.yuroyami.kiteffmpeg/DecoderId): io.github.yuroyami.kiteffmpeg/CodecId? // io.github.yuroyami.kiteffmpeg/FFmpeg.codecOf|codecOf(io.github.yuroyami.kiteffmpeg.DecoderId){}[0]
     final fun codecOf(io.github.yuroyami.kiteffmpeg/EncoderId): io.github.yuroyami.kiteffmpeg/CodecId? // io.github.yuroyami.kiteffmpeg/FFmpeg.codecOf|codecOf(io.github.yuroyami.kiteffmpeg.EncoderId){}[0]
     final fun components(io.github.yuroyami.kiteffmpeg/FFmpegComponent): kotlin.collections/List<kotlin/String> // io.github.yuroyami.kiteffmpeg/FFmpeg.components|components(io.github.yuroyami.kiteffmpeg.FFmpegComponent){}[0]
