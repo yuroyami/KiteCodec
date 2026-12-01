@@ -174,6 +174,10 @@ Each line is something that bit someone. Delete a line when it stops being true.
 - C struct fields are read from JavaScript by byte offset, and those offsets come only from the
   committed generated layout file; a wrong offset reads the neighbouring field and answers
   something plausible.
+- Emscripten numbers its errno values as WASI does, so ENOENT is 44 on the web and 2 on every
+  other target. A C function that answers `AVERROR(ENOENT)` for a normal outcome reads as -2 on
+  native and -44 in a codec module, and a Kotlin comparison with one number then breaks on the web
+  only. Answer a fixed constant instead, as `KC_PACKET_NO_SIDE_DATA` does (#260).
 - `-fPIC` is meaningless for the web target and the compiler warns about it.
 - `runBlocking` does not exist on the web target because there is no thread to block, so a
   shared test written with it will not compile there; the fix is `runTest`, not moving the test
