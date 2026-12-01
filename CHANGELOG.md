@@ -26,6 +26,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   H.264 and HEVC encoders, as the iPhone tree does. The prebuilt tvOS trees come with the next
   binaries release. The tvOS targets have not played media yet.
 
+- `FFmpeg.addLogListener` adds a receiver of FFmpeg's log lines beside the sink of
+  `FFmpeg.setLogSink`, at its own level, and returns an `AutoCloseable` that removes it. Before,
+  `setLogSink` held the only receiver, so a library that installed its own sink replaced the app's
+  (#280). `setLogSink` keeps its signature and never removes a listener.
+
 ### Changed
 
 - The native libraries are now built from FFmpeg 9.1 and dav1d 1.5.5, and the web codec modules

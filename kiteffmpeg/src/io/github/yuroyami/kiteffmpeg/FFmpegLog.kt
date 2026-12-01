@@ -1,5 +1,7 @@
 package io.github.yuroyami.kiteffmpeg
 
+import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.update
 import kotlin.concurrent.Volatile
 
 /** How severe an FFmpeg log line is, from the most severe to the least. */
@@ -46,32 +48,91 @@ public data class FFmpegLogLine(
     override fun toString(): String = if (component.isEmpty()) message else "[$component] $message"
 }
 
-/** The installed sink, shared by every backend's forwarder. */
+/**
+ * The installed sink and listeners, shared by every backend's forwarder (#280).
+ *
+ * The native level is the most verbose level that any receiver asked for, and [deliver] hands each
+ * line only to the receivers whose own level the line reaches.
+ */
 internal object FFmpegLog {
     /** FFmpeg's AV_LOG_QUIET: no line at all. */
     const val QUIET: Int = -8
 
-    @Volatile
-    var sink: FFmpegLogSink? = null
+    /** One receiver and the most verbose C level it takes. */
+    class Receiver(val code: Int, val sink: FFmpegLogSink)
 
-    /** The level the sink was installed at, as a C code; [QUIET] with no sink. */
+    /** The sink of [FFmpeg.setLogSink], or null with none. */
     @Volatile
-    var levelCode: Int = QUIET
+    private var sinkReceiver: Receiver? = null
 
-    /** Hands the sink one warning of KiteFFmpeg's own, when it asked for warnings (#242). */
-    fun warn(component: String, message: String) {
-        if (levelCode >= FFmpegLogLevel.Warning.code) deliver(FFmpegLogLevel.Warning.code, component, message)
+    /** The listeners of [FFmpeg.addLogListener], replaced as a whole on each change. */
+    private val listeners = atomic(emptyList<Receiver>())
+
+    /** The C level FFmpeg must log at: the most verbose of every receiver, or [QUIET] with none. */
+    val levelCode: Int
+        get() {
+            var code = sinkReceiver?.code ?: QUIET
+            for (listener in listeners.value) if (listener.code > code) code = listener.code
+            return code
+        }
+
+    /** Replaces the sink. The listeners stay. */
+    fun setSink(level: FFmpegLogLevel, sink: FFmpegLogSink?) {
+        sinkReceiver = sink?.let { Receiver(level.code, it) }
     }
 
-    /** The C level for [level] and [sink]: QUIET when there is no sink. */
-    fun code(level: FFmpegLogLevel, sink: FFmpegLogSink?): Int = if (sink == null) QUIET else level.code
+    /** Adds a listener at [level] and answers the receiver that [removeListener] takes. */
+    fun addListener(level: FFmpegLogLevel, listener: FFmpegLogSink): Receiver {
+        val receiver = Receiver(level.code, listener)
+        listeners.update { it + receiver }
+        return receiver
+    }
 
-    /** Hands one line to the sink. An exception the sink throws is dropped, because it would otherwise unwind into C. */
+    /** Removes [receiver]; false when it was already gone. */
+    fun removeListener(receiver: Receiver): Boolean {
+        var removed = false
+        listeners.update { current ->
+            removed = receiver in current
+            if (removed) current.filter { it !== receiver } else current
+        }
+        return removed
+    }
+
+    /** Hands every receiver at Warning or more verbose one warning of KiteFFmpeg's own (#242). */
+    fun warn(component: String, message: String) {
+        deliver(FFmpegLogLevel.Warning.code, component, message)
+    }
+
+    /**
+     * Hands one line to each receiver whose level it reaches. An exception a receiver throws is
+     * dropped, because it would otherwise unwind into C, and the other receivers still get the line.
+     */
     fun deliver(code: Int, component: String, message: String) {
-        val current = sink ?: return
+        val sink = sinkReceiver
+        val current = listeners.value
+        if (sink == null && current.isEmpty()) return
+        val level = FFmpegLogLevel.of(code)
+        if (sink != null && code <= sink.code) hand(sink.sink, level, component, message)
+        for (listener in current) if (code <= listener.code) hand(listener.sink, level, component, message)
+    }
+
+    private fun hand(sink: FFmpegLogSink, level: FFmpegLogLevel, component: String, message: String) {
         try {
-            current.log(FFmpegLogLevel.of(code), component, message)
+            sink.log(level, component, message)
         } catch (dropped: Throwable) {
         }
+    }
+}
+
+/**
+ * The registration that [FFmpeg.addLogListener] answers. The first close removes the listener and
+ * calls [onChange], so the backend can lower FFmpeg's level; a later close does nothing.
+ */
+internal class LogListenerRegistration(
+    private val receiver: FFmpegLog.Receiver,
+    private val onChange: () -> Unit,
+) : AutoCloseable {
+    override fun close() {
+        if (FFmpegLog.removeListener(receiver)) onChange()
     }
 }

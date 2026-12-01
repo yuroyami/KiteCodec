@@ -261,6 +261,10 @@ against, the first call fails with a typed error that names both.
 FFmpeg prints nothing unless you install a log sink. The sink runs on whichever thread FFmpeg logs
 from, so keep it quick, and don't call KiteFFmpeg from inside it.
 
+`setLogSink` holds one sink. A second part of an app can add a listener beside it with
+`FFmpeg.addLogListener(level, listener)`, which hears its own level and returns an `AutoCloseable`
+that removes it. `setLogSink` never removes a listener.
+
 ### Build a media player
 
 The calls above read a file from start to end. That suits conversion, but not playback, where

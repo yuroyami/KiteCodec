@@ -155,7 +155,16 @@ try {
 call ran, at most eight, and the exception's message ends with them too. Opening a source, a
 decoder, a subtitle decoder or converter, a sink, an encoder or a copied stream, writing the header
 and building a filter graph keep them. Reads, decodes and writes do not; install a sink with
-`FFmpeg.setLogSink` to hear those.
+`FFmpeg.setLogSink`, or add a listener with `FFmpeg.addLogListener`, to hear those. A listener hears
+its own level beside the sink, so a library inside your app can listen without replacing your sink:
+
+```kotlin
+val listener = FFmpeg.addLogListener(FFmpegLogLevel.Error) { level, component, message ->
+    println("$component: $message")
+}
+// later
+listener.close()
+```
 
 ## Still stuck?
 

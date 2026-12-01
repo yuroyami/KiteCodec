@@ -161,7 +161,7 @@ and return null for every other address. Return a new source object for every ca
   `FFmpegError.Interrupted`. Close the source and open the media again. The runtime and its other
   sources stay usable.
 - `interrupt()` stops a source the same way, from any thread, without waiting.
-- On the web, `FFmpeg.setLogSink` does not hear a runtime's own module. The lines that FFmpeg logs
+- On the web, `FFmpeg.setLogSink` and `FFmpeg.addLogListener` do not hear a runtime's own module. The lines that FFmpeg logs
   during a failed open still arrive on the `FFmpegException`.
 
 ## Related

@@ -14,7 +14,11 @@ class WebLogSinkTest {
 
     @BeforeTest fun start() = forgetCodecModule()
 
+    private val registrations = mutableListOf<AutoCloseable>()
+
     @AfterTest fun finish() {
+        registrations.forEach { it.close() }
+        registrations.clear()
         FFmpeg.setLogSink(sink = null)
         forgetCodecModule()
     }
@@ -79,5 +83,28 @@ class WebLogSinkTest {
         if (!useLinkedCodecModule()) return@runTest
         assertFailsWith<FFmpegException> { MediaSource.open(BytesSource(truncatedMp4)).close() }
         assertTrue(lines.any { "moov atom not found" in it }, "heard: $lines")
+    }
+
+    @Test
+    fun aListenerSetBeforeTheModuleAttachesHearsItsLinesWithNoSink() = runTest {
+        val heard = mutableListOf<String>()
+        registrations += FFmpeg.addLogListener(FFmpegLogLevel.Warning) { _, _, message -> heard += message }
+        if (!useLinkedCodecModule()) return@runTest
+        assertFailsWith<FFmpegException> { MediaSource.open(BytesSource(truncatedMp4)).close() }
+        assertTrue(heard.any { "moov atom not found" in it }, "heard: $heard")
+    }
+
+    @Test
+    fun aClosedListenerAndAFatalSinkLeaveTheErrorUnheard() = runTest {
+        if (!useLinkedCodecModule()) return@runTest
+        val sink = mutableListOf<String>()
+        val heard = mutableListOf<String>()
+        FFmpeg.setLogSink(FFmpegLogLevel.Fatal) { _, _, message -> sink += message }
+        val registration = FFmpeg.addLogListener(FFmpegLogLevel.Warning) { _, _, message -> heard += message }
+        registration.close()
+        registration.close()
+        assertFailsWith<FFmpegException> { MediaSource.open(BytesSource(truncatedMp4)).close() }
+        assertEquals(emptyList(), heard)
+        assertTrue(sink.none { "moov atom not found" in it }, "the fatal sink heard: $sink")
     }
 }

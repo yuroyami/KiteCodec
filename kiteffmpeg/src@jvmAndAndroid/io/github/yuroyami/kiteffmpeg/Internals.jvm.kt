@@ -380,9 +380,21 @@ internal object Internals {
     /** Serialised, so the C side resolves its callback once and the two halves agree on the level. */
     @Synchronized
     internal fun setLogSink(level: FFmpegLogLevel, sink: FFmpegLogSink?) {
-        FFmpegLog.sink = sink
-        FFmpegLog.levelCode = FFmpegLog.code(level, sink)
-        checked { nativeSetLogLevel(FFmpegLog.code(level, sink)) }
+        FFmpegLog.setSink(level, sink)
+        applyLogLevel()
+    }
+
+    /** Adds a listener (#280); the registration it answers lowers the level again on close. */
+    @Synchronized
+    internal fun addLogListener(level: FFmpegLogLevel, listener: FFmpegLogSink): AutoCloseable {
+        val receiver = FFmpegLog.addListener(level, listener)
+        applyLogLevel()
+        return LogListenerRegistration(receiver) { synchronized(this) { applyLogLevel() } }
+    }
+
+    /** FFmpeg logs at the most verbose receiver's level, or drops every line when none is left. */
+    private fun applyLogLevel() {
+        checked { nativeSetLogLevel(FFmpegLog.levelCode) }
     }
 
     /** Begins a capture of this thread's FFmpeg error lines (#170); false when none began. */

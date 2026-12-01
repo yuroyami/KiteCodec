@@ -14,6 +14,8 @@ import ffmpeg.kc_ffmpeg_report
 import ffmpeg.kc_ffmpeg_report_get
 import ffmpeg.kc_init
 import ffmpeg.kc_verdict_name
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.alloc
@@ -61,11 +63,29 @@ internal val nativeLogForwarder = staticCFunction { level: Int, component: CPoin
     FFmpegLog.deliver(level, component?.toKString().orEmpty(), message?.toKString().orEmpty())
 }
 
-/** Installs [sink] at [level] behind [nativeLogForwarder], or drops every line when [sink] is null. */
+/** Serialises the level changes, so the level FFmpeg keeps is the one the last change computed. */
+private val nativeLogLock = SynchronizedObject()
+
+/** Installs [sink] at [level] behind [nativeLogForwarder]. The listeners stay. */
 internal fun setNativeLogSink(level: FFmpegLogLevel, sink: FFmpegLogSink?) {
-    FFmpegLog.sink = sink
-    FFmpegLog.levelCode = FFmpegLog.code(level, sink)
-    ffkmp_log_set_sink(if (sink == null) null else nativeLogForwarder, FFmpegLog.code(level, sink))
+    synchronized(nativeLogLock) {
+        FFmpegLog.setSink(level, sink)
+        applyNativeLogLevel()
+    }
+}
+
+/** Adds a listener behind [nativeLogForwarder] and answers the registration that removes it (#280). */
+internal fun addNativeLogListener(level: FFmpegLogLevel, listener: FFmpegLogSink): AutoCloseable {
+    val receiver = synchronized(nativeLogLock) {
+        FFmpegLog.addListener(level, listener).also { applyNativeLogLevel() }
+    }
+    return LogListenerRegistration(receiver) { synchronized(nativeLogLock) { applyNativeLogLevel() } }
+}
+
+/** Sets FFmpeg's level to the most verbose receiver's, or drops every line when none is left. */
+private fun applyNativeLogLevel() {
+    val code = FFmpegLog.levelCode
+    ffkmp_log_set_sink(if (code == FFmpegLog.QUIET) null else nativeLogForwarder, code)
 }
 
 /**

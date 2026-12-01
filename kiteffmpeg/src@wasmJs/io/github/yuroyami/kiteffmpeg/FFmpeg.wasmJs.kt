@@ -91,8 +91,9 @@ public actual object FFmpeg {
         WebLog.set(level, sink)
     }
 
+    // Stored when no module is loaded yet, and applied to the module when it attaches.
     public actual fun addLogListener(level: FFmpegLogLevel, listener: FFmpegLogSink): AutoCloseable =
-        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "log listeners are not wired yet"))
+        WebLog.addListener(level, listener)
 
     // A runtime on the web is a codec module of its own, and only the page knows where it is.
     public actual suspend fun createAsyncRuntime(): AsyncMediaRuntime = throw FFmpegException(

@@ -7,20 +7,28 @@ import kotlin.js.JsAny
  * its function table once per module, and that function hands the line to [FFmpegLog].
  */
 internal object WebLog {
-    private var level: Int = FFmpegLog.QUIET
     private var forwarderModule: JsAny? = null
     private var forwarder: Int = 0
 
     fun set(level: FFmpegLogLevel, sink: FFmpegLogSink?) {
-        FFmpegLog.sink = sink
-        this.level = FFmpegLog.code(level, sink)
-        FFmpegLog.levelCode = this.level
+        FFmpegLog.setSink(level, sink)
         KiteFFmpegWeb.module?.let(::apply)
     }
 
-    /** Applies the current level to [module]. A module linked before the log sink existed keeps printing. */
+    /** Adds a listener (#280). Closing it lowers the level of the loaded module again. */
+    fun addListener(level: FFmpegLogLevel, listener: FFmpegLogSink): AutoCloseable {
+        val receiver = FFmpegLog.addListener(level, listener)
+        KiteFFmpegWeb.module?.let(::apply)
+        return LogListenerRegistration(receiver) { KiteFFmpegWeb.module?.let(::apply) }
+    }
+
+    /**
+     * Applies the most verbose level of the sink and the listeners to [module]. A module linked
+     * before the log sink existed keeps printing.
+     */
     fun apply(module: JsAny) {
         if (!hasLogSink(module)) return
+        val level = FFmpegLog.levelCode
         if (forwarderModule !== module) {
             forwarder = addLogForwarder(module) { code, component, message -> FFmpegLog.deliver(code, component, message) }
             forwarderModule = module
