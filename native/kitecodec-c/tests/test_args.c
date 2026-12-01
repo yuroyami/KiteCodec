@@ -4,7 +4,7 @@
  * pointer reach FFmpeg or an immediate dereference. Each invalid call runs in a child so
  * the unguarded reproduction records its signal without killing the driver. Pass one row id as
  * argv[1] to reproduce a single vector; the gate invokes the binary without an id and runs all
- * thirty-three cases.
+ * thirty-four cases.
  *
  * The final nine cases are load-bearing controls. Six prevent the new refusals from
  * rejecting positions whose existing contracts deliberately use NULL: the default audio filter,
@@ -344,6 +344,20 @@ static int invalid_graph_build_video_multi(void)
     );
 }
 
+/* One colour array without the other (#281): valid outputs and arrays, so only the pairing refuses. */
+static int invalid_graph_build_video_multi_color(void)
+{
+    kc_filter_graph *graph = NULL;
+    kc_filter_ctx *srcs[1] = { NULL };
+    kc_filter_ctx *sink = NULL;
+    static const int w[1] = { 64 }, h[1] = { 64 }, one[1] = { 1 }, den[1] = { 25 }, spaces[1] = { 1 };
+    const int fmt[1] = { ffkmp_pix_fmt_from_name("yuv420p") };
+    return ffkmp_graph_build_video_multi_color(
+        &graph, srcs, &sink, "[in0]null[out]", 1,
+        w, h, fmt, one, den, den, one, one, one, spaces, NULL
+    );
+}
+
 static int invalid_graph_build_audio_multi(void)
 {
     return ffkmp_graph_build_audio_multi(
@@ -581,6 +595,7 @@ static const invalid_case invalid_cases[] = {
     { "invalid_graph_build_video", "ffkmp_graph_build_video refuses NULL outputs", invalid_graph_build_video },
     { "invalid_graph_build_audio", "ffkmp_graph_build_audio refuses NULL outputs", invalid_graph_build_audio },
     { "invalid_graph_build_video_multi", "ffkmp_graph_build_video_multi refuses NULL required arrays", invalid_graph_build_video_multi },
+    { "invalid_graph_build_video_multi_color", "ffkmp_graph_build_video_multi_color refuses one colour array without the other", invalid_graph_build_video_multi_color },
     { "invalid_graph_build_audio_multi", "ffkmp_graph_build_audio_multi refuses NULL required arrays", invalid_graph_build_audio_multi },
     { "invalid_graph_send", "ffkmp_graph_send refuses a NULL source", invalid_graph_send },
     { "invalid_graph_receive", "ffkmp_graph_receive refuses NULL arguments", invalid_graph_receive },

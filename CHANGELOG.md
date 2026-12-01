@@ -40,6 +40,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   settings of a WebVTT cue, such as `align:start position:10% line:10%`, were lost (#260). The
   types are `WebVttSettings` and `WebVttIdentifier`. `AsyncPacket.sideData` reads the same from a
   packet of an asynchronous runtime.
+- `FilterGraph.buildVideo` takes the colour of its input frames as `inputColor`, and `VideoInput`
+  gains `color` for `buildVideoMulti`. Before, a public video graph declared no colour, so a
+  `scale` over BT.709 full-range frames took FFmpeg's default for an unknown input and wrote
+  BT.601 limited range (#281). Only the matrix and the range that the colour declares are read.
+  The old `buildVideo` and the old `VideoInput` constructor and `copy` keep working. The C ABI is
+  6.1, with the new `ffkmp_graph_build_video_multi_color`.
 - `MediaByteOpener` and `AsyncMediaByteOpener` gain `open(url, offset, length)`, which KiteFFmpeg
   calls for an HLS segment or initialization section cut by a byte range. Before, the opener got
   only the address, so it requested the file from byte 0 and lost that request at the first seek

@@ -135,6 +135,8 @@ internal actual fun buildVideoMultiBackend(description: String, inputs: List<Vid
             frds = inputs.map { it.frameRate.den }.toIntArray(),
             sarns = inputs.map { it.sampleAspectRatio.num }.toIntArray(),
             sards = inputs.map { it.sampleAspectRatio.den }.toIntArray(),
+            spaces = inputs.map { GraphColor.of(it.color).matrix }.toIntArray(),
+            ranges = inputs.map { GraphColor.of(it.color).range }.toIntArray(),
         ),
         inputs.size,
         MediaType.Video,

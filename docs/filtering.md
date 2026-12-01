@@ -46,6 +46,28 @@ val graph = FilterGraph.buildVideo(
 
 The `description` is a plain FFmpeg filter string. An empty chain (or `null` upstream) is a passthrough.
 
+### The colour of the input
+
+FFmpeg compares the colour tags of each frame with what the graph declared for its input. A graph built without them takes FFmpeg's default matrix and range for an unknown input. A filter that converts, such as `scale`, then writes BT.601 limited range over BT.709 full-range frames.
+
+Pass the colour of the decoded frames as `inputColor` to build the graph for it:
+
+```kotlin
+val graph = FilterGraph.buildVideo(
+    description = "scale=1280:720",
+    width = 1920,
+    height = 1080,
+    pixelFormat = PixelFormat.Yuv420p,
+    timeBase = Rational.Tb_us,
+    frameRate = Rational.Fps30,
+    inputColor = frame.info.color,
+)
+```
+
+- Only the matrix and the range that the colour declares are read (`matrixSpecified` and `rangeSpecified`). A guessed value counts as undeclared.
+- A `ColorInfo` built by hand must set those two flags, or it declares nothing.
+- For `buildVideoMulti`, set `color` on each `VideoInput`.
+
 !!! tip "Match the decoder"
     When you are filtering frames straight from a [`MediaSource`](decoding.md), take `width`, `height`, `pixelFormat`, `timeBase`, and `frameRate` from the stream's `VideoStreamInfo` and `StreamInfo` rather than hard-coding them. That keeps the `buffersrc` configured exactly as the decoder emits.
 

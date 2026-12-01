@@ -1170,6 +1170,22 @@ KC_API int ffkmp_graph_build_video_multi(
     const int *sar_nums, const int *sar_dens
 );
 
+/* ffkmp_graph_build_video_multi for inputs of a known colour (#281): color_spaces[i] is an
+ * AVColorSpace and color_ranges[i] an AVColorRange, as the frames of input i declare them, read as
+ * ffkmp_graph_build_video_color reads its pair. NULL color_spaces and color_ranges build exactly
+ * what ffkmp_graph_build_video_multi does; one of them NULL without the other is refused with
+ * AVERROR(EINVAL). Ownership and the other refusals as there.
+ */
+KC_API int ffkmp_graph_build_video_multi_color(
+    kc_filter_graph **out_graph, kc_filter_ctx **out_srcs, kc_filter_ctx **out_sink,
+    const char *description, int n,
+    const int *widths, const int *heights, const int *pix_fmts,
+    const int *tb_nums, const int *tb_dens,
+    const int *fr_nums, const int *fr_dens,
+    const int *sar_nums, const int *sar_dens,
+    const int *color_spaces, const int *color_ranges
+);
+
 /* Ownership. On success the caller owns the graph through *out_graph and releases it with
  * ffkmp_graph_free; the sink and the n source contexts belong to the graph and must never be
  * freed separately. On failure the graph is freed inside the call and *out_graph and

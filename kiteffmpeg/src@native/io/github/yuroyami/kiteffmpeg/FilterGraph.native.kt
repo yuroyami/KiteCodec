@@ -6,7 +6,7 @@ import ffmpeg.ffkmp_frame_unref
 import ffmpeg.ffkmp_graph_build_audio
 import ffmpeg.ffkmp_graph_build_audio_multi
 import ffmpeg.ffkmp_graph_build_video_color
-import ffmpeg.ffkmp_graph_build_video_multi
+import ffmpeg.ffkmp_graph_build_video_multi_color
 import ffmpeg.ffkmp_graph_failed_requests
 import ffmpeg.ffkmp_graph_free
 import ffmpeg.ffkmp_graph_receive
@@ -183,7 +183,10 @@ internal actual fun buildVideoMultiBackend(description: String, inputs: List<Vid
         val tbN = allocArray<IntVar>(n); val tbD = allocArray<IntVar>(n)
         val frN = allocArray<IntVar>(n); val frD = allocArray<IntVar>(n)
         val sarN = allocArray<IntVar>(n); val sarD = allocArray<IntVar>(n)
+        val spaces = allocArray<IntVar>(n); val ranges = allocArray<IntVar>(n)
         inputs.forEachIndexed { i, inp ->
+            val color = GraphColor.of(inp.color)
+            spaces[i] = color.matrix; ranges[i] = color.range
             widths[i] = inp.width; heights[i] = inp.height
             pixFmts[i] = pixelFormatToAv(inp.pixelFormat)
             tbN[i] = inp.timeBase.num; tbD[i] = inp.timeBase.den
@@ -191,10 +194,10 @@ internal actual fun buildVideoMultiBackend(description: String, inputs: List<Vid
             sarN[i] = inp.sampleAspectRatio.num; sarD[i] = inp.sampleAspectRatio.den
         }
 
-        val rc = ffkmp_graph_build_video_multi(
+        val rc = ffkmp_graph_build_video_multi_color(
             graphVar.ptr, srcsArr, sinkVar.ptr,
             description, n,
-            widths, heights, pixFmts, tbN, tbD, frN, frD, sarN, sarD,
+            widths, heights, pixFmts, tbN, tbD, frN, frD, sarN, sarD, spaces, ranges,
         )
         if (rc < 0) throw FFmpegException(avError(rc))
 

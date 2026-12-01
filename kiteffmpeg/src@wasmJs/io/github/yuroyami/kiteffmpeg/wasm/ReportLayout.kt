@@ -35,6 +35,6 @@ internal object ReportLayout {
     const val TEXT_PATH: Int = 512
     const val TEXT_SENTENCE: Int = 1152
     const val ABI_MAJOR: Int = 6
-    const val ABI_MINOR: Int = 0
+    const val ABI_MINOR: Int = 1
     const val SIZE_OF: Int = 2176
 }

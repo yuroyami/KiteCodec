@@ -517,8 +517,8 @@ public class FilterGraph internal constructor(private val backend: FilterBackend
             frameRate: Rational,
             sampleAspectRatio: Rational = Rational(1, 1),
             inputColor: ColorInfo,
-        ): FilterGraph = throw FFmpegException(
-            FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "the input colour of a filter graph is not wired yet"),
+        ): FilterGraph = buildVideo(
+            description, width, height, pixelFormat, timeBase, frameRate, sampleAspectRatio, GraphColor.of(inputColor),
         )
 
         /** [buildVideo] for frames that declare [color], as a transcode's graph knows it (#214). */
@@ -591,11 +591,6 @@ public class FilterGraph internal constructor(private val backend: FilterBackend
         @Throws(FFmpegException::class)
         public fun buildVideoMulti(description: String, inputs: List<VideoInput>): FilterGraph {
             require(inputs.isNotEmpty()) { "Need at least one input" }
-            if (inputs.any { GraphColor.of(it.color) != GraphColor.Unknown }) {
-                throw FFmpegException(
-                    FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "the input colour of a filter graph is not wired yet"),
-                )
-            }
             return FilterGraph(withLoggedReason { buildVideoMultiBackend(description, inputs) })
         }
 

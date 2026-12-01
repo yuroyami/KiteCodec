@@ -325,11 +325,26 @@ KC_API int ffkmp_graph_build_video_multi(
     const int *fr_nums, const int *fr_dens,
     const int *sar_nums, const int *sar_dens
 ) {
+    return ffkmp_graph_build_video_multi_color(out_graph, out_srcs, out_sink, description, n,
+                                               widths, heights, pix_fmts, tb_nums, tb_dens,
+                                               fr_nums, fr_dens, sar_nums, sar_dens, NULL, NULL);
+}
+
+KC_API int ffkmp_graph_build_video_multi_color(
+    AVFilterGraph **out_graph, AVFilterContext **out_srcs, AVFilterContext **out_sink,
+    const char *description, int n,
+    const int *widths, const int *heights, const int *pix_fmts,
+    const int *tb_nums, const int *tb_dens,
+    const int *fr_nums, const int *fr_dens,
+    const int *sar_nums, const int *sar_dens,
+    const int *color_spaces, const int *color_ranges
+) {
     if (!KC_GATE_OPEN()) return AVERROR_EXTERNAL;
     if (!out_graph || !out_srcs || !out_sink) return AVERROR(EINVAL);
     *out_graph = NULL; *out_sink = NULL;
     if (!description || n <= 0 || !widths || !heights || !pix_fmts ||
-        !tb_nums || !tb_dens || !fr_nums || !fr_dens || !sar_nums || !sar_dens) {
+        !tb_nums || !tb_dens || !fr_nums || !fr_dens || !sar_nums || !sar_dens ||
+        (color_spaces == NULL) != (color_ranges == NULL)) {
         return AVERROR(EINVAL);
     }
     AVFilterGraph *graph = avfilter_graph_alloc();
@@ -351,6 +366,7 @@ KC_API int ffkmp_graph_build_video_multi(
             widths[i], heights[i], pf, tb_nums[i], tb_dens[i] ? tb_dens[i] : 1,
             sar_nums[i] ? sar_nums[i] : 1, sar_dens[i] ? sar_dens[i] : 1,
             fr_nums[i] ? fr_nums[i] : 30, fr_dens[i] ? fr_dens[i] : 1);
+        if (color_spaces) ffkmp_buffer_color_args_(args, sizeof(args), src, color_spaces[i], color_ranges[i]);
         snprintf(name, sizeof(name), "in%d", i);
         out_srcs[i] = NULL;
         int rc = avfilter_graph_create_filter(&out_srcs[i], src, name, args, NULL, graph);
