@@ -110,6 +110,19 @@ final enum class io.github.yuroyami.kiteffmpeg.dsl/QuarterTurn : kotlin/Enum<io.
     final fun values(): kotlin/Array<io.github.yuroyami.kiteffmpeg.dsl/QuarterTurn> // io.github.yuroyami.kiteffmpeg.dsl/QuarterTurn.values|values#static(){}[0]
 }
 
+final enum class io.github.yuroyami.kiteffmpeg/CaptionChannel : kotlin/Enum<io.github.yuroyami.kiteffmpeg/CaptionChannel> { // io.github.yuroyami.kiteffmpeg/CaptionChannel|null[0]
+    enum entry CC1 // io.github.yuroyami.kiteffmpeg/CaptionChannel.CC1|null[0]
+    enum entry CC2 // io.github.yuroyami.kiteffmpeg/CaptionChannel.CC2|null[0]
+    enum entry CC3 // io.github.yuroyami.kiteffmpeg/CaptionChannel.CC3|null[0]
+    enum entry CC4 // io.github.yuroyami.kiteffmpeg/CaptionChannel.CC4|null[0]
+
+    final val entries // io.github.yuroyami.kiteffmpeg/CaptionChannel.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.kiteffmpeg/CaptionChannel> // io.github.yuroyami.kiteffmpeg/CaptionChannel.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.kiteffmpeg/CaptionChannel // io.github.yuroyami.kiteffmpeg/CaptionChannel.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.kiteffmpeg/CaptionChannel> // io.github.yuroyami.kiteffmpeg/CaptionChannel.values|values#static(){}[0]
+}
+
 final enum class io.github.yuroyami.kiteffmpeg/ChromaLocation : kotlin/Enum<io.github.yuroyami.kiteffmpeg/ChromaLocation> { // io.github.yuroyami.kiteffmpeg/ChromaLocation|null[0]
     enum entry Bottom // io.github.yuroyami.kiteffmpeg/ChromaLocation.Bottom|null[0]
     enum entry BottomLeft // io.github.yuroyami.kiteffmpeg/ChromaLocation.BottomLeft|null[0]
@@ -1370,6 +1383,7 @@ final class io.github.yuroyami.kiteffmpeg/ClosedCaptionDecoder : kotlin/AutoClos
     final fun flush() // io.github.yuroyami.kiteffmpeg/ClosedCaptionDecoder.flush|flush(){}[0]
 
     final object Companion { // io.github.yuroyami.kiteffmpeg/ClosedCaptionDecoder.Companion|null[0]
+        final fun open(io.github.yuroyami.kiteffmpeg/CaptionChannel, kotlin/Boolean = ...): io.github.yuroyami.kiteffmpeg/ClosedCaptionDecoder // io.github.yuroyami.kiteffmpeg/ClosedCaptionDecoder.Companion.open|open(io.github.yuroyami.kiteffmpeg.CaptionChannel;kotlin.Boolean){}[0]
         final fun open(kotlin/Boolean = ...): io.github.yuroyami.kiteffmpeg/ClosedCaptionDecoder // io.github.yuroyami.kiteffmpeg/ClosedCaptionDecoder.Companion.open|open(kotlin.Boolean){}[0]
     }
 }

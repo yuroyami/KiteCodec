@@ -6,13 +6,15 @@ package io.github.yuroyami.kiteffmpeg
  * them in the video stream itself. A caption track stored on its own, such as a MOV `c608` track,
  * is a subtitle stream instead and decodes through [MediaSource.openSubtitleDecoder].
  *
- * This is FFmpeg's own caption decoder, `eia_608`, the one mpv feeds each frame's captions to. It
- * reads CC1, the first CEA-608 channel of field 1, which is where broadcast puts its captions,
- * those inside CEA-708 data included. CC2, which shares the field, is passed over: FFmpeg's decoder
+ * This is FFmpeg's own caption decoder, `eia_608`, the one mpv feeds each frame's captions to. A
+ * decoder reads one [CaptionChannel], the one given to [open], and CC1 by default. CC1 is the
+ * first CEA-608 channel of field 1, which is where broadcast puts its captions, those inside
+ * CEA-708 data included. The other channel of the same field is passed over: FFmpeg's decoder
  * keeps no channel, so CC2's codes and text used to land on CC1's screen (#263). It skips the
- * CEA-708 service blocks, which FFmpeg does not decode. The field is fixed rather than guessed: left to guess, FFmpeg's decoder takes the field
- * of the first byte it is given, before it checks that byte, so one damaged or CEA-708 byte at the
- * start leaves it reading a field nothing is captioned in.
+ * CEA-708 service blocks, which FFmpeg does not decode. The field is fixed by the channel rather
+ * than guessed: left to guess, FFmpeg's decoder takes the field of the first byte it is given,
+ * before it checks that byte, so one damaged or CEA-708 byte at the start leaves it reading a
+ * field nothing is captioned in.
  *
  * Hand over each frame's bytes in the order the frames are shown, which is the order the captions
  * were authored in and not the order a decoder with reordered pictures receives them. Each answer
@@ -63,5 +65,36 @@ public expect class ClosedCaptionDecoder : AutoCloseable {
          */
         @Throws(FFmpegException::class)
         public fun open(realTime: Boolean = false): ClosedCaptionDecoder
+
+        /**
+         * A new decoder for [channel], which the caller closes, answering in real time when
+         * [realTime] is set and buffered otherwise. `open(CaptionChannel.CC1)` reads what
+         * `open()` reads.
+         *
+         * @throws FFmpegException with [FFmpegError.DecoderNotFound] for a build without FFmpeg's
+         *         caption decoder
+         */
+        @Throws(FFmpegException::class)
+        public fun open(channel: CaptionChannel, realTime: Boolean = false): ClosedCaptionDecoder
     }
+}
+
+/**
+ * One CEA-608 caption channel, which [ClosedCaptionDecoder.open] reads (#263).
+ *
+ * CEA-608 carries two fields, and each field carries two channels. Broadcast puts its main
+ * captions in CC1. The other channels often carry a second language or are empty.
+ */
+public enum class CaptionChannel {
+    /** The first channel of field 1, where broadcast puts its main captions. */
+    CC1,
+
+    /** The second channel of field 1. */
+    CC2,
+
+    /** The first channel of field 2. */
+    CC3,
+
+    /** The second channel of field 2. */
+    CC4,
 }

@@ -62,5 +62,9 @@ public actual class ClosedCaptionDecoder private constructor(
             if (rc < 0) throw FFmpegException(avError(rc))
             ClosedCaptionDecoder(checkNotNull(slot.value) { "the caption decoder opened to nothing" })
         }
+
+        @Throws(FFmpegException::class)
+        public actual fun open(channel: CaptionChannel, realTime: Boolean): ClosedCaptionDecoder =
+            throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "choosing the caption channel is not wired yet"))
     }
 }

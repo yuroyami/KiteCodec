@@ -12,5 +12,8 @@ public actual class ClosedCaptionDecoder private constructor() : AutoCloseable {
 
     public actual companion object {
         public actual fun open(realTime: Boolean): ClosedCaptionDecoder = placeholderBackendUnavailable("Opening a closed caption decoder")
+
+        public actual fun open(channel: CaptionChannel, realTime: Boolean): ClosedCaptionDecoder =
+            placeholderBackendUnavailable("Opening a closed caption decoder")
     }
 }

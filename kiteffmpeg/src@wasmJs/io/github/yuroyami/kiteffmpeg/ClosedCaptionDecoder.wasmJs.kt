@@ -57,5 +57,8 @@ public actual class ClosedCaptionDecoder private constructor(private val context
                 wasmFree(m, slot)
             }
         }
+
+        public actual fun open(channel: CaptionChannel, realTime: Boolean): ClosedCaptionDecoder =
+            throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "choosing the caption channel is not wired yet"))
     }
 }
