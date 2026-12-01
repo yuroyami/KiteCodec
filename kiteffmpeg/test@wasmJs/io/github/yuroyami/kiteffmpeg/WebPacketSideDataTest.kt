@@ -25,7 +25,9 @@ class WebPacketSideDataTest {
                 try {
                     assertEquals(PacketSideDataFixtures.SETTINGS, first.sideData(PacketSideDataType.WebVttSettings)?.decodeToString())
                     assertEquals(PacketSideDataFixtures.IDENTIFIER, first.sideData(PacketSideDataType.WebVttIdentifier)?.decodeToString())
+                    // The second cue carries no side data. A C answer that is an errno (-44 on the web) threw here.
                     assertNull(second.sideData(PacketSideDataType.WebVttSettings))
+                    assertNull(second.sideData(PacketSideDataType.WebVttIdentifier))
                 } finally {
                     first.close()
                     second.close()

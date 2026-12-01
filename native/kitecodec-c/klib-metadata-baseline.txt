@@ -1626,6 +1626,10 @@ library {
         public final get
 
       @kotlinx/cinterop/ExperimentalForeignApi
+      public final const val KC_PACKET_NO_SIDE_DATA: kotlin/Int /* = -1 */
+        public final get
+
+      @kotlinx/cinterop/ExperimentalForeignApi
       public final const val KC_HDR_MASTERING_INTS: kotlin/Int /* = 20 */
         public final get
 

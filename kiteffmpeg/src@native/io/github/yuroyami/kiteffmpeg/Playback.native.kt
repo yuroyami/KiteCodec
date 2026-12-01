@@ -42,6 +42,7 @@ import ffmpeg.ffkmp_packet_move_ref
 import ffmpeg.ffkmp_packet_pos
 import ffmpeg.ffkmp_packet_pts
 import ffmpeg.ffkmp_packet_data
+import ffmpeg.KC_PACKET_NO_SIDE_DATA
 import ffmpeg.ffkmp_packet_side_data
 import ffmpeg.ffkmp_packet_size
 import ffmpeg.ffkmp_packet_stream_index
@@ -191,7 +192,7 @@ public actual class Packet internal constructor(
     public actual fun sideData(type: PacketSideDataType): ByteArray? = locked { live ->
         val code = sideDataCode(type)
         val size = ffkmp_packet_side_data(live, code, null, 0)
-        if (size == NO_SIDE_DATA) return@locked null
+        if (size == KC_PACKET_NO_SIDE_DATA) return@locked null
         if (size < 0) throw FFmpegException(avError(size))
         val bytes = ByteArray(size)
         if (size == 0) return@locked bytes

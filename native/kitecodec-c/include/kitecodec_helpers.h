@@ -275,10 +275,15 @@ KC_API kc_packet* ffkmp_packet_clone(const kc_packet *packet);
 #define KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS 0
 #define KC_PACKET_SIDE_DATA_WEBVTT_IDENTIFIER 1
 
+/* What ffkmp_packet_side_data returns for a packet with no side data of the type asked. It is one
+ * fixed number on every platform, unlike an errno: Emscripten numbers its errno values as WASI
+ * does, so AVERROR(ENOENT) is -2 on the native targets and -44 on the web. */
+#define KC_PACKET_NO_SIDE_DATA (-1)
+
 /* Copies the side data of type, a KC_PACKET_SIDE_DATA_* value, that packet p carries (#260). A NULL
  * destination queries the full byte count. A non-NULL destination receives at most dst_size bytes
  * and the copied count is returned. A packet with no side data of that type returns
- * AVERROR(ENOENT). A NULL packet, an unknown type or a negative size is refused with
+ * KC_PACKET_NO_SIDE_DATA. A NULL packet, an unknown type or a negative size is refused with
  * AVERROR(EINVAL). */
 KC_API int ffkmp_packet_side_data(const kc_packet *p, int type, uint8_t *dst, int dst_size);
 

@@ -36,7 +36,7 @@ static void case_the_settings_of_a_cue_are_read_back(void)
     KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, out, (int)sizeof out), (int)strlen(settings));
     KC_CHECKF(memcmp(out, settings, strlen(settings)) == 0, "the settings read %s", (const char *)out);
     KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, out, 5), 5);
-    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_IDENTIFIER, NULL, 0), AVERROR(ENOENT));
+    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_IDENTIFIER, NULL, 0), KC_PACKET_NO_SIDE_DATA);
     ffkmp_packet_free(p);
 }
 
@@ -47,7 +47,7 @@ static void case_the_identifier_of_a_cue_is_its_own_type(void)
     kc_case("the WebVTT identifier reads back under its own type and not as the settings");
     KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_IDENTIFIER, out, (int)sizeof out), 5);
     KC_CHECKF(memcmp(out, "cue-1", 5) == 0, "the identifier read %.5s", (const char *)out);
-    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, out, (int)sizeof out), AVERROR(ENOENT));
+    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, out, (int)sizeof out), KC_PACKET_NO_SIDE_DATA);
     ffkmp_packet_free(p);
 }
 
@@ -55,9 +55,9 @@ static void case_no_side_data_and_bad_arguments(void)
 {
     AVPacket *p = ffkmp_packet_alloc();
     uint8_t out[4];
-    kc_case("a packet without side data answers ENOENT; a NULL packet, an unknown type and a negative size are refused");
+    kc_case("a packet without side data answers KC_PACKET_NO_SIDE_DATA; a NULL packet, an unknown type and a negative size are refused");
     KC_NOT_NULL(p);
-    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, out, (int)sizeof out), AVERROR(ENOENT));
+    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, out, (int)sizeof out), KC_PACKET_NO_SIDE_DATA);
     KC_EQ_INT(ffkmp_packet_side_data(NULL, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, NULL, 0), AVERROR(EINVAL));
     KC_EQ_INT(ffkmp_packet_side_data(p, 99, NULL, 0), AVERROR(EINVAL));
     KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, out, -1), AVERROR(EINVAL));

@@ -171,7 +171,7 @@ JNIEXPORT jbyteArray JNICALL kj_packet_side_data(JNIEnv *env, jclass cls, jlong 
     (void)cls;
     if (packet == NULL) return NULL;
     size = ffkmp_packet_side_data(packet, (int)type, NULL, 0);
-    if (size == -2) return NULL; /* -2 is ENOENT: no side data of that type */
+    if (size == KC_PACKET_NO_SIDE_DATA) return NULL;
     if (size < 0) {
         kj_throw_ffmpeg(env, size, "packet_side_data");
         return NULL;

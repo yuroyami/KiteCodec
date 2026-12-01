@@ -56,7 +56,7 @@ KC_API int ffkmp_packet_side_data(const AVPacket *p, int type, uint8_t *dst, int
     default: return AVERROR(EINVAL);
     }
     data = av_packet_get_side_data(p, kind, &size);
-    if (!data) return AVERROR(ENOENT);
+    if (!data) return KC_PACKET_NO_SIDE_DATA;
     if (size > INT_MAX) return AVERROR(ERANGE);
     if (!dst) return (int)size;
     if ((size_t)dst_size < size) size = (size_t)dst_size;

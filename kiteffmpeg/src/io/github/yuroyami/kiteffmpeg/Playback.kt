@@ -133,8 +133,11 @@ public enum class PacketSideDataType {
     WebVttIdentifier,
 }
 
-/** What ffkmp_packet_side_data answers for a packet with no side data of the type asked: AVERROR(ENOENT). */
-internal const val NO_SIDE_DATA: Int = -2
+/**
+ * What ffkmp_packet_side_data answers for a packet with no side data of the type asked:
+ * KC_PACKET_NO_SIDE_DATA, the same number on every platform.
+ */
+internal const val NO_SIDE_DATA: Int = -1
 
 /** The C layer's code for [type], a KC_PACKET_SIDE_DATA_* value. */
 internal fun sideDataCode(type: PacketSideDataType): Int = when (type) {
