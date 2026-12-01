@@ -17,7 +17,36 @@ public data class VideoInput(
     val timeBase: Rational,
     val frameRate: Rational,
     val sampleAspectRatio: Rational = Rational(1, 1),
-)
+    /**
+     * The colour the frames of this input carry (#281). The graph reads only the matrix and the
+     * range that it declares ([ColorInfo.matrixSpecified] and [ColorInfo.rangeSpecified]); a
+     * guessed value counts as undeclared. See the `inputColor` parameter of
+     * [FilterGraph.buildVideo] for why. The default declares nothing, as before.
+     */
+    val color: ColorInfo = ColorInfo(),
+) {
+    /** The constructor before [color] existed, kept for binary compatibility. */
+    @Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        width: Int,
+        height: Int,
+        pixelFormat: PixelFormat,
+        timeBase: Rational,
+        frameRate: Rational,
+        sampleAspectRatio: Rational = Rational(1, 1),
+    ) : this(width, height, pixelFormat, timeBase, frameRate, sampleAspectRatio, ColorInfo())
+
+    /** The copy before [color] existed, kept for binary compatibility. It keeps [color]. */
+    @Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
+    public fun copy(
+        width: Int = this.width,
+        height: Int = this.height,
+        pixelFormat: PixelFormat = this.pixelFormat,
+        timeBase: Rational = this.timeBase,
+        frameRate: Rational = this.frameRate,
+        sampleAspectRatio: Rational = this.sampleAspectRatio,
+    ): VideoInput = VideoInput(width, height, pixelFormat, timeBase, frameRate, sampleAspectRatio, color)
+}
 
 /** Per-input description for [FilterGraph.buildAudioMulti]. */
 public data class AudioInput(
@@ -463,6 +492,35 @@ public class FilterGraph internal constructor(private val backend: FilterBackend
             },
         )
 
+        /**
+         * [buildVideo] for frames that carry [inputColor] (#281).
+         *
+         * FFmpeg compares the colour tags of each frame with what the graph declared for its
+         * input, so the declaration must say what the frames carry. Without it, a filter that
+         * converts, such as `scale`, takes FFmpeg's default matrix and range for an unknown input,
+         * and the output loses the frames' own.
+         *
+         * Only the matrix and the range that [inputColor] declares are read
+         * ([ColorInfo.matrixSpecified] and [ColorInfo.rangeSpecified]); a guessed value counts as
+         * undeclared. The usual argument is the colour of a decoded frame, [FrameInfo.color]. A
+         * [ColorInfo] built by hand must set those two flags, or it declares nothing.
+         *
+         * @param inputColor the colour the input frames carry
+         */
+        @Throws(FFmpegException::class)
+        public fun buildVideo(
+            description: String,
+            width: Int,
+            height: Int,
+            pixelFormat: PixelFormat,
+            timeBase: Rational,
+            frameRate: Rational,
+            sampleAspectRatio: Rational = Rational(1, 1),
+            inputColor: ColorInfo,
+        ): FilterGraph = throw FFmpegException(
+            FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "the input colour of a filter graph is not wired yet"),
+        )
+
         /** [buildVideo] for frames that declare [color], as a transcode's graph knows it (#214). */
         @Throws(FFmpegException::class)
         internal fun buildVideo(
@@ -527,11 +585,17 @@ public class FilterGraph internal constructor(private val backend: FilterBackend
 
         /**
          * N-input video graph for compositions. `"[in0][in1]overlay=W-w-10:H-h-10[out]"` puts
-         * input 1 as a watermark in input 0's bottom-right corner.
+         * input 1 as a watermark in input 0's bottom-right corner. Each input declares the colour
+         * of its frames in [VideoInput.color], read as the `inputColor` of [buildVideo] is.
          */
         @Throws(FFmpegException::class)
         public fun buildVideoMulti(description: String, inputs: List<VideoInput>): FilterGraph {
             require(inputs.isNotEmpty()) { "Need at least one input" }
+            if (inputs.any { GraphColor.of(it.color) != GraphColor.Unknown }) {
+                throw FFmpegException(
+                    FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "the input colour of a filter graph is not wired yet"),
+                )
+            }
             return FilterGraph(withLoggedReason { buildVideoMultiBackend(description, inputs) })
         }
 
