@@ -128,9 +128,14 @@ KC_API int ffkmp_caption_decoder_open2(AVCodecContext **out, int channel, int re
    marked invalid, which FFmpeg's decoder skips. FFmpeg's eia_608 decoder keeps no data channel: it
    took CC2's control codes as CC1's, so a CC2 erase blanked CC1's caption, and put CC2's text into
    CC1's screen (#263). A control code names its data channel in bit 0x08 of its first byte, and the
-   printable pairs after it belong to that channel until the next control code. An XDS code (first
-   byte 0x01 to 0x0f, field 2 only) starts data that belongs to no caption channel, until the next
-   control code.
+   printable pairs after it belong to that channel until the next control code.
+
+   XDS exists in field 2 only, so the XDS rule applies only to a decoder that reads field 2. A first
+   byte of 0x01 to 0x0e starts or continues an XDS packet, and 0x0f ends it; the second byte of the
+   0x0f pair is the packet's checksum. Every field 2 pair of the packet, the 0x0f pair included, is
+   marked invalid. After 0x0f, or at any control code, the caption data of the channel that was
+   current before the packet goes on, as CCExtractor and libzvbi read it. In field 1, a first byte
+   of 0x01 to 0x0f passes through untouched, as before.
 
    FFmpeg's decoder reads the preamble, mid-row, special character and tab codes of data channel 1
    only, and of channel 2 it knows only 0x1c. So a kept pair of channel 2 has bit 0x08 of its first
@@ -138,29 +143,42 @@ KC_API int ffkmp_caption_decoder_open2(AVCodecContext **out, int channel, int re
    the byte keeps its odd parity.
 
    The context's opaque, which nothing else of a caption decoder uses, holds the state: bits 0 and 1
-   the data channel the last control code named (0 before any, which reads as channel 1, and 3 for
-   XDS), bits 2 and 3 the chosen channel, 0 for CC1 to 3 for CC4. */
+   the data channel the last control code named (0 before any, which reads as channel 1), bits 2
+   and 3 the chosen channel, 0 for CC1 to 3 for CC4, and bit 4 set inside an XDS packet. */
+#define KC_CAPTION_XDS ((intptr_t)0x10)
 static void kc_caption_keep_channel_(AVCodecContext *c, uint8_t *data, int size) {
     const intptr_t state = (intptr_t)c->opaque;
     const int chosen = (int)((state >> 2) & 0x3);
     const int field_type = chosen >= 2 ? 1 : 0;
     const intptr_t wanted = (chosen & 1) ? 2 : 1;
     intptr_t channel = state & 0x3;
+    int xds = (state & KC_CAPTION_XDS) != 0;
     for (int i = 0; i + 2 < size; i += 3) {
         const int valid = data[i] & 0x04;
         const int type = data[i] & 0x03;
         if (!valid || type != field_type) continue;
         const uint8_t first = data[i + 1] & 0x7f;
-        if (first >= 0x10 && first <= 0x1f) channel = (first & 0x08) ? 2 : 1;
-        else if (first >= 0x01 && first <= 0x0f) channel = 3;
-        else if (first < 0x20) continue; /* padding and nulls belong to no channel */
+        if (field_type == 1 && first >= 0x01 && first <= 0x0f) {
+            xds = first != 0x0f;
+            data[i] &= (uint8_t)~0x04;
+            continue;
+        }
+        if (first >= 0x10 && first <= 0x1f) {
+            xds = 0;
+            channel = (first & 0x08) ? 2 : 1;
+        } else if (xds) {
+            data[i] &= (uint8_t)~0x04;
+            continue;
+        } else if (first < 0x20) {
+            continue; /* padding and nulls belong to no channel */
+        }
         if ((channel == 0 ? 1 : channel) != wanted) {
             data[i] &= (uint8_t)~0x04;
         } else if (first >= 0x18 && first <= 0x1f) {
             data[i + 1] ^= 0x88;
         }
     }
-    c->opaque = (void *)((state & ~(intptr_t)0x3) | channel);
+    c->opaque = (void *)((state & ~(intptr_t)0x13) | channel | (xds ? KC_CAPTION_XDS : 0));
 }
 
 KC_API int ffkmp_caption_decode(AVCodecContext *c, const uint8_t *data, int size, int64_t pts_us, AVSubtitle **out) {

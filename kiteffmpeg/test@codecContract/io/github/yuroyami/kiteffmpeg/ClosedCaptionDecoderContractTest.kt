@@ -154,6 +154,29 @@ internal class ClosedCaptionDecoderContractTest {
     }
 
     @Test
+    fun cc3TextGoesOnAfterAnXdsPacketWithoutANewControlCode() {
+        // An XDS packet between EF and GH: its start, one data pair and the 0x0f end with its checksum.
+        val given = listOf(
+            field2Pair(0x15, 0x20), field2Pair(0x15, 0x20), field2Pair('E'.code, 'F'.code),
+            field2Pair(0x01, 0x03), field2Pair('X'.code, 'Y'.code), field2Pair(0x0F, 0x1D),
+            field2Pair('G'.code, 'H'.code), field2Pair(0x15, 0x2F), field2Pair(0x15, 0x2F),
+        )
+        val texts = textsOf(CaptionChannel.CC3, given)
+        assertTrue(texts.any { it.endsWith("EFGH") }, "CC3 shows EFGH: $texts")
+        assertTrue(texts.none { "XY" in it }, "CC3 showed the XDS data: $texts")
+    }
+
+    @Test
+    fun aField1PairBelow0x10IsNotXds() {
+        val given = listOf(
+            pair(0x14, 0x20), pair(0x14, 0x20), pair('A'.code, 'B'.code), pair(0x05, 0x01),
+            pair('C'.code, 'D'.code), pair(0x14, 0x2F), pair(0x14, 0x2F),
+        )
+        val texts = textsOf(CaptionChannel.CC1, given)
+        assertTrue(texts.any { it.endsWith("ABCD") }, "CC1 shows ABCD: $texts")
+    }
+
+    @Test
     fun framesWithoutCaptionTextGiveNothing() {
         ClosedCaptionDecoder.open().use { decoder ->
             repeat(60) { assertNull(decoder.decode(pair(0, 0), timeOf(it))) }

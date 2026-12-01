@@ -451,6 +451,65 @@ static void case_each_caption_channel_reads_only_its_own_caption(void)
     }
 }
 
+/* Every text a real-time decoder for channel answers with for pairs, one pair a frame in the field
+   cc_type names, joined with "|". */
+static void heard_of(int channel, int cc_type, const unsigned char (*pairs)[2], int count, char *heard, size_t cap)
+{
+    kc_codec_ctx *c = NULL;
+    heard[0] = 0;
+    KC_EQ_INT(ffkmp_caption_decoder_open2(&c, channel, 1), 0);
+    KC_NOT_NULL(c);
+    for (int frame = 0; frame < count; frame++) {
+        unsigned char cc[3];
+        kc_subtitle *s = NULL;
+        caption_pair(cc, pairs[frame][0], pairs[frame][1]);
+        cc[0] = (unsigned char)(0xFC | cc_type);
+        KC_EQ_INT(ffkmp_caption_decode(c, cc, 3, (int64_t)frame * 1000000 / 30, &s), 0);
+        if (s == NULL) continue;
+        for (int i = 0; i < ffkmp_subtitle_rect_count(s); i++) {
+            const char *text = ffkmp_subtitle_rect_text(s, i);
+            if (text != NULL && strlen(heard) + strlen(text) + 2 < cap) {
+                strcat(heard, text);
+                strcat(heard, "|");
+            }
+        }
+        ffkmp_subtitle_free(&s);
+    }
+    ffkmp_codecctx_free(c);
+}
+
+/* An XDS packet in the middle of a CC3 caption: its start, its data and its 0x0f end with the
+   checksum. The caption text after the packet goes on with no new control code (#263). */
+static void case_cc3_text_goes_on_after_an_xds_packet(void)
+{
+    static const unsigned char field2[][2] = {
+        {0x15, 0x20}, {0x15, 0x20}, {'E', 'F'}, {0x01, 0x03}, {'X', 'Y'}, {0x0F, 0x1D},
+        {'G', 'H'}, {0x15, 0x2F}, {0x15, 0x2F},
+    };
+    char heard[256];
+
+    kc_case("the CC3 text after an XDS packet shows without a new control code, and no XDS byte shows");
+    heard_of(3, 1, field2, (int)(sizeof(field2) / sizeof(field2[0])), heard, sizeof heard);
+    kc_detail("CC3 heard %s", heard);
+    KC_CHECKF(strstr(heard, "EFGH") != NULL, "CC3 shows EFGH: %s", heard);
+    KC_CHECKF(strstr(heard, "XY") == NULL, "CC3 shows the XDS data: %s", heard);
+}
+
+/* XDS exists in field 2 only, so a field 1 pair whose first byte is 0x05 passes through untouched,
+   as it did before the decoder chose a channel: the CC1 text after it still shows. */
+static void case_a_field_1_pair_below_0x10_is_not_xds(void)
+{
+    static const unsigned char field1[][2] = {
+        {0x14, 0x20}, {0x14, 0x20}, {'A', 'B'}, {0x05, 0x01}, {'C', 'D'}, {0x14, 0x2F}, {0x14, 0x2F},
+    };
+    char heard[256];
+
+    kc_case("a CC1 decoder reads past a field 1 pair whose first byte is 0x05, as before");
+    heard_of(1, 0, field1, (int)(sizeof(field1) / sizeof(field1[0])), heard, sizeof heard);
+    kc_detail("CC1 heard %s", heard);
+    KC_CHECKF(strstr(heard, "ABCD") != NULL, "CC1 shows ABCD: %s", heard);
+}
+
 /* Times near the largest timestamp: the sum of the timestamp and an offset must not wrap (#264). */
 static void case_times_near_the_largest_timestamp_are_unknown_not_wrapped(void)
 {
@@ -510,6 +569,8 @@ int main(void)
     case_the_captions_frames_carry_decode_without_a_stream();
     case_captions_in_real_time_show_as_the_screen_changes();
     case_each_caption_channel_reads_only_its_own_caption();
+    case_cc3_text_goes_on_after_an_xds_packet();
+    case_a_field_1_pair_below_0x10_is_not_xds();
     case_times_near_the_largest_timestamp_are_unknown_not_wrapped();
 
     return kc_suite_end();
