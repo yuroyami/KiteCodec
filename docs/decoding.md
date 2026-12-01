@@ -625,6 +625,15 @@ Four rules to know:
   the stream comes out of the drain and nothing else; teletext holds its page the same way. Every
   other decoder drains to null. Call `flush()` before decoding again.
 
+FFmpeg keeps some facts about a packet beside its payload, as side data. A WebVTT cue keeps its
+settings and its identifier there, in a `.vtt` file and in Matroska alike, so the decoded text does
+not carry them. Read them from the packet before you decode it:
+
+```kotlin
+val settings = packet.sideData(PacketSideDataType.WebVttSettings)?.decodeToString()
+// "align:start position:10% line:10%", or null when the cue has none
+```
+
 ### Closed captions
 
 CEA-608 and CEA-708 captions reach you in one of two ways:

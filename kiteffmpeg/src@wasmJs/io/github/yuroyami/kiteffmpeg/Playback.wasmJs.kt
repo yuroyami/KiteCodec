@@ -22,6 +22,7 @@ import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_packet_free
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_packet_is_keyframe
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_packet_pos
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_packet_pts
+import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_packet_side_data
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_packet_size
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_packet_stream_index
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_packet_unref
@@ -82,8 +83,23 @@ public actual class Packet internal constructor(
         return readBytes(m, ffkmp_packet_data(m, p), size)
     }
 
-    public actual fun sideData(type: PacketSideDataType): ByteArray? =
-        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "packet side data is not wired yet"))
+    public actual fun sideData(type: PacketSideDataType): ByteArray? {
+        val m = requireModule()
+        val p = alive()
+        val code = sideDataCode(type)
+        val size = ffkmp_packet_side_data(m, p, code, 0, 0)
+        if (size == NO_SIDE_DATA) return null
+        if (size < 0) throw FFmpegException(webFromCode(size, "reading packet side data failed with $size"))
+        if (size == 0) return ByteArray(0)
+        val buffer = wasmAlloc(m, size)
+        try {
+            val copied = ffkmp_packet_side_data(m, p, code, buffer, size)
+            if (copied < 0) throw FFmpegException(webFromCode(copied, "reading packet side data failed with $copied"))
+            return readBytes(m, buffer, copied)
+        } finally {
+            wasmFree(m, buffer)
+        }
+    }
 
     actual override fun close() {
         val p = pointer

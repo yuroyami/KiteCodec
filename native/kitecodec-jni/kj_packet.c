@@ -2,6 +2,8 @@
 
 #include "kj_internal.h"
 
+#include <stdlib.h>
+
 JNIEXPORT jlong JNICALL kj_packet_alloc(JNIEnv *env, jclass cls)
 {
     kc_packet *p = ffkmp_packet_alloc();
@@ -156,4 +158,36 @@ JNIEXPORT jbyteArray JNICALL kj_packet_bytes(JNIEnv *env, jclass cls, jlong toke
         return kj_bytes_new(env, &empty, 0);
     }
     return kj_bytes_new(env, ffkmp_packet_data(packet), size);
+}
+
+/* The side data of one KC_PACKET_SIDE_DATA_* type a packet carries, copied (#260), or null when it
+ * carries none of that type. */
+JNIEXPORT jbyteArray JNICALL kj_packet_side_data(JNIEnv *env, jclass cls, jlong token, jint type)
+{
+    kc_packet *packet = (kc_packet *)kj_handle_get(env, token, KJ_KIND_PACKET);
+    uint8_t *bytes;
+    jbyteArray out;
+    int size;
+    (void)cls;
+    if (packet == NULL) return NULL;
+    size = ffkmp_packet_side_data(packet, (int)type, NULL, 0);
+    if (size == -2) return NULL; /* -2 is ENOENT: no side data of that type */
+    if (size < 0) {
+        kj_throw_ffmpeg(env, size, "packet_side_data");
+        return NULL;
+    }
+    if (size == 0) {
+        static const uint8_t empty = 0;
+        return kj_bytes_new(env, &empty, 0);
+    }
+    bytes = (uint8_t *)malloc((size_t)size);
+    if (bytes == NULL) {
+        kj_throw_ffmpeg(env, -12, "packet_side_data");
+        return NULL;
+    }
+    size = ffkmp_packet_side_data(packet, (int)type, bytes, size);
+    out = size < 0 ? NULL : kj_bytes_new(env, bytes, size);
+    if (size < 0) kj_throw_ffmpeg(env, size, "packet_side_data");
+    free(bytes);
+    return out;
 }

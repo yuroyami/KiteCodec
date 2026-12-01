@@ -59,6 +59,7 @@ internal object Internals {
     private external fun nativePacketRescale(token: Long, sn: Int, sd: Int, dn: Int, dd: Int)
     private external fun nativePacketMoveRef(destination: Long, source: Long)
     private external fun nativePacketBytes(token: Long): ByteArray
+    private external fun nativePacketSideData(token: Long, type: Int): ByteArray?
 
     private external fun nativeFmtOpenInput(path: String): Long
     private external fun nativeFmtOpenInput2(
@@ -453,6 +454,7 @@ internal object Internals {
     internal fun packetRescale(token: Long, source: Rational, destination: Rational) = checked { nativePacketRescale(token, source.num, source.den, destination.num, destination.den) }
     internal fun packetMoveRef(destination: Long, source: Long) = checked { nativePacketMoveRef(destination, source) }
     internal fun packetBytes(token: Long) = checked { nativePacketBytes(token) }
+    internal fun packetSideData(token: Long, type: Int): ByteArray? = checked { nativePacketSideData(token, type) }
 
     internal fun fmtOpenInput(path: String) = token("input open") { nativeFmtOpenInput(path) }
     internal fun fmtOpenInput2(

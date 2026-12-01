@@ -50,8 +50,7 @@ public actual class Packet internal constructor(
 
     public actual fun copyBytes(): ByteArray = locked { Internals.packetBytes(it) }
 
-    public actual fun sideData(type: PacketSideDataType): ByteArray? =
-        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "packet side data is not wired yet"))
+    public actual fun sideData(type: PacketSideDataType): ByteArray? = locked { Internals.packetSideData(it, sideDataCode(type)) }
 
     actual override fun close() {
         synchronized(lock) { claim.release() }

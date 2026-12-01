@@ -4,8 +4,11 @@
 
 #include <libavcodec/packet.h>
 #include <libavutil/avutil.h>
+#include <libavutil/error.h>
 #include <libavutil/intreadwrite.h>
 
+#include <errno.h>
+#include <limits.h>
 #include <string.h>
 
 /* ════════════ AVPacket ════════════ */
@@ -40,6 +43,25 @@ KC_API void      ffkmp_packet_rescale_ts(AVPacket *p, int sn, int sd, int dn, in
     AVRational s = { sn, sd ? sd : 1 };
     AVRational d = { dn, dd ? dd : 1 };
     av_packet_rescale_ts(p, s, d);
+}
+
+KC_API int ffkmp_packet_side_data(const AVPacket *p, int type, uint8_t *dst, int dst_size) {
+    enum AVPacketSideDataType kind;
+    const uint8_t *data;
+    size_t size = 0;
+    if (!p || dst_size < 0) return AVERROR(EINVAL);
+    switch (type) {
+    case KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS: kind = AV_PKT_DATA_WEBVTT_SETTINGS; break;
+    case KC_PACKET_SIDE_DATA_WEBVTT_IDENTIFIER: kind = AV_PKT_DATA_WEBVTT_IDENTIFIER; break;
+    default: return AVERROR(EINVAL);
+    }
+    data = av_packet_get_side_data(p, kind, &size);
+    if (!data) return AVERROR(ENOENT);
+    if (size > INT_MAX) return AVERROR(ERANGE);
+    if (!dst) return (int)size;
+    if ((size_t)dst_size < size) size = (size_t)dst_size;
+    if (size > 0) memcpy(dst, data, size);
+    return (int)size;
 }
 
 KC_API AVPacket* ffkmp_packet_clone(const AVPacket *packet) {

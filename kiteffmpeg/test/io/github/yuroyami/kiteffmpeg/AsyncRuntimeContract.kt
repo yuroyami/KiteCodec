@@ -221,6 +221,21 @@ abstract class AsyncRuntimeContract {
     }
 
     @Test
+    fun anAsyncPacketHandsOutItsSideData() = eachRuntime { name, runtime ->
+        val settings = runtime.open(AsyncBytes(PacketSideDataFixtures.WEBVTT_MKV)).useAsync { source ->
+            source.openPacketReader(source.info.streams).useAsync { reader ->
+                val read = ArrayList<String?>()
+                while (true) {
+                    val packet = reader.read() ?: break
+                    read += packet.useAsync { it.sideData(PacketSideDataType.WebVttSettings)?.decodeToString() }
+                }
+                read
+            }
+        }
+        assertEquals(listOf(PacketSideDataFixtures.SETTINGS, null), settings, "$name: the settings of each cue")
+    }
+
+    @Test
     fun aSeekLandsWhereTheSynchronousSeekLands() = eachRuntime { name, runtime ->
         val all = syncPacketFacts(clip)
         val expected = syncPacketFacts(clip, seekMicros = 300_000)

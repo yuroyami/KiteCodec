@@ -42,6 +42,7 @@ import ffmpeg.ffkmp_packet_move_ref
 import ffmpeg.ffkmp_packet_pos
 import ffmpeg.ffkmp_packet_pts
 import ffmpeg.ffkmp_packet_data
+import ffmpeg.ffkmp_packet_side_data
 import ffmpeg.ffkmp_packet_size
 import ffmpeg.ffkmp_packet_stream_index
 import ffmpeg.ffkmp_packet_unref
@@ -53,6 +54,9 @@ import ffmpeg.kc_fmt_ctx
 import ffmpeg.kc_frame
 import ffmpeg.kc_packet
 import kotlinx.cinterop.COpaquePointer
+import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -184,8 +188,17 @@ public actual class Packet internal constructor(
         data.toByteArray(size)
     }
 
-    public actual fun sideData(type: PacketSideDataType): ByteArray? =
-        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "packet side data is not wired yet"))
+    public actual fun sideData(type: PacketSideDataType): ByteArray? = locked { live ->
+        val code = sideDataCode(type)
+        val size = ffkmp_packet_side_data(live, code, null, 0)
+        if (size == NO_SIDE_DATA) return@locked null
+        if (size < 0) throw FFmpegException(avError(size))
+        val bytes = ByteArray(size)
+        if (size == 0) return@locked bytes
+        val copied = bytes.usePinned { pinned -> ffkmp_packet_side_data(live, code, pinned.addressOf(0).reinterpret(), size) }
+        if (copied < 0) throw FFmpegException(avError(copied))
+        bytes
+    }
 
     actual override fun close(): Unit = kotlinx.atomicfu.locks.synchronized(lock) {
         hold.release()

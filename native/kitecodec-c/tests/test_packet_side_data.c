@@ -1,0 +1,74 @@
+/* ffkmp_packet_side_data: the side data a packet carries beside its payload (#260).
+ *
+ * Each case builds a packet by hand, as FFmpeg's WebVTT reader fills one, and reads the side data
+ * back: the byte count first, then the bytes.
+ */
+
+#include "harness.h"
+
+#include "kitecodec_helpers.h"
+
+#include <libavcodec/packet.h>
+#include <libavutil/error.h>
+
+#include <errno.h>
+#include <string.h>
+
+static AVPacket *with_side_data(enum AVPacketSideDataType type, const char *text)
+{
+    AVPacket *p = ffkmp_packet_alloc();
+    uint8_t *side;
+    KC_NOT_NULL(p);
+    side = av_packet_new_side_data(p, type, strlen(text));
+    KC_NOT_NULL(side);
+    memcpy(side, text, strlen(text));
+    return p;
+}
+
+static void case_the_settings_of_a_cue_are_read_back(void)
+{
+    static const char settings[] = "align:start position:10% line:10%";
+    AVPacket *p = with_side_data(AV_PKT_DATA_WEBVTT_SETTINGS, settings);
+    uint8_t out[64];
+    kc_case("the WebVTT settings a packet carries read back as their bytes, after their count");
+    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, NULL, 0), (int)strlen(settings));
+    memset(out, 0, sizeof out);
+    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, out, (int)sizeof out), (int)strlen(settings));
+    KC_CHECKF(memcmp(out, settings, strlen(settings)) == 0, "the settings read %s", (const char *)out);
+    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, out, 5), 5);
+    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_IDENTIFIER, NULL, 0), AVERROR(ENOENT));
+    ffkmp_packet_free(p);
+}
+
+static void case_the_identifier_of_a_cue_is_its_own_type(void)
+{
+    AVPacket *p = with_side_data(AV_PKT_DATA_WEBVTT_IDENTIFIER, "cue-1");
+    uint8_t out[8];
+    kc_case("the WebVTT identifier reads back under its own type and not as the settings");
+    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_IDENTIFIER, out, (int)sizeof out), 5);
+    KC_CHECKF(memcmp(out, "cue-1", 5) == 0, "the identifier read %.5s", (const char *)out);
+    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, out, (int)sizeof out), AVERROR(ENOENT));
+    ffkmp_packet_free(p);
+}
+
+static void case_no_side_data_and_bad_arguments(void)
+{
+    AVPacket *p = ffkmp_packet_alloc();
+    uint8_t out[4];
+    kc_case("a packet without side data answers ENOENT; a NULL packet, an unknown type and a negative size are refused");
+    KC_NOT_NULL(p);
+    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, out, (int)sizeof out), AVERROR(ENOENT));
+    KC_EQ_INT(ffkmp_packet_side_data(NULL, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, NULL, 0), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_packet_side_data(p, 99, NULL, 0), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_packet_side_data(p, KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS, out, -1), AVERROR(EINVAL));
+    ffkmp_packet_free(p);
+}
+
+int main(void)
+{
+    kc_suite_begin("test_packet_side_data");
+    case_the_settings_of_a_cue_are_read_back();
+    case_the_identifier_of_a_cue_is_its_own_type();
+    case_no_side_data_and_bad_arguments();
+    return kc_suite_end();
+}

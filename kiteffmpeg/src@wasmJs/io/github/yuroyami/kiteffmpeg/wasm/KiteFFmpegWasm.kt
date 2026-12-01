@@ -513,6 +513,9 @@ internal external fun ffkmp_packet_is_discard(module: JsAny, a0: Int): Int
 @JsFun("(m, a0) => m._ffkmp_packet_is_keyframe(a0)")
 internal external fun ffkmp_packet_is_keyframe(module: JsAny, a0: Int): Int
 
+@JsFun("(m, a0, a1, a2, a3) => m._ffkmp_packet_side_data(a0, a1, a2, a3)")
+internal external fun ffkmp_packet_side_data(module: JsAny, a0: Int, a1: Int, a2: Int, a3: Int): Int
+
 @JsFun("(m, a0) => m._ffkmp_packet_size(a0)")
 internal external fun ffkmp_packet_size(module: JsAny, a0: Int): Int
 

@@ -35,6 +35,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   decoded (#263). `open(realTime)` keeps its signature and reads CC1. A CC2 or CC4 decoder also
   reads the position and style codes of its own channel, which FFmpeg's decoder reads for CC1 and
   CC3 only.
+- `Packet.sideData(type)` answers a copy of the side data of one `PacketSideDataType` that a packet
+  carries, or null when it carries none. Before, a packet gave no access to its side data, so the
+  settings of a WebVTT cue, such as `align:start position:10% line:10%`, were lost (#260). The
+  types are `WebVttSettings` and `WebVttIdentifier`. `AsyncPacket.sideData` reads the same from a
+  packet of an asynchronous runtime.
 
 ### Changed
 

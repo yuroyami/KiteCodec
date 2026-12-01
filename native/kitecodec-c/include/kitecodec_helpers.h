@@ -271,6 +271,17 @@ KC_API void      ffkmp_packet_rescale_ts(kc_packet *p, int sn, int sd, int dn, i
  * boundary. */
 KC_API kc_packet* ffkmp_packet_clone(const kc_packet *packet);
 
+/* The kinds of side data ffkmp_packet_side_data reads (#260), each one of FFmpeg's AV_PKT_DATA_*. */
+#define KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS 0
+#define KC_PACKET_SIDE_DATA_WEBVTT_IDENTIFIER 1
+
+/* Copies the side data of type, a KC_PACKET_SIDE_DATA_* value, that packet p carries (#260). A NULL
+ * destination queries the full byte count. A non-NULL destination receives at most dst_size bytes
+ * and the copied count is returned. A packet with no side data of that type returns
+ * AVERROR(ENOENT). A NULL packet, an unknown type or a negative size is refused with
+ * AVERROR(EINVAL). */
+KC_API int ffkmp_packet_side_data(const kc_packet *p, int type, uint8_t *dst, int dst_size);
+
 /* kc_codec_par */
 KC_API int     ffkmp_codecpar_codec_type(kc_codec_par *p);
 KC_API int     ffkmp_media_type_video(void);

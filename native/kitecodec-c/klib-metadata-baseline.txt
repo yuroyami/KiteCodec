@@ -580,6 +580,10 @@ library {
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_packet_clone(packet: kotlinx/cinterop/CValuesRef<cnames/structs/AVPacket /* = ffmpeg/kc_packet^ */>?): kotlinx/cinterop/CPointer<cnames/structs/AVPacket /* = ffmpeg/kc_packet^ */>?
 
+      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_packet_side_data")
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final external fun ffkmp_packet_side_data(p: kotlinx/cinterop/CValuesRef<cnames/structs/AVPacket /* = ffmpeg/kc_packet^ */>?, type: kotlin/Int, dst: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/UByteVarOf<kotlin/UByte> /* = platform/posix/uint8_tVar^ */>?, dst_size: kotlin/Int): kotlin/Int
+
       @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_codecpar_codec_type")
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_codecpar_codec_type(p: kotlinx/cinterop/CValuesRef<cnames/structs/AVCodecParameters /* = ffmpeg/kc_codec_par^ */>?): kotlin/Int
@@ -776,10 +780,6 @@ library {
       @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_codecctx_set_full_range")
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_codecctx_set_full_range(c: kotlinx/cinterop/CValuesRef<cnames/structs/AVCodecContext /* = ffmpeg/kc_codec_ctx^ */>?): kotlin/Unit
-
-      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_codecctx_set_color")
-      @kotlinx/cinterop/ExperimentalForeignApi
-      public final external fun ffkmp_codecctx_set_color(c: kotlinx/cinterop/CValuesRef<cnames/structs/AVCodecContext /* = ffmpeg/kc_codec_ctx^ */>?, primaries: kotlin/Int, transfer: kotlin/Int, matrix: kotlin/Int, range: kotlin/Int, chroma_location: kotlin/Int): kotlin/Int
     }
   }
 
@@ -787,6 +787,10 @@ library {
     // package name: ffmpeg
 
     package {
+
+      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_codecctx_set_color")
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final external fun ffkmp_codecctx_set_color(c: kotlinx/cinterop/CValuesRef<cnames/structs/AVCodecContext /* = ffmpeg/kc_codec_ctx^ */>?, primaries: kotlin/Int, transfer: kotlin/Int, matrix: kotlin/Int, range: kotlin/Int, chroma_location: kotlin/Int): kotlin/Int
 
       @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_codecctx_set_sample_aspect_ratio")
       @kotlinx/cinterop/ExperimentalForeignApi
@@ -1315,10 +1319,6 @@ library {
       @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_graph_send")
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_graph_send(src: kotlinx/cinterop/CValuesRef<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>?, frame: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?): kotlin/Int
-
-      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_graph_receive")
-      @kotlinx/cinterop/ExperimentalForeignApi
-      public final external fun ffkmp_graph_receive(sink: kotlinx/cinterop/CValuesRef<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>?, frame: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?): kotlin/Int
     }
   }
 
@@ -1326,6 +1326,10 @@ library {
     // package name: ffmpeg
 
     package {
+
+      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_graph_receive")
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final external fun ffkmp_graph_receive(sink: kotlinx/cinterop/CValuesRef<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>?, frame: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?): kotlin/Int
 
       @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_graph_failed_requests")
       @kotlinx/cinterop/ExperimentalForeignApi
@@ -1552,7 +1556,7 @@ library {
         public final get
 
       @kotlinx/cinterop/ExperimentalForeignApi
-      public final const val KITECODEC_C_ABI_MINOR: kotlin/Int /* = 6 */
+      public final const val KITECODEC_C_ABI_MINOR: kotlin/Int /* = 7 */
         public final get
 
       @kotlinx/cinterop/ExperimentalForeignApi
@@ -1605,6 +1609,14 @@ library {
 
       @kotlinx/cinterop/ExperimentalForeignApi
       public final const val KC_LOG_CAPTURE_LINES: kotlin/Int /* = 8 */
+        public final get
+
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final const val KC_PACKET_SIDE_DATA_WEBVTT_SETTINGS: kotlin/Int /* = 0 */
+        public final get
+
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final const val KC_PACKET_SIDE_DATA_WEBVTT_IDENTIFIER: kotlin/Int /* = 1 */
         public final get
 
       @kotlinx/cinterop/ExperimentalForeignApi

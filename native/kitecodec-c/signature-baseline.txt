@@ -1,11 +1,11 @@
 # The normalized public C declaration baseline of KiteFFmpeg.
 #
-# abi-version 5.6
+# abi-version 5.7
 #
-# Exact scope: 281 helper KC_API prototypes, eleven opaque handle typedefs, seven
+# Exact scope: 282 helper KC_API prototypes, eleven opaque handle typedefs, seven
 # ABI KC_API prototypes, three ABI enum definitions and the full kc_ffmpeg_report
 # typedef. Comments and preprocessor lines are absent; whitespace is normalized;
-# records are sorted without deduplication. There must be exactly 304 records.
+# records are sorted without deduplication. There must be exactly 305 records.
 #
 # THE MOVE, and this file is the only place it is written down: change the public
 # declaration deliberately, run ./scripts/symbol-audit.sh
@@ -177,6 +177,7 @@ KC_API int ffkmp_media_type_video(void);
 KC_API int ffkmp_oformat_global_header(kc_fmt_ctx *c);
 KC_API int ffkmp_packet_is_discard(const kc_packet *p);
 KC_API int ffkmp_packet_is_keyframe(kc_packet *p);
+KC_API int ffkmp_packet_side_data(const kc_packet *p, int type, uint8_t *dst, int dst_size);
 KC_API int ffkmp_packet_size(kc_packet *p);
 KC_API int ffkmp_packet_stream_index(kc_packet *p);
 KC_API int ffkmp_pix_fmt_from_name(const char *n);

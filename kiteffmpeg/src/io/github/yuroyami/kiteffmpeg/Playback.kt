@@ -133,6 +133,15 @@ public enum class PacketSideDataType {
     WebVttIdentifier,
 }
 
+/** What ffkmp_packet_side_data answers for a packet with no side data of the type asked: AVERROR(ENOENT). */
+internal const val NO_SIDE_DATA: Int = -2
+
+/** The C layer's code for [type], a KC_PACKET_SIDE_DATA_* value. */
+internal fun sideDataCode(type: PacketSideDataType): Int = when (type) {
+    PacketSideDataType.WebVttSettings -> 0
+    PacketSideDataType.WebVttIdentifier -> 1
+}
+
 /** Which way a seek may land relative to the target. */
 @KiteFFmpegLowLevelApi
 public expect enum class SeekDirection {
