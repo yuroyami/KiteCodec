@@ -98,3 +98,6 @@ public enum class CaptionChannel {
     /** The second channel of field 2. */
     CC4,
 }
+
+/** The C layer's number for [channel]: 1 to 4 for CC1 to CC4. */
+internal fun captionChannelNumber(channel: CaptionChannel): Int = channel.ordinal + 1

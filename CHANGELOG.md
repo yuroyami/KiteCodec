@@ -30,6 +30,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `FFmpeg.setLogSink`, at its own level, and returns an `AutoCloseable` that removes it. Before,
   `setLogSink` held the only receiver, so a library that installed its own sink replaced the app's
   (#280). `setLogSink` keeps its signature and never removes a listener.
+- `ClosedCaptionDecoder.open(channel, realTime)` opens a caption decoder for one `CaptionChannel`,
+  CC1 to CC4. Before, a decoder read CC1 only, so the captions of CC2, CC3 and CC4 could not be
+  decoded (#263). `open(realTime)` keeps its signature and reads CC1. A CC2 or CC4 decoder also
+  reads the position and style codes of its own channel, which FFmpeg's decoder reads for CC1 and
+  CC3 only.
 
 ### Changed
 

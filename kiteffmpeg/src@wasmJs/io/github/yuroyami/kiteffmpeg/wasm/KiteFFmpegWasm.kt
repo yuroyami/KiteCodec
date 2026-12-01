@@ -90,6 +90,9 @@ internal external fun ffkmp_caption_decode(module: JsAny, a0: Int, a1: Int, a2: 
 @JsFun("(m, a0, a1) => m._ffkmp_caption_decoder_open(a0, a1)")
 internal external fun ffkmp_caption_decoder_open(module: JsAny, a0: Int, a1: Int): Int
 
+@JsFun("(m, a0, a1, a2) => m._ffkmp_caption_decoder_open2(a0, a1, a2)")
+internal external fun ffkmp_caption_decoder_open2(module: JsAny, a0: Int, a1: Int, a2: Int): Int
+
 @JsFun("(m, a0) => m._ffkmp_codec_first_pix_fmt(a0)")
 internal external fun ffkmp_codec_first_pix_fmt(module: JsAny, a0: Int): Int
 

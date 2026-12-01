@@ -56,10 +56,10 @@ public actual class ClosedCaptionDecoder private constructor(
     public actual companion object {
         @Throws(FFmpegException::class)
         public actual fun open(realTime: Boolean): ClosedCaptionDecoder =
-            ClosedCaptionDecoder(Internals.captionDecoderOpen(realTime))
+            open(CaptionChannel.CC1, realTime)
 
         @Throws(FFmpegException::class)
         public actual fun open(channel: CaptionChannel, realTime: Boolean): ClosedCaptionDecoder =
-            throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "choosing the caption channel is not wired yet"))
+            ClosedCaptionDecoder(Internals.captionDecoderOpen(captionChannelNumber(channel), realTime))
     }
 }

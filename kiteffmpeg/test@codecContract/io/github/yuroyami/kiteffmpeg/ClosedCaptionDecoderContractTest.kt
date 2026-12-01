@@ -94,6 +94,65 @@ internal class ClosedCaptionDecoderContractTest {
         assertEquals(1, answers.size, "CC2 changed CC1's screen: ${answers.map { it.texts }}")
     }
 
+    /** The CC2 half of the sequence above: an erase, then a pop-on caption of its own. */
+    private val cc2Caption: List<ByteArray> = buildList {
+        add(pair(0x1C, 0x2C)); add(pair(0x1C, 0x2C))
+        add(pair(0x1C, 0x20)); add(pair(0x1C, 0x20))
+        add(pair('C'.code, 'D'.code))
+        add(pair(0x1C, 0x2F)); add(pair(0x1C, 0x2F))
+    }
+
+    /** One frame's captions: a single field 2 pair, cc_type 1. */
+    private fun field2Pair(a: Int, b: Int): ByteArray = byteArrayOf(0xFD.toByte(), odd(a), odd(b))
+
+    /** A pop-on caption in field 2: CC3 when [misc] is 0x15, CC4 when it is 0x1D. */
+    private fun field2Caption(misc: Int, text: String): List<ByteArray> = buildList {
+        add(field2Pair(misc, 0x20)); add(field2Pair(misc, 0x20))
+        add(field2Pair(text[0].code, text[1].code))
+        add(field2Pair(misc, 0x2F)); add(field2Pair(misc, 0x2F))
+    }
+
+    /** Every text a real-time decoder for [channel] answers with for [given], one frame each. */
+    private fun textsOf(channel: CaptionChannel, given: List<ByteArray>): List<String> =
+        ClosedCaptionDecoder.open(channel, realTime = true).use { decoder ->
+            given.mapIndexedNotNull { index, bytes -> decoder.decode(bytes, timeOf(index)) }.flatMap { it.texts }
+        }
+
+    @Test
+    fun aCc2DecoderShowsCc2sCaptionAndNotCc1s() {
+        val texts = textsOf(CaptionChannel.CC2, frames.take(7) + cc2Caption)
+        assertTrue(texts.any { it.endsWith("CD") }, "CC2 shows CD: $texts")
+        assertTrue(texts.none { "HELLO" in it }, "CC2 showed CC1's caption: $texts")
+    }
+
+    @Test
+    fun aCc1DecoderOpenedByChannelReadsWhatTheOldOpenReads() {
+        val byChannel = textsOf(CaptionChannel.CC1, frames.take(7) + cc2Caption)
+        val old = ClosedCaptionDecoder.open(realTime = true).use { decoder ->
+            (frames.take(7) + cc2Caption).mapIndexedNotNull { index, bytes -> decoder.decode(bytes, timeOf(index)) }.flatMap { it.texts }
+        }
+        assertEquals(old, byChannel)
+        assertTrue(byChannel.single().endsWith("HELLO"), "$byChannel")
+    }
+
+    @Test
+    fun field2CaptionsShowOnCc3AndNeverOnCc1() {
+        val given = field2Caption(0x15, "EF")
+        assertTrue(textsOf(CaptionChannel.CC3, given).any { it.endsWith("EF") }, "CC3 shows EF: ${textsOf(CaptionChannel.CC3, given)}")
+        assertEquals(emptyList(), textsOf(CaptionChannel.CC1, given), "CC1 read field 2")
+    }
+
+    @Test
+    fun cc4KeepsOnlyItsOwnHalfOfField2() {
+        val given = field2Caption(0x15, "EF") + field2Caption(0x1D, "GH")
+        val cc4 = textsOf(CaptionChannel.CC4, given)
+        val cc3 = textsOf(CaptionChannel.CC3, given)
+        assertTrue(cc4.any { it.endsWith("GH") }, "CC4 shows GH: $cc4")
+        assertTrue(cc4.none { "EF" in it }, "CC4 showed CC3's caption: $cc4")
+        assertTrue(cc3.any { it.endsWith("EF") }, "CC3 shows EF: $cc3")
+        assertTrue(cc3.none { "GH" in it }, "CC3 showed CC4's caption: $cc3")
+    }
+
     @Test
     fun framesWithoutCaptionTextGiveNothing() {
         ClosedCaptionDecoder.open().use { decoder ->

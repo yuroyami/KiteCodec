@@ -393,6 +393,64 @@ static void case_captions_in_real_time_show_as_the_screen_changes(void)
     ffkmp_codecctx_free(c);
 }
 
+/* Each of the four channels gets its own pop-on caption, CC1 "AA", CC2 "BB", CC3 "CC" and CC4
+   "DD", interleaved as one stream would carry them: a field 1 and a field 2 pair per frame (#263).
+   The channel 2 captions open with a preamble address code of their own channel. */
+static void case_each_caption_channel_reads_only_its_own_caption(void)
+{
+    static const unsigned char field1[][2] = {
+        {0x14, 0x20}, {0x14, 0x20}, {'A', 'A'}, {0x1C, 0x20}, {0x1C, 0x20}, {0x19, 0x40}, {0x19, 0x40},
+        {'B', 'B'}, {0x14, 0x2F}, {0x14, 0x2F}, {0x1C, 0x2F}, {0x1C, 0x2F},
+    };
+    static const unsigned char field2[][2] = {
+        {0x15, 0x20}, {0x15, 0x20}, {'C', 'C'}, {0x1D, 0x20}, {0x1D, 0x20}, {0x19, 0x40}, {0x19, 0x40},
+        {'D', 'D'}, {0x15, 0x2F}, {0x15, 0x2F}, {0x1D, 0x2F}, {0x1D, 0x2F},
+    };
+    static const char *const expected[4] = {"AA", "BB", "CC", "DD"};
+    const int frames = (int)(sizeof(field1) / sizeof(field1[0]));
+    kc_codec_ctx *c = NULL;
+
+    kc_case("each caption channel reads its own caption and none of the other three");
+    KC_EQ_INT(ffkmp_caption_decoder_open2(NULL, 1, 1), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_caption_decoder_open2(&c, 0, 1), AVERROR(EINVAL));
+    KC_NULL(c);
+    KC_EQ_INT(ffkmp_caption_decoder_open2(&c, 5, 1), AVERROR(EINVAL));
+    KC_NULL(c);
+    for (int channel = 1; channel <= 4; channel++) {
+        char heard[256] = "";
+        KC_EQ_INT(ffkmp_caption_decoder_open2(&c, channel, 1), 0);
+        KC_NOT_NULL(c);
+        for (int frame = 0; frame < frames; frame++) {
+            unsigned char cc[6];
+            kc_subtitle *s = NULL;
+            caption_pair(cc, field1[frame][0], field1[frame][1]);
+            caption_pair(cc + 3, field2[frame][0], field2[frame][1]);
+            cc[3] = 0xFD; /* cc_type 1: field 2 */
+            KC_EQ_INT(ffkmp_caption_decode(c, cc, 6, (int64_t)frame * 1000000 / 30, &s), 0);
+            if (s == NULL) continue;
+            for (int i = 0; i < ffkmp_subtitle_rect_count(s); i++) {
+                const char *text = ffkmp_subtitle_rect_text(s, i);
+                if (text != NULL && strlen(heard) + strlen(text) + 2 < sizeof heard) {
+                    strcat(heard, text);
+                    strcat(heard, "|");
+                }
+            }
+            ffkmp_subtitle_free(&s);
+        }
+        kc_detail("CC%d heard %s", channel, heard);
+        /* The row 1 preamble of a channel 2 caption reaches FFmpeg's decoder, which reads the
+           preamble codes of channel 1 only, so the caption stands on the top row. */
+        if (channel % 2 == 0) KC_CHECKF(strstr(heard, "\\pos(38,28)") != NULL, "CC%d stands on row 1: %s", channel, heard);
+        for (int other = 0; other < 4; other++) {
+            const int found = strstr(heard, expected[other]) != NULL;
+            if (other == channel - 1) KC_CHECKF(found, "CC%d shows its own %s: %s", channel, expected[other], heard);
+            else KC_CHECKF(!found, "CC%d shows %s of another channel: %s", channel, expected[other], heard);
+        }
+        ffkmp_codecctx_free(c);
+        c = NULL;
+    }
+}
+
 /* Times near the largest timestamp: the sum of the timestamp and an offset must not wrap (#264). */
 static void case_times_near_the_largest_timestamp_are_unknown_not_wrapped(void)
 {
@@ -451,6 +509,7 @@ int main(void)
     case_a_held_caption_comes_out_of_the_drain();
     case_the_captions_frames_carry_decode_without_a_stream();
     case_captions_in_real_time_show_as_the_screen_changes();
+    case_each_caption_channel_reads_only_its_own_caption();
     case_times_near_the_largest_timestamp_are_unknown_not_wrapped();
 
     return kc_suite_end();

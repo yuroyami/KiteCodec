@@ -1,7 +1,7 @@
 package io.github.yuroyami.kiteffmpeg
 
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_caption_decode
-import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_caption_decoder_open
+import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_caption_decoder_open2
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_codecctx_flush
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_codecctx_free
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_subtitle_decode
@@ -46,19 +46,18 @@ public actual class ClosedCaptionDecoder private constructor(private val context
     }
 
     public actual companion object {
-        public actual fun open(realTime: Boolean): ClosedCaptionDecoder {
+        public actual fun open(realTime: Boolean): ClosedCaptionDecoder = open(CaptionChannel.CC1, realTime)
+
+        public actual fun open(channel: CaptionChannel, realTime: Boolean): ClosedCaptionDecoder {
             val m = requireModule()
             val slot = wasmAlloc(m, 4)
             try {
-                val rc = ffkmp_caption_decoder_open(m, slot, if (realTime) 1 else 0)
+                val rc = ffkmp_caption_decoder_open2(m, slot, captionChannelNumber(channel), if (realTime) 1 else 0)
                 if (rc < 0) throw FFmpegException(webFromCode(rc, "opening the closed caption decoder failed with $rc"))
                 return ClosedCaptionDecoder(readInt32(m, slot))
             } finally {
                 wasmFree(m, slot)
             }
         }
-
-        public actual fun open(channel: CaptionChannel, realTime: Boolean): ClosedCaptionDecoder =
-            throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "choosing the caption channel is not wired yet"))
     }
 }

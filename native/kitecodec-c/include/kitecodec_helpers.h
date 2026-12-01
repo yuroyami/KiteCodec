@@ -578,11 +578,17 @@ KC_API int ffkmp_subtitle_decode(kc_codec_ctx *c, const kc_packet *p, kc_subtitl
  * frame's A/53 side data carries, three bytes per caption pair, with no container stream behind it.
  *
  * Ownership. Opens the decoder into *out, a context the caller frees with ffkmp_codecctx_free. It
- * times packets in microseconds and reads field 1, which carries CC1 and CC2. With real_time set it
+ * times packets in microseconds and reads CC1, the first channel of field 1. With real_time set it
  * answers with the screen each time it changes, with no end, and an empty rectangle when the screen
  * clears (#180); otherwise it answers with each caption once it leaves the screen, with its end. A
  * build without the decoder answers AVERROR_DECODER_NOT_FOUND. */
 KC_API int ffkmp_caption_decoder_open(kc_codec_ctx **out, int real_time);
+
+/* Ownership. As ffkmp_caption_decoder_open, reading one CEA-608 channel (#263): channel is 1 to 4
+ * for CC1 to CC4. CC1 and CC2 travel in field 1, CC3 and CC4 in field 2, and the decoder keeps only
+ * the pairs of the chosen channel. ffkmp_caption_decoder_open is this call with channel 1. A
+ * channel outside 1 to 4 is refused with AVERROR(EINVAL). */
+KC_API int ffkmp_caption_decoder_open2(kc_codec_ctx **out, int channel, int real_time);
 
 /* Ownership. Decodes the `size` bytes at `data`, the captions of the frame shown at `pts_us`, into
  * *out as ffkmp_subtitle_decode does: a subtitle the caller frees with ffkmp_subtitle_free, or NULL

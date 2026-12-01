@@ -90,9 +90,14 @@ KC_API int ffkmp_subtitle_decode(AVCodecContext *c, const AVPacket *p, AVSubtitl
 }
 
 KC_API int ffkmp_caption_decoder_open(AVCodecContext **out, int real_time) {
+    return ffkmp_caption_decoder_open2(out, 1, real_time);
+}
+
+KC_API int ffkmp_caption_decoder_open2(AVCodecContext **out, int channel, int real_time) {
     if (!KC_GATE_OPEN()) return AVERROR_EXTERNAL;
     if (!out) return AVERROR(EINVAL);
     *out = NULL;
+    if (channel < 1 || channel > 4) return AVERROR(EINVAL);
     const AVCodec *codec = avcodec_find_decoder(AV_CODEC_ID_EIA_608);
     if (!codec) return AVERROR_DECODER_NOT_FOUND;
     AVCodecContext *c = avcodec_alloc_context3(codec);
@@ -100,11 +105,11 @@ KC_API int ffkmp_caption_decoder_open(AVCodecContext **out, int real_time) {
     /* The caller's times are microseconds, and without a packet time base every decoded time is unset. */
     c->time_base = AV_TIME_BASE_Q;
     c->pkt_timebase = AV_TIME_BASE_Q;
-    /* Field 1, which carries CC1 and CC2. Left to choose, the decoder takes the field of the first
-       byte it is given before it checks that byte, so one damaged or CEA-708 byte at the start
-       locks it onto a field nothing is captioned in. */
+    /* Field 1 carries CC1 and CC2, field 2 carries CC3 and CC4. Left to choose, the decoder takes
+       the field of the first byte it is given before it checks that byte, so one damaged or CEA-708
+       byte at the start locks it onto a field nothing is captioned in. */
     AVDictionary *options = NULL;
-    int rc = av_dict_set(&options, "data_field", "first", 0);
+    int rc = av_dict_set(&options, "data_field", channel <= 2 ? "first" : "second", 0);
     /* Real time answers as the screen changes, which a player needs (#180). */
     if (rc >= 0) rc = av_dict_set(&options, "real_time", real_time ? "1" : "0", 0);
     if (rc >= 0) rc = avcodec_open2(c, codec, &options);
@@ -113,29 +118,49 @@ KC_API int ffkmp_caption_decoder_open(AVCodecContext **out, int real_time) {
         avcodec_free_context(&c);
         return rc;
     }
+    /* The chosen channel rides in the opaque beside the tracked one; see kc_caption_keep_channel_. */
+    c->opaque = (void *)((intptr_t)(channel - 1) << 2);
     *out = c;
     return 0;
 }
 
-/* Keeps only CC1 of the field 1 pairs in data, CEA-708 cc_data triplets: the others are marked
-   invalid, which FFmpeg's decoder skips. FFmpeg's eia_608 decoder keeps no data channel: it took
-   CC2's control codes as CC1's, so a CC2 erase blanked CC1's caption, and put CC2's text into
-   CC1's screen (#263). A control code names its channel in bit 0x08 of its first byte, and the
-   printable pairs after it belong to that channel until the next control code. The channel the
-   last control code named is kept in the context's opaque, which nothing else of a caption
-   decoder uses: 0 before any, which reads as CC1, as the decoder read everything before. */
-static void kc_caption_keep_cc1_(AVCodecContext *c, uint8_t *data, int size) {
-    intptr_t channel = (intptr_t)c->opaque;
+/* Keeps only the pairs of the chosen channel in data, CEA-708 cc_data triplets: the others are
+   marked invalid, which FFmpeg's decoder skips. FFmpeg's eia_608 decoder keeps no data channel: it
+   took CC2's control codes as CC1's, so a CC2 erase blanked CC1's caption, and put CC2's text into
+   CC1's screen (#263). A control code names its data channel in bit 0x08 of its first byte, and the
+   printable pairs after it belong to that channel until the next control code. An XDS code (first
+   byte 0x01 to 0x0f, field 2 only) starts data that belongs to no caption channel, until the next
+   control code.
+
+   FFmpeg's decoder reads the preamble, mid-row, special character and tab codes of data channel 1
+   only, and of channel 2 it knows only 0x1c. So a kept pair of channel 2 has bit 0x08 of its first
+   byte cleared, which makes it the same code for channel 1; the parity bit 0x80 flips with it, so
+   the byte keeps its odd parity.
+
+   The context's opaque, which nothing else of a caption decoder uses, holds the state: bits 0 and 1
+   the data channel the last control code named (0 before any, which reads as channel 1, and 3 for
+   XDS), bits 2 and 3 the chosen channel, 0 for CC1 to 3 for CC4. */
+static void kc_caption_keep_channel_(AVCodecContext *c, uint8_t *data, int size) {
+    const intptr_t state = (intptr_t)c->opaque;
+    const int chosen = (int)((state >> 2) & 0x3);
+    const int field_type = chosen >= 2 ? 1 : 0;
+    const intptr_t wanted = (chosen & 1) ? 2 : 1;
+    intptr_t channel = state & 0x3;
     for (int i = 0; i + 2 < size; i += 3) {
         const int valid = data[i] & 0x04;
         const int type = data[i] & 0x03;
-        if (!valid || type != 0) continue;
+        if (!valid || type != field_type) continue;
         const uint8_t first = data[i + 1] & 0x7f;
         if (first >= 0x10 && first <= 0x1f) channel = (first & 0x08) ? 2 : 1;
+        else if (first >= 0x01 && first <= 0x0f) channel = 3;
         else if (first < 0x20) continue; /* padding and nulls belong to no channel */
-        if (channel == 2) data[i] &= (uint8_t)~0x04;
+        if ((channel == 0 ? 1 : channel) != wanted) {
+            data[i] &= (uint8_t)~0x04;
+        } else if (first >= 0x18 && first <= 0x1f) {
+            data[i + 1] ^= 0x88;
+        }
     }
-    c->opaque = (void *)channel;
+    c->opaque = (void *)((state & ~(intptr_t)0x3) | channel);
 }
 
 KC_API int ffkmp_caption_decode(AVCodecContext *c, const uint8_t *data, int size, int64_t pts_us, AVSubtitle **out) {
@@ -150,7 +175,7 @@ KC_API int ffkmp_caption_decode(AVCodecContext *c, const uint8_t *data, int size
         return rc;
     }
     memcpy(p->data, data, (size_t)size);
-    kc_caption_keep_cc1_(c, p->data, size);
+    kc_caption_keep_channel_(c, p->data, size);
     p->pts = pts_us;
     p->dts = pts_us;
     rc = ffkmp_subtitle_decode(c, p, out);

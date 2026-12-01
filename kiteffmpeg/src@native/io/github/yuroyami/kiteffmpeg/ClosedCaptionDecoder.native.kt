@@ -1,7 +1,7 @@
 package io.github.yuroyami.kiteffmpeg
 
 import ffmpeg.ffkmp_caption_decode
-import ffmpeg.ffkmp_caption_decoder_open
+import ffmpeg.ffkmp_caption_decoder_open2
 import ffmpeg.ffkmp_codecctx_flush
 import ffmpeg.ffkmp_codecctx_free
 import ffmpeg.ffkmp_subtitle_decode
@@ -56,15 +56,14 @@ public actual class ClosedCaptionDecoder private constructor(
 
     public actual companion object {
         @Throws(FFmpegException::class)
-        public actual fun open(realTime: Boolean): ClosedCaptionDecoder = memScoped {
+        public actual fun open(realTime: Boolean): ClosedCaptionDecoder = open(CaptionChannel.CC1, realTime)
+
+        @Throws(FFmpegException::class)
+        public actual fun open(channel: CaptionChannel, realTime: Boolean): ClosedCaptionDecoder = memScoped {
             val slot = alloc<CPointerVar<kc_codec_ctx>>()
-            val rc = ffkmp_caption_decoder_open(slot.ptr, if (realTime) 1 else 0)
+            val rc = ffkmp_caption_decoder_open2(slot.ptr, captionChannelNumber(channel), if (realTime) 1 else 0)
             if (rc < 0) throw FFmpegException(avError(rc))
             ClosedCaptionDecoder(checkNotNull(slot.value) { "the caption decoder opened to nothing" })
         }
-
-        @Throws(FFmpegException::class)
-        public actual fun open(channel: CaptionChannel, realTime: Boolean): ClosedCaptionDecoder =
-            throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "choosing the caption channel is not wired yet"))
     }
 }

@@ -632,6 +632,17 @@ CEA-608 and CEA-708 captions reach you in one of two ways:
 - **As a track of their own**, such as a MOV `c608` track. The stream's codec is `eia_608`, and `openSubtitleDecoder` decodes it to text like any other subtitle stream.
 - **Inside the video**, as H.264 and HEVC SEI messages or MPEG-2 user data. The decoder attaches them to the frame they arrived with, and `frame.closedCaptions()` returns them as the cc_data triplets of ATSC A/53 part 4: three bytes per caption pair. It returns null for a frame that carries none.
 
+`ClosedCaptionDecoder` turns those bytes into timed text. It reads one CEA-608 channel: CC1 by
+default, or the one you pass to `open`. CC1 and CC2 travel in field 1, CC3 and CC4 in field 2.
+
+```kotlin
+val captions = ClosedCaptionDecoder.open(CaptionChannel.CC3, realTime = true)
+// For each video frame, in the order the frames are shown:
+val subtitle = frame.closedCaptions()?.let { bytes -> captions.decode(bytes, frame.ptsMicros ?: 0) }
+// When the frames run out:
+captions.close()
+```
+
 ## Seeking
 
 `seekMicros(micros)` is a `suspend` function that repositions the demuxer to the keyframe at or before the requested time, so call it from a coroutine. The next frames you decode start on that keyframe, which may be slightly earlier than the exact microsecond you asked for:
