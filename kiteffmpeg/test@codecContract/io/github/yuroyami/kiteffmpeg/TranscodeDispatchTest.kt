@@ -107,7 +107,10 @@ internal class TranscodeDispatchTest {
         // The bug writes every frame before the cancel runs. A busy machine delays the cancel too,
         // so the bound is the end of the file, not a fraction of it.
         assertTrue(written < FRAMES, "the cancelled transcode went on to write $written of $FRAMES frames")
-        assertEquals(baseline, contractLiveHandleCount(), "a cancelled transcode left a native object open")
+        // At most the baseline: a long transcode gives the collector time to free what earlier tests
+        // dropped without close, so the count can fall below it, and only a rise is a leak here.
+        val after = contractLiveHandleCount()
+        assertTrue(after <= baseline, "a cancelled transcode left a native object open: $after handles, $baseline before")
     }
 
     /** Red when the dispatcher argument is ignored: nothing is ever dispatched to it. */
