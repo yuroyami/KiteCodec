@@ -88,6 +88,28 @@ public fun interface AsyncMediaByteOpener {
     /** The bytes at [url], or null to refuse the address. */
     @Throws(Exception::class)
     public suspend fun open(url: String): AsyncMediaByteSource?
+
+    /**
+     * The bytes at [url] for a read of one byte range, or null to refuse the address (#282). It is
+     * the suspending form of the three-argument [MediaByteOpener.open].
+     *
+     * The runtime calls this method for an HLS segment or initialization section that has a byte
+     * range, and [open] with the address alone for every other address. The range starts at
+     * [offset] and holds [length] bytes, or runs to the end of the file when [length] is null.
+     *
+     * The range is information for the opener and changes nothing else. The returned source still
+     * reads the whole file and stands at byte 0. Right after the open, the runtime moves it to
+     * [offset], by a seek when it is seekable and by reading past the bytes before it when it is
+     * not. Then the runtime reads [length] bytes at most, or to the end when [length] is null.
+     *
+     * So an opener that ignores the range behaves as before. An opener that starts its first
+     * request at [offset], or that waits for the first seek before it requests anything, saves
+     * the request from byte 0.
+     *
+     * The default calls [open] with [url].
+     */
+    @Throws(Exception::class)
+    public suspend fun open(url: String, offset: Long, length: Long?): AsyncMediaByteSource? = open(url)
 }
 
 /**

@@ -23,7 +23,12 @@ public final class io/github/yuroyami/kiteffmpeg/AsyncFrameFlowKt {
 }
 
 public abstract interface class io/github/yuroyami/kiteffmpeg/AsyncMediaByteOpener {
+	public fun open (Ljava/lang/String;JLjava/lang/Long;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun open (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class io/github/yuroyami/kiteffmpeg/AsyncMediaByteOpener$DefaultImpls {
+	public static fun open (Lio/github/yuroyami/kiteffmpeg/AsyncMediaByteOpener;Ljava/lang/String;JLjava/lang/Long;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class io/github/yuroyami/kiteffmpeg/AsyncMediaByteSource : io/github/yuroyami/kiteffmpeg/AsyncCloseable {
@@ -1422,6 +1427,11 @@ public final class io/github/yuroyami/kiteffmpeg/MatroskaSkipType : java/lang/En
 
 public abstract interface class io/github/yuroyami/kiteffmpeg/MediaByteOpener {
 	public abstract fun open (Ljava/lang/String;)Lio/github/yuroyami/kiteffmpeg/MediaByteSource;
+	public fun open (Ljava/lang/String;JLjava/lang/Long;)Lio/github/yuroyami/kiteffmpeg/MediaByteSource;
+}
+
+public final class io/github/yuroyami/kiteffmpeg/MediaByteOpener$DefaultImpls {
+	public static fun open (Lio/github/yuroyami/kiteffmpeg/MediaByteOpener;Ljava/lang/String;JLjava/lang/Long;)Lio/github/yuroyami/kiteffmpeg/MediaByteSource;
 }
 
 public abstract interface class io/github/yuroyami/kiteffmpeg/MediaByteSink : java/lang/AutoCloseable {
