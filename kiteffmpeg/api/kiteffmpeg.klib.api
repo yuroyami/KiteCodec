@@ -362,6 +362,17 @@ final enum class io.github.yuroyami.kiteffmpeg/MediaType : kotlin/Enum<io.github
     final fun values(): kotlin/Array<io.github.yuroyami.kiteffmpeg/MediaType> // io.github.yuroyami.kiteffmpeg/MediaType.values|values#static(){}[0]
 }
 
+final enum class io.github.yuroyami.kiteffmpeg/PacketSideDataType : kotlin/Enum<io.github.yuroyami.kiteffmpeg/PacketSideDataType> { // io.github.yuroyami.kiteffmpeg/PacketSideDataType|null[0]
+    enum entry WebVttIdentifier // io.github.yuroyami.kiteffmpeg/PacketSideDataType.WebVttIdentifier|null[0]
+    enum entry WebVttSettings // io.github.yuroyami.kiteffmpeg/PacketSideDataType.WebVttSettings|null[0]
+
+    final val entries // io.github.yuroyami.kiteffmpeg/PacketSideDataType.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.kiteffmpeg/PacketSideDataType> // io.github.yuroyami.kiteffmpeg/PacketSideDataType.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.kiteffmpeg/PacketSideDataType // io.github.yuroyami.kiteffmpeg/PacketSideDataType.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.kiteffmpeg/PacketSideDataType> // io.github.yuroyami.kiteffmpeg/PacketSideDataType.values|values#static(){}[0]
+}
+
 final enum class io.github.yuroyami.kiteffmpeg/SeekDirection : kotlin/Enum<io.github.yuroyami.kiteffmpeg/SeekDirection> { // io.github.yuroyami.kiteffmpeg/SeekDirection|null[0]
     enum entry Any // io.github.yuroyami.kiteffmpeg/SeekDirection.Any|null[0]
     enum entry Backward // io.github.yuroyami.kiteffmpeg/SeekDirection.Backward|null[0]
@@ -1201,6 +1212,7 @@ final class io.github.yuroyami.kiteffmpeg/AsyncPacket : io.github.yuroyami.kitef
     final suspend fun close() // io.github.yuroyami.kiteffmpeg/AsyncPacket.close|close(){}[0]
     final suspend fun copy(): io.github.yuroyami.kiteffmpeg/AsyncPacket // io.github.yuroyami.kiteffmpeg/AsyncPacket.copy|copy(){}[0]
     final suspend fun copyBytes(): kotlin/ByteArray // io.github.yuroyami.kiteffmpeg/AsyncPacket.copyBytes|copyBytes(){}[0]
+    final suspend fun sideData(io.github.yuroyami.kiteffmpeg/PacketSideDataType): kotlin/ByteArray? // io.github.yuroyami.kiteffmpeg/AsyncPacket.sideData|sideData(io.github.yuroyami.kiteffmpeg.PacketSideDataType){}[0]
 }
 
 final class io.github.yuroyami.kiteffmpeg/AsyncPacketReader : io.github.yuroyami.kiteffmpeg/AsyncCloseable { // io.github.yuroyami.kiteffmpeg/AsyncPacketReader|null[0]
@@ -2415,6 +2427,7 @@ final class io.github.yuroyami.kiteffmpeg/Packet : kotlin/AutoCloseable { // io.
     final fun close() // io.github.yuroyami.kiteffmpeg/Packet.close|close(){}[0]
     final fun copy(): io.github.yuroyami.kiteffmpeg/Packet // io.github.yuroyami.kiteffmpeg/Packet.copy|copy(){}[0]
     final fun copyBytes(): kotlin/ByteArray // io.github.yuroyami.kiteffmpeg/Packet.copyBytes|copyBytes(){}[0]
+    final fun sideData(io.github.yuroyami.kiteffmpeg/PacketSideDataType): kotlin/ByteArray? // io.github.yuroyami.kiteffmpeg/Packet.sideData|sideData(io.github.yuroyami.kiteffmpeg.PacketSideDataType){}[0]
 }
 
 final class io.github.yuroyami.kiteffmpeg/PacketReader : kotlin/AutoCloseable { // io.github.yuroyami.kiteffmpeg/PacketReader|null[0]

@@ -106,7 +106,31 @@ public expect class Packet : AutoCloseable {
      */
     public fun copyBytes(): ByteArray
 
+    /**
+     * A copy of the side data of [type] that this packet carries, or null when it carries none of
+     * that type (#260). FFmpeg keeps some facts about a packet beside its payload rather than in
+     * it, such as the settings of a WebVTT cue. A copy per call.
+     */
+    public fun sideData(type: PacketSideDataType): ByteArray?
+
     override fun close()
+}
+
+/**
+ * A kind of side data that a [Packet] can carry beside its payload, as [Packet.sideData] reads it
+ * (#260). Each entry is one of FFmpeg's `AV_PKT_DATA_*` types. Further types are added when a
+ * caller needs them.
+ */
+public enum class PacketSideDataType {
+    /**
+     * The settings of a WebVTT cue, as the text after its times, such as
+     * `align:start position:10% line:10%` (`AV_PKT_DATA_WEBVTT_SETTINGS`). FFmpeg's WebVTT and
+     * Matroska readers put them here rather than in the cue text.
+     */
+    WebVttSettings,
+
+    /** The identifier of a WebVTT cue, the line before its times (`AV_PKT_DATA_WEBVTT_IDENTIFIER`). */
+    WebVttIdentifier,
 }
 
 /** Which way a seek may land relative to the target. */

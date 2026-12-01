@@ -38,6 +38,8 @@ public actual class Packet private constructor() : AutoCloseable {
 
     public actual fun copyBytes(): ByteArray = placeholderBackendUnavailable("Copying packet bytes")
 
+    public actual fun sideData(type: PacketSideDataType): ByteArray? = placeholderBackendUnavailable("Reading packet side data")
+
     actual override fun close(): Unit = Unit
 }
 

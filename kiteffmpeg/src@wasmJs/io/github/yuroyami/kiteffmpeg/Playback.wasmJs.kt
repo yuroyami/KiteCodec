@@ -82,6 +82,9 @@ public actual class Packet internal constructor(
         return readBytes(m, ffkmp_packet_data(m, p), size)
     }
 
+    public actual fun sideData(type: PacketSideDataType): ByteArray? =
+        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "packet side data is not wired yet"))
+
     actual override fun close() {
         val p = pointer
         if (p != 0) {

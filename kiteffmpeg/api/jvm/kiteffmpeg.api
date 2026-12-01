@@ -111,6 +111,7 @@ public final class io/github/yuroyami/kiteffmpeg/AsyncPacket : io/github/yuroyam
 	public final fun getStreamIndex ()I
 	public final fun getTimeBase ()Lio/github/yuroyami/kiteffmpeg/Rational;
 	public final fun isKeyframe ()Z
+	public final fun sideData (Lio/github/yuroyami/kiteffmpeg/PacketSideDataType;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class io/github/yuroyami/kiteffmpeg/AsyncPacketReader : io/github/yuroyami/kiteffmpeg/AsyncCloseable {
@@ -1606,6 +1607,7 @@ public final class io/github/yuroyami/kiteffmpeg/Packet : java/lang/AutoCloseabl
 	public final fun getStreamIndex ()I
 	public final fun getTimeBase ()Lio/github/yuroyami/kiteffmpeg/Rational;
 	public final fun isKeyframe ()Z
+	public final fun sideData (Lio/github/yuroyami/kiteffmpeg/PacketSideDataType;)[B
 }
 
 public final class io/github/yuroyami/kiteffmpeg/PacketReader : java/lang/AutoCloseable {
@@ -1614,6 +1616,14 @@ public final class io/github/yuroyami/kiteffmpeg/PacketReader : java/lang/AutoCl
 	public final fun reselect (Ljava/util/List;)V
 	public final fun seek (JLio/github/yuroyami/kiteffmpeg/SeekDirection;Ljava/lang/Long;)V
 	public static synthetic fun seek$default (Lio/github/yuroyami/kiteffmpeg/PacketReader;JLio/github/yuroyami/kiteffmpeg/SeekDirection;Ljava/lang/Long;ILjava/lang/Object;)V
+}
+
+public final class io/github/yuroyami/kiteffmpeg/PacketSideDataType : java/lang/Enum {
+	public static final field WebVttIdentifier Lio/github/yuroyami/kiteffmpeg/PacketSideDataType;
+	public static final field WebVttSettings Lio/github/yuroyami/kiteffmpeg/PacketSideDataType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kiteffmpeg/PacketSideDataType;
+	public static fun values ()[Lio/github/yuroyami/kiteffmpeg/PacketSideDataType;
 }
 
 public final class io/github/yuroyami/kiteffmpeg/PixelFormat {

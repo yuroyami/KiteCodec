@@ -184,6 +184,9 @@ public actual class Packet internal constructor(
         data.toByteArray(size)
     }
 
+    public actual fun sideData(type: PacketSideDataType): ByteArray? =
+        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "packet side data is not wired yet"))
+
     actual override fun close(): Unit = kotlinx.atomicfu.locks.synchronized(lock) {
         hold.release()
     }

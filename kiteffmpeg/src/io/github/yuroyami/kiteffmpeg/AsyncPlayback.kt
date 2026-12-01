@@ -151,6 +151,13 @@ public class AsyncPacket internal constructor(private val lane: AsyncLane, inter
         return lane.immediate { packet.copyBytes() }
     }
 
+    /** The packet's side data of [type], copied out, or null when it has none. See [Packet.sideData]. */
+    @Throws(FFmpegException::class, CancellationException::class)
+    public suspend fun sideData(type: PacketSideDataType): ByteArray? {
+        handle.requireOpen()
+        return lane.immediate { packet.sideData(type) }
+    }
+
     @Throws(Exception::class)
     override suspend fun close() {
         handle.close()
