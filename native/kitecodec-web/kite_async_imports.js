@@ -1,5 +1,5 @@
 // The imports of kite_async_bridge.c (#183). The host passes its side as the `kiteAsync` member of
-// the object it creates the module with: read, seek, open, close and sleep answer with a Promise,
+// the object it creates the module with: read, seek, open, openRange, close and sleep answer with a Promise,
 // tags and location answer at once.
 //
 // With Asyncify an import must park the C stack itself. With JSPI the engine parks it on the Promise.
@@ -34,6 +34,11 @@ addToLibrary({
   kite_async_open__async: true,
   kite_async_open__deps: ['$kiteParked'],
   kite_async_open: (url, source, size, seekable) => kiteParked(() => Module['kiteAsync'].open(url, source, size, seekable)),
+
+  kite_async_open_range__async: true,
+  kite_async_open_range__deps: ['$kiteParked'],
+  kite_async_open_range: (url, range, source, size, seekable) =>
+    kiteParked(() => Module['kiteAsync'].openRange(url, range, source, size, seekable)),
 
   kite_async_close__async: true,
   kite_async_close__deps: ['$kiteParked'],

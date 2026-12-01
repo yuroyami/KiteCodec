@@ -23,10 +23,13 @@
 #include "kitecodec_helpers.h"
 
 /* Suspending imports. read answers as a kc_io_read_fn does. seek writes its answer to *result and
- * returns 0, or a negative value to fail. open answers as kc_io_opener.open_fn does. */
+ * returns 0, or a negative value to fail. open answers as kc_io_opener.open_fn does, and open_range
+ * as its open_range_fn does, with the offset and the length read from range[0] and range[1]. */
 extern int  kite_async_read(int source, unsigned char *buf, int len);
 extern int  kite_async_seek(int source, const int64_t *offset, int whence, int64_t *result);
 extern int  kite_async_open(const char *url, int *source, int64_t *size, int *seekable);
+extern int  kite_async_open_range(const char *url, const int64_t *range, int *source, int64_t *size,
+                                  int *seekable);
 extern void kite_async_close(int source);
 extern void kite_async_sleep(unsigned usec);
 
@@ -34,7 +37,7 @@ extern void kite_async_sleep(unsigned usec);
 extern int  kite_async_tags(int source, kc_io_tags *tags);
 extern int  kite_async_location(int source, char *buf, int cap);
 
-#define KITE_ASYNC_BRIDGE_VERSION 1
+#define KITE_ASYNC_BRIDGE_VERSION 2
 
 /* The flags of ffkmp_async_open_input. */
 #define KITE_ASYNC_SEEKABLE 1
@@ -66,6 +69,20 @@ static int bridge_open(void *opaque, const char *url, void **source, int64_t *si
     return status;
 }
 
+/* A URL read in one byte range (#282). The range crosses through memory, as every 64-bit value does. */
+static int bridge_open_range(void *opaque, const char *url, int64_t offset, int64_t length,
+                             void **source, int64_t *size, int *seekable) {
+    int64_t range[2];
+    int id = 0;
+    int status;
+    (void)opaque;
+    range[0] = offset;
+    range[1] = length;
+    status = kite_async_open_range(url, range, &id, size, seekable);
+    if (status == 0) *source = (void *)(intptr_t)id;
+    return status;
+}
+
 static void bridge_close(void *opaque, void *source) {
     (void)opaque;
     kite_async_close(id_of(source));
@@ -90,7 +107,8 @@ KC_API int ffkmp_async_open_input(kc_fmt_ctx **out, int root, const int64_t *siz
                                   int flags,
                                   const char *const *keys, const char *const *values, int n,
                                   kc_dict **unused, kc_interrupt *interrupt) {
-    kc_io_opener opener = { NULL, bridge_open, bridge_read, bridge_seek, bridge_close, bridge_location };
+    kc_io_opener opener = { NULL, bridge_open, bridge_read, bridge_seek, bridge_close, bridge_location,
+                            bridge_open_range };
     if (!size) return AVERROR(EINVAL);
     return ffkmp_fmt_open_input_io2(out, (void *)(intptr_t)root, bridge_read,
                                     (flags & KITE_ASYNC_SEEKABLE) ? bridge_seek : NULL,

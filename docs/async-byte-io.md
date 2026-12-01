@@ -136,6 +136,11 @@ Here `fetchSource` stands for your own code that returns an `AsyncMediaByteSourc
 come from the media, which is untrusted input, so open only the schemes and hosts that you expect,
 and return null for every other address. Return a new source object for every call.
 
+A segment or an initialization section cut by a byte range reaches the three-argument
+`open(url, offset, length)` instead, as it does for a `MediaByteOpener`. The default calls
+`open(url)`, and the source still reads the whole file from byte 0. Override it to start the
+request at `offset`.
+
 ## Rules for a source
 
 - **The runtime owns the source.** It owns it from the call of `open`, also when the open fails or

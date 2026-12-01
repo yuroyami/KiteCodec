@@ -119,7 +119,7 @@ library {
       private constructor()
     }
 
-    @kotlinx/cinterop/internal/CStruct(spelling = "struct  { void* opaque; void* open_fn; void* read_fn; void* seek_fn; void* close_fn; void* location_fn; }")
+    @kotlinx/cinterop/internal/CStruct(spelling = "struct  { void* opaque; void* open_fn; void* read_fn; void* seek_fn; void* close_fn; void* location_fn; void* open_range_fn; }")
     @kotlinx/cinterop/ExperimentalForeignApi
     public final class ffmpeg/kc_io_opener : kotlinx/cinterop/CStructVar {
 
@@ -161,12 +161,18 @@ library {
         @kotlinx/cinterop/internal/CStruct.MemberAt(offset = 40L)
         public final /* non-default */ external set(value: kotlinx/cinterop/CPointer<kotlinx/cinterop/CFunction<kotlin/Function4<kotlinx/cinterop/CPointer<out kotlinx/cinterop/CPointed>? /* = kotlinx/cinterop/COpaquePointer^? */, kotlinx/cinterop/CPointer<out kotlinx/cinterop/CPointed>? /* = kotlinx/cinterop/COpaquePointer^? */, kotlinx/cinterop/CPointer<kotlinx/cinterop/ByteVarOf<kotlin/Byte> /* = kotlinx/cinterop/ByteVar^ */>?, kotlin/Int, kotlin/Int>>>?)
 
+      public final var open_range_fn: kotlinx/cinterop/CPointer<kotlinx/cinterop/CFunction<kotlin/Function7<kotlinx/cinterop/CPointer<out kotlinx/cinterop/CPointed>? /* = kotlinx/cinterop/COpaquePointer^? */, kotlinx/cinterop/CPointer<kotlinx/cinterop/ByteVarOf<kotlin/Byte> /* = kotlinx/cinterop/ByteVar^ */>?, kotlin/Long /* = platform/posix/int64_t^ */, kotlin/Long /* = platform/posix/int64_t^ */, kotlinx/cinterop/CPointer<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<out kotlinx/cinterop/CPointed> /* = kotlinx/cinterop/COpaquePointer^ */> /* = kotlinx/cinterop/COpaquePointerVar^ */>?, kotlinx/cinterop/CPointer<kotlinx/cinterop/LongVarOf<kotlin/Long> /* = platform/posix/int64_tVar^ */>?, kotlinx/cinterop/CPointer<kotlinx/cinterop/IntVarOf<kotlin/Int> /* = kotlinx/cinterop/IntVar^ */>?, kotlin/Int>>>?
+        @kotlinx/cinterop/internal/CStruct.MemberAt(offset = 48L)
+        public final /* non-default */ external get
+        @kotlinx/cinterop/internal/CStruct.MemberAt(offset = 48L)
+        public final /* non-default */ external set(value: kotlinx/cinterop/CPointer<kotlinx/cinterop/CFunction<kotlin/Function7<kotlinx/cinterop/CPointer<out kotlinx/cinterop/CPointed>? /* = kotlinx/cinterop/COpaquePointer^? */, kotlinx/cinterop/CPointer<kotlinx/cinterop/ByteVarOf<kotlin/Byte> /* = kotlinx/cinterop/ByteVar^ */>?, kotlin/Long /* = platform/posix/int64_t^ */, kotlin/Long /* = platform/posix/int64_t^ */, kotlinx/cinterop/CPointer<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<out kotlinx/cinterop/CPointed> /* = kotlinx/cinterop/COpaquePointer^ */> /* = kotlinx/cinterop/COpaquePointerVar^ */>?, kotlinx/cinterop/CPointer<kotlinx/cinterop/LongVarOf<kotlin/Long> /* = platform/posix/int64_tVar^ */>?, kotlinx/cinterop/CPointer<kotlinx/cinterop/IntVarOf<kotlin/Int> /* = kotlinx/cinterop/IntVar^ */>?, kotlin/Int>>>?)
+
       // companion object: Companion
 
       // nested class: Companion
     }
 
-    @kotlinx/cinterop/internal/CStruct.VarType(size = 48L, align = 8)
+    @kotlinx/cinterop/internal/CStruct.VarType(size = 56L, align = 8)
     @kotlin/Deprecated(message = "Use sizeOf<T>() or alignOf<T>() instead.", replaceWith = kotlin/ReplaceWith(imports = [], expression = ""), level = kotlin/DeprecationLevel.WARNING)
     public final companion object ffmpeg/kc_io_opener.Companion : kotlinx/cinterop/CStructVar.Type {
 
@@ -1552,11 +1558,11 @@ library {
       public final external fun ffkmp_frame_dovi_compose_rows(src: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?, dst: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?, row_start: kotlin/Int, row_end: kotlin/Int): kotlin/Int
 
       @kotlinx/cinterop/ExperimentalForeignApi
-      public final const val KITECODEC_C_ABI_MAJOR: kotlin/Int /* = 5 */
+      public final const val KITECODEC_C_ABI_MAJOR: kotlin/Int /* = 6 */
         public final get
 
       @kotlinx/cinterop/ExperimentalForeignApi
-      public final const val KITECODEC_C_ABI_MINOR: kotlin/Int /* = 7 */
+      public final const val KITECODEC_C_ABI_MINOR: kotlin/Int /* = 0 */
         public final get
 
       @kotlinx/cinterop/ExperimentalForeignApi

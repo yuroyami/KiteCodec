@@ -40,6 +40,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   settings of a WebVTT cue, such as `align:start position:10% line:10%`, were lost (#260). The
   types are `WebVttSettings` and `WebVttIdentifier`. `AsyncPacket.sideData` reads the same from a
   packet of an asynchronous runtime.
+- `MediaByteOpener` and `AsyncMediaByteOpener` gain `open(url, offset, length)`, which KiteFFmpeg
+  calls for an HLS segment or initialization section cut by a byte range. Before, the opener got
+  only the address, so it requested the file from byte 0 and lost that request at the first seek
+  (#282). The default calls `open(url)`, and the source still reads from byte 0, so an opener that
+  does not override it behaves as before. In C, `kc_io_opener` gains `open_range_fn` after
+  `location_fn`, so the C ABI is 6.0, and the bridge of the asynchronous web modules is version 2.
+  C code that fills a `kc_io_opener` has to be built again against the new header.
 
 ### Changed
 

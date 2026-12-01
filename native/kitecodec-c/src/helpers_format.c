@@ -1395,7 +1395,11 @@ static int kc_io_open_nested(AVFormatContext *s, AVIOContext **pb, const char *u
     void *source = NULL;
     int64_t size = -1;
     int seekable = 0;
-    int rc = p->opener.open_fn(p->opener.opaque, inner, &source, &size, &seekable);
+    /* The opener learns the range it opens for (#282); the move to the range below stays here. */
+    int rc = ranged && p->opener.open_range_fn
+        ? p->opener.open_range_fn(p->opener.opaque, inner, range_start,
+                                  range_end >= 0 ? range_end - range_start : -1, &source, &size, &seekable)
+        : p->opener.open_fn(p->opener.opaque, inner, &source, &size, &seekable);
     if (rc == KC_IO_REFUSED) return AVERROR(EACCES);
     if (rc < 0 || !source) return AVERROR(EIO);
 

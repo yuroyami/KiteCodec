@@ -145,6 +145,13 @@ Here `fetch` stands for your own HTTP client, and it returns a `MediaByteSource`
 - An AES-128 segment reaches the opener as the address of its encrypted bytes. The key comes through
   the opener too, and KiteFFmpeg decrypts the segment.
 - A `data:` address never reaches the opener. FFmpeg reads the bytes inside it itself.
+- A segment or an initialization section cut by a byte range (`EXT-X-BYTERANGE`, or `BYTERANGE`
+  in `EXT-X-MAP`) reaches the three-argument `open(url, offset, length)`, and every other address
+  reaches `open(url)`. The default of the three-argument form calls `open(url)`. The range is
+  information only: the source still reads the whole file from byte 0, and KiteFFmpeg moves it to
+  `offset` and reads `length` bytes at most. Override the method to start the request at `offset`
+  and save the bytes before it. FFmpeg reads plain ranges that follow each other in one file
+  through one open, so such an open carries their joined range.
 - FFmpeg still checks each segment's file extension against the format it finds. A segment address
   with no media extension is refused, unless you pass `options = mapOf("extension_picky" to "0")`.
 - A subtitle rendition is read only once a packet reader asks for it. Turned on in the middle of a

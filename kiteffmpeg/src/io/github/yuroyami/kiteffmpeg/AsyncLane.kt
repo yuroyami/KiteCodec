@@ -747,14 +747,16 @@ internal class AsyncLane(val engine: AsyncEngine) {
     /**
      * Opens [url] through the input's opener. Answers an [AsyncChild], [ASYNC_IO_REFUSED] when
      * the opener declined, or [ASYNC_IO_ERR]. A source that arrives after the input stopped is
-     * closed, not kept.
+     * closed, not kept. A [ranged] open tells the opener the byte range FFmpeg reads, from
+     * [offset] for [length] bytes or to the end when [length] is null (#282).
      */
-    suspend fun providerOpen(url: String): Any {
+    suspend fun providerOpen(url: String, ranged: Boolean = false, offset: Long = 0, length: Long? = null): Any {
         val operation = current ?: return ASYNC_IO_ERR
         val input = operation.input
         val opener = input.opener ?: return ASYNC_IO_REFUSED
         val answer = call<Any>(operation) {
-            val source = opener.open(url) ?: return@call ASYNC_IO_REFUSED
+            val source = (if (ranged) opener.open(url, offset, length) else opener.open(url))
+                ?: return@call ASYNC_IO_REFUSED
             // Refused untouched when the runtime already holds this object.
             val lease = admit(source, isRoot = false)
             var kept = false

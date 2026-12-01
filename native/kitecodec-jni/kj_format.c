@@ -833,6 +833,7 @@ struct kj_opener_state {
     JavaVM   *vm;
     jobject   opener;    /* global ref: the JniByteOpener */
     jmethodID open;      /* (Ljava/lang/String;)Lio/github/yuroyami/kiteffmpeg/JniByteIo; */
+    jmethodID open_range; /* (Ljava/lang/String;JJ)Lio/github/yuroyami/kiteffmpeg/JniByteIo; */
     jmethodID close;     /* (Lio/github/yuroyami/kiteffmpeg/JniByteIo;)V */
     jmethodID read;      /* JniByteIo ([BI)I */
     jmethodID seek;      /* JniByteIo (JI)J */
@@ -863,8 +864,9 @@ static void kj_io_state_free(JNIEnv *env, kj_io_state *st)
  * refusal here: the exception is cleared and reported as KC_IO_ERR. The source's location is read
  * here, once, while the source opens; a getter that throws fails the address like a failed open,
  * because resolving its playlist against the address it was asked for would be wrong. */
-static int kj_nested_open_with(JNIEnv *env, kj_opener_state *os, const char *url,
-                               void **source, int64_t *size, int *seekable)
+static int kj_nested_open_with(JNIEnv *env, kj_opener_state *os, const char *url, int ranged,
+                               int64_t offset, int64_t length, void **source, int64_t *size,
+                               int *seekable)
 {
     jstring jurl = kj_string_new(env, url);
     jobject io;
@@ -879,7 +881,10 @@ static int kj_nested_open_with(JNIEnv *env, kj_opener_state *os, const char *url
         if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
         return KC_IO_ERR;
     }
-    io = (*env)->CallObjectMethod(env, os->opener, os->open, jurl);
+    /* A ranged URL tells the opener its byte range (#282); the source still starts at byte 0. */
+    io = ranged
+        ? (*env)->CallObjectMethod(env, os->opener, os->open_range, jurl, (jlong)offset, (jlong)length)
+        : (*env)->CallObjectMethod(env, os->opener, os->open, jurl);
     (*env)->DeleteLocalRef(env, jurl);
     if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); return KC_IO_ERR; }
     if (io == NULL) return KC_IO_REFUSED;
@@ -942,7 +947,21 @@ static int kj_nested_open(void *opaque, const char *url, void **source, int64_t 
     kj_opener_state *os = (kj_opener_state *)opaque;
     int attached;
     JNIEnv *env = kj_io_env(os->vm, &attached);
-    int result = env != NULL ? kj_nested_open_with(env, os, url, source, size, seekable) : KC_IO_ERR;
+    int result = env != NULL ? kj_nested_open_with(env, os, url, 0, 0, -1, source, size, seekable) : KC_IO_ERR;
+    kj_io_release(os->vm, attached);
+    return result;
+}
+
+/* open_range_fn: the same open, with the byte range FFmpeg reads of the URL (#282). */
+static int kj_nested_open_range(void *opaque, const char *url, int64_t offset, int64_t length,
+                                void **source, int64_t *size, int *seekable)
+{
+    kj_opener_state *os = (kj_opener_state *)opaque;
+    int attached;
+    JNIEnv *env = kj_io_env(os->vm, &attached);
+    int result = env != NULL
+        ? kj_nested_open_with(env, os, url, 1, offset, length, source, size, seekable)
+        : KC_IO_ERR;
     kj_io_release(os->vm, attached);
     return result;
 }
@@ -988,7 +1007,11 @@ static kj_opener_state *kj_opener_state_new(JNIEnv *env, JavaVM *vm, jobject ope
     os->open = (*env)->GetMethodID(env, opener_class, "open",
                                    "(Ljava/lang/String;)Lio/github/yuroyami/kiteffmpeg/JniByteIo;");
     /* A failed lookup leaves NoSuchMethodError pending, and no JNI call may follow it. */
-    os->close = os->open != NULL
+    os->open_range = os->open != NULL
+        ? (*env)->GetMethodID(env, opener_class, "openRange",
+                              "(Ljava/lang/String;JJ)Lio/github/yuroyami/kiteffmpeg/JniByteIo;")
+        : NULL;
+    os->close = os->open_range != NULL
         ? (*env)->GetMethodID(env, opener_class, "close", "(Lio/github/yuroyami/kiteffmpeg/JniByteIo;)V")
         : NULL;
     (*env)->DeleteLocalRef(env, opener_class);
@@ -1126,6 +1149,7 @@ JNIEXPORT jlong JNICALL kj_fmt_open_input_io(JNIEnv *env, jclass cls, jobject cb
     nested.seek_fn = kj_io_seek_cb;
     nested.close_fn = kj_nested_close;
     nested.location_fn = kj_nested_location;
+    nested.open_range_fn = kj_nested_open_range;
 
     rc = ffkmp_fmt_open_input_io2(&ctx, st, kj_io_read,
                                   seekable == JNI_TRUE ? kj_io_seek_cb : NULL, kj_io_tags,

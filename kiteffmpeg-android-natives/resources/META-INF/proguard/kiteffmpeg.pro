@@ -34,10 +34,11 @@
     java.lang.String[] tags();
 }
 
-# The nested opener: kj_format.c resolves these two on the opener's class, and size, seekable and
+# The nested opener: kj_format.c resolves these three on the opener's class, and size, seekable and
 # location above on JniByteIo's, when a byte-source open has a nested opener.
 -keep class io.github.yuroyami.kiteffmpeg.JniByteOpener {
     io.github.yuroyami.kiteffmpeg.JniByteIo open(java.lang.String);
+    io.github.yuroyami.kiteffmpeg.JniByteIo openRange(java.lang.String, long, long);
     void close(io.github.yuroyami.kiteffmpeg.JniByteIo);
 }
 

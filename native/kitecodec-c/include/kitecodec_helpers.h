@@ -764,7 +764,15 @@ KC_API int  ffkmp_fmt_open_input_io(kc_fmt_ctx **out,
  * A return of cap or more is called again with a buffer that fits, and a negative return fails
  * that URL (AVERROR(EIO)). FFmpeg reads the address as the source's "location" option, as it reads
  * the location of its own http protocol, so the HLS demuxer, and the DASH one in a build that has
- * it, resolve the addresses inside a redirected playlist or manifest against it. */
+ * it, resolve the addresses inside a redirected playlist or manifest against it.
+ *
+ * open_range_fn, which may be NULL, opens a URL that FFmpeg reads one byte range of: an HLS segment
+ * or initialization section cut by a byte range (#282). It takes the arguments of open_fn and
+ * returns what open_fn returns, and it gets the range besides: the range starts at offset and holds
+ * length bytes, or runs to the end of the file when length is -1. The range is information only.
+ * The source still reads the whole file from byte 0, and this layer moves it to offset right after
+ * the open, as it does a source that open_fn opened. Every other URL goes to open_fn, and so does a
+ * ranged one when open_range_fn is NULL. */
 typedef struct kc_io_opener {
     void *opaque;
     int  (*open_fn)(void *opaque, const char *url, void **source, int64_t *size, int *seekable);
@@ -772,6 +780,8 @@ typedef struct kc_io_opener {
     kc_io_seek_fn seek_fn;
     void (*close_fn)(void *opaque, void *source);
     int  (*location_fn)(void *opaque, void *source, char *buf, int cap);
+    int  (*open_range_fn)(void *opaque, const char *url, int64_t offset, int64_t length,
+                          void **source, int64_t *size, int *seekable);
 } kc_io_opener;
 
 /* Tags a caller's bytes brought, such as the song an internet radio station names in a title block

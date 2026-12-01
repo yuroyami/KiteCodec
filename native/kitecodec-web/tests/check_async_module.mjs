@@ -55,7 +55,16 @@ async function open(playlist, name) {
       M.HEAP64[result >> 3] = BigInt(s.position);
       return 0;
     }),
-    open: (url, source, size, seekable) => parked(2, () => {
+    open: (url, source, size, seekable) => parked(2, () => serve(url, source, size, seekable)),
+    // The fixture has no byte ranges, so the range is not checked here; it opens the whole file.
+    openRange: (url, range, source, size, seekable) => parked(2, () => serve(url, source, size, seekable)),
+    close: (source) => parked(1, () => { counts.closes++; sources.delete(source); }),
+    sleep: (usec) => { counts.sleeps++; return delay(usec / 1000); },
+    tags: () => 0,
+    // Zero says the bytes came from the address that was asked for.
+    location: () => 0,
+  };
+  function serve(url, source, size, seekable) {
       // FFmpeg loads a live playlist again through the opener, by the address the input was given.
       const asked = M.UTF8ToString(url).split('/').pop();
       const bytes = asked === name ? Buffer.from(playlist) : files[asked];
@@ -67,13 +76,7 @@ async function open(playlist, name) {
       M.HEAP64[size >> 3] = BigInt(bytes.length);
       M.HEAP32[seekable >> 2] = 1;
       return 0;
-    }),
-    close: (source) => parked(1, () => { counts.closes++; sources.delete(source); }),
-    sleep: (usec) => { counts.sleeps++; return delay(usec / 1000); },
-    tags: () => 0,
-    // Zero says the bytes came from the address that was asked for.
-    location: () => 0,
-  };
+  }
   M = await createModule({ kiteAsync: host, printErr: () => {} });
   const text = (value) => {
     const size = M.lengthBytesUTF8(value) + 1;
@@ -120,7 +123,7 @@ async function open(playlist, name) {
 {
   const run = await open(fixture.playlist, 'media.m3u8');
   check(run.M.kiteAsyncStrategy === expected, `the module says it is ${run.M.kiteAsyncStrategy}, not ${expected}`);
-  check(run.M._ffkmp_async_bridge_version() === 1, `bridge version ${run.M._ffkmp_async_bridge_version()}`);
+  check(run.M._ffkmp_async_bridge_version() === 2, `bridge version ${run.M._ffkmp_async_bridge_version()}`);
   check(run.status === 0, `the open failed with ${run.status}`);
   check(await run.M.kiteAsyncCall('ffkmp_fmt_find_stream_info', [run.context]) === 0, 'find_stream_info failed');
   check(run.M._ffkmp_fmt_nb_streams(run.context) === 1, `${run.M._ffkmp_fmt_nb_streams(run.context)} streams`);

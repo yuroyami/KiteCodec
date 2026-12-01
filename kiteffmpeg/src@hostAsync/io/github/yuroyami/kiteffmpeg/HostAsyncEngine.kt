@@ -115,7 +115,12 @@ internal class HostAsyncEngine : AsyncEngine {
 
     /** The asynchronous opener of the current input, as the synchronous opener FFmpeg's thread calls. */
     private inner class Opener : MediaByteOpener {
-        override fun open(url: String): MediaByteSource? = when (val answer = waitFor { lane.providerOpen(url) }) {
+        override fun open(url: String): MediaByteSource? = answer(waitFor { lane.providerOpen(url) })
+
+        override fun open(url: String, offset: Long, length: Long?): MediaByteSource? =
+            answer(waitFor { lane.providerOpen(url, ranged = true, offset = offset, length = length) })
+
+        private fun answer(answer: Any?): MediaByteSource? = when (answer) {
             is AsyncChild -> Reader(answer.lease)
             ASYNC_IO_REFUSED -> null
             else -> throw failure()

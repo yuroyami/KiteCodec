@@ -15,6 +15,9 @@
  *
  * Playlist variables (#166) need the patch that substitutes them, so their cases run only against
  * a tree that lists it among the patches it was built with.
+ *
+ * A segment or an initialization section cut by a byte range reaches the opener's open_range_fn
+ * with its range (#282), and every other URL reaches open_fn. The source still reads from byte 0.
  */
 
 #include "harness.h"
@@ -75,6 +78,11 @@ typedef struct {
     int asked_count;
     int opened;
     int closed;
+    /* What open_range_fn was asked: the URL, the offset and the length, -1 for no end (#282). */
+    char ranged[KC_MAX_ASKED][512];
+    int64_t ranged_offset[KC_MAX_ASKED];
+    int64_t ranged_length[KC_MAX_ASKED];
+    int ranged_count;
 } network;
 
 typedef struct {
@@ -136,6 +144,20 @@ static int network_open(void *opaque, const char *url, void **source, int64_t *s
     return KC_IO_REFUSED;
 }
 
+/* Records the range, then serves the whole file from byte 0, as open_fn does. */
+static int network_open_range(void *opaque, const char *url, int64_t offset, int64_t length,
+                              void **source, int64_t *size, int *seekable)
+{
+    network *net = (network *)opaque;
+    if (net->ranged_count < KC_MAX_ASKED) {
+        int i = net->ranged_count++;
+        snprintf(net->ranged[i], 512, "%s", url);
+        net->ranged_offset[i] = offset;
+        net->ranged_length[i] = length;
+    }
+    return network_open(opaque, url, source, size, seekable);
+}
+
 static int network_location(void *opaque, void *source, char *buf, int cap)
 {
     network *net = (network *)opaque;
@@ -165,6 +187,7 @@ static kc_io_opener opener_for(network *net)
         .seek_fn = cursor_seek,
         .close_fn = network_close,
         .location_fn = network_location,
+        .open_range_fn = network_open_range,
     };
     return opener;
 }
@@ -1101,8 +1124,12 @@ static void case_a_rendition_the_reads_leave_stops_downloading(void)
 /* One file holding two segments, each cut out by EXT-X-BYTERANGE, as Apple's mediafilesegmenter
    and Shaka Packager write a single-file rendition (#237). Encrypted, each piece has its own IV
    and its own padding, so the reader must start at the range, with the segment's IV, and end
-   there. A forward-only source reaches the range by skipping, a seekable one by seeking. */
-static void case_byte_range_segments_read_their_own_bytes(int encrypted, int forward_only)
+   there. A forward-only source reaches the range by skipping, a seekable one by seeking.
+
+   With open_range_fn, each segment open carries its range and the key open does not (#282). Plain
+   ranges that follow each other arrive as one range, because FFmpeg reads them through one open.
+   Without open_range_fn, every URL goes to open_fn and the bytes are the same. */
+static void case_byte_range_segments_read_their_own_bytes(int encrypted, int forward_only, int with_range_fn)
 {
     static const unsigned char second_iv[16] = {
         0xf0, 0xe1, 0xd2, 0xc3, 0xb4, 0xa5, 0x96, 0x87, 0x78, 0x69, 0x5a, 0x4b, 0x3c, 0x2d, 0x1e, 0x0f,
@@ -1139,6 +1166,7 @@ static void case_byte_range_segments_read_their_own_bytes(int encrypted, int for
     kc_fmt_ctx *ctx = NULL;
     char playlist[2048];
     int rc;
+    if (!with_range_fn) opener.open_range_fn = NULL;
 
     snprintf(playlist, sizeof(playlist),
              "#EXTM3U\n"
@@ -1160,8 +1188,9 @@ static void case_byte_range_segments_read_their_own_bytes(int encrypted, int for
              encrypted ? "#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\",IV=0xF0E1D2C3B4A5968778695A4B3C2D1E0F\n" : "",
              second_size, first_size);
 
-    kc_case("%s byte-range segments of one %s file read exactly their own bytes",
-            encrypted ? "two AES-128" : "two plain", forward_only ? "forward-only" : "seekable");
+    kc_case("%s byte-range segments of one %s file read exactly their own bytes, %s",
+            encrypted ? "two AES-128" : "two plain", forward_only ? "forward-only" : "seekable",
+            with_range_fn ? "and each segment open carries its range" : "through open_fn alone");
     KC_NOT_NULL(out);
     rc = open_playlist(&ctx, &top, playlist, KC_BASE "index.m3u8", NULL, &opener, NULL, NULL);
     kc_detail("rc=%d", rc);
@@ -1171,7 +1200,70 @@ static void case_byte_range_segments_read_their_own_bytes(int encrypted, int for
     KC_EQ_MEM(out, wav + 44, KC_PCM_BYTES);
     ffkmp_fmt_close_input_io(&ctx);
     KC_EQ_INT(net.closed, net.opened);
+    if (with_range_fn && encrypted) {
+        KC_EQ_INT(net.ranged_count, 2);
+        for (int i = 0; i < net.ranged_count && i < 2; i++) KC_EQ_STR(net.ranged[i], KC_BASE "all.wav");
+        KC_EQ_I64(net.ranged_offset[0], 0);
+        KC_EQ_I64(net.ranged_length[0], first_size);
+        KC_EQ_I64(net.ranged_offset[1], first_size);
+        KC_EQ_I64(net.ranged_length[1], second_size);
+    } else if (with_range_fn) {
+        /* FFmpeg's HLS reader joins plain ranges that follow each other in one file into one open. */
+        KC_EQ_INT(net.ranged_count, 1);
+        KC_EQ_STR(net.ranged[0], KC_BASE "all.wav");
+        KC_EQ_I64(net.ranged_offset[0], 0);
+        KC_EQ_I64(net.ranged_length[0], (int64_t)first_size + second_size);
+    } else {
+        KC_EQ_INT(net.ranged_count, 0);
+    }
     free(joined);
+    free(out);
+    free(wav);
+}
+
+/* An initialization section cut by a byte range, EXT-X-MAP with BYTERANGE, reaches open_range_fn
+   with its range too (#282). The WAV header is the section and the PCM bytes are the segment, so
+   the demuxer reads the same WAV as from one file. */
+static void case_a_byte_range_initialization_section_carries_its_range(void)
+{
+    unsigned char *wav = make_wav();
+    unsigned char *out = malloc(KC_WAV_BYTES);
+    resource resources[] = { { KC_BASE "all.wav", wav, KC_WAV_BYTES } };
+    network net = { .resources = resources, .count = 1 };
+    kc_io_opener opener = opener_for(&net);
+    cursor top;
+    kc_fmt_ctx *ctx = NULL;
+    char playlist[2048];
+    int rc;
+
+    snprintf(playlist, sizeof(playlist),
+             "#EXTM3U\n"
+             "#EXT-X-VERSION:6\n"
+             "#EXT-X-TARGETDURATION:1\n"
+             "#EXT-X-MEDIA-SEQUENCE:0\n"
+             "#EXT-X-PLAYLIST-TYPE:VOD\n"
+             "#EXT-X-MAP:URI=\"all.wav\",BYTERANGE=\"44@0\"\n"
+             "#EXTINF:1.0,\n"
+             "#EXT-X-BYTERANGE:%d@44\n"
+             "all.wav\n"
+             "#EXT-X-ENDLIST\n",
+             KC_PCM_BYTES);
+
+    kc_case("an initialization section cut by a byte range opens with its range, and so does its segment");
+    KC_NOT_NULL(out);
+    rc = open_playlist(&ctx, &top, playlist, KC_BASE "index.m3u8", NULL, &opener, NULL, NULL);
+    kc_detail("rc=%d", rc);
+    KC_EQ_INT(rc, 0);
+    KC_NOT_NULL(ctx);
+    KC_EQ_I64(read_all(ctx, out, KC_WAV_BYTES), KC_PCM_BYTES);
+    KC_EQ_MEM(out, wav + 44, KC_PCM_BYTES);
+    ffkmp_fmt_close_input_io(&ctx);
+    KC_EQ_INT(net.closed, net.opened);
+    KC_EQ_INT(net.ranged_count, 2);
+    KC_EQ_I64(net.ranged_offset[0], 0);
+    KC_EQ_I64(net.ranged_length[0], 44);
+    KC_EQ_I64(net.ranged_offset[1], 44);
+    KC_EQ_I64(net.ranged_length[1], KC_PCM_BYTES);
     free(out);
     free(wav);
 }
@@ -1199,10 +1291,12 @@ int main(void)
     case_the_probe_needs_a_name_or_a_mime_type();
     case_an_aes128_segment_decrypts(0);
     case_an_aes128_segment_decrypts(1);
-    case_byte_range_segments_read_their_own_bytes(1, 0);
-    case_byte_range_segments_read_their_own_bytes(1, 1);
-    case_byte_range_segments_read_their_own_bytes(0, 0);
-    case_byte_range_segments_read_their_own_bytes(0, 1);
+    case_byte_range_segments_read_their_own_bytes(1, 0, 1);
+    case_byte_range_segments_read_their_own_bytes(1, 1, 1);
+    case_byte_range_segments_read_their_own_bytes(0, 0, 1);
+    case_byte_range_segments_read_their_own_bytes(0, 1, 1);
+    case_byte_range_segments_read_their_own_bytes(0, 0, 0);
+    case_a_byte_range_initialization_section_carries_its_range();
     case_a_refused_segment_opens_nothing();
     case_an_interrupt_reaches_the_nested_reads();
     case_a_redirected_variant_resolves_against_its_location(1);

@@ -1179,10 +1179,29 @@ private val byteSourceSeek = staticCFunction { opaque: COpaquePointer?, offset: 
 private val nestedOpen = staticCFunction {
         opaque: COpaquePointer?, url: CPointer<ByteVar>?, source: CPointer<COpaquePointerVar>?,
         size: CPointer<LongVar>?, seekable: CPointer<IntVar>? ->
+    answerNested(opaque, source, size, seekable) { opener -> opener.open(url!!.toKString()) }
+}
+
+/* open_range_fn: the same open, with the byte range FFmpeg reads of the URL; -1 is no end (#282). */
+private val nestedOpenRange = staticCFunction {
+        opaque: COpaquePointer?, url: CPointer<ByteVar>?, offset: Long, length: Long,
+        source: CPointer<COpaquePointerVar>?, size: CPointer<LongVar>?, seekable: CPointer<IntVar>? ->
+    answerNested(opaque, source, size, seekable) { opener ->
+        opener.open(url!!.toKString(), offset, length.takeIf { it >= 0 })
+    }
+}
+
+private inline fun answerNested(
+    opaque: COpaquePointer?,
+    source: CPointer<COpaquePointerVar>?,
+    size: CPointer<LongVar>?,
+    seekable: CPointer<IntVar>?,
+    open: (MediaByteOpener) -> MediaByteSource?,
+): Int {
     val nested = opaque!!.asStableRef<NestedOpenerState>().get()
     var io: MediaByteSource? = null
-    try {
-        io = nested.opener.open(url!!.toKString()) ?: return@staticCFunction -3
+    return try {
+        io = open(nested.opener) ?: return -3
         val total = io.size ?: -1L
         val canSeek = io.seekable
         // Read once, here, and a getter that throws fails the address like a failed open, because
@@ -1279,6 +1298,7 @@ internal fun openMediaSourceIo(
                     seek_fn = byteSourceSeek
                     close_fn = nestedClose
                     location_fn = nestedLocation
+                    open_range_fn = nestedOpenRange
                 }
             }
             val rc = ffkmp_fmt_open_input_io2(

@@ -14,5 +14,6 @@ internal object OpenerLayout {
     const val seekFn: Int = 12
     const val closeFn: Int = 16
     const val locationFn: Int = 20
-    const val SIZE_OF: Int = 24
+    const val openRangeFn: Int = 24
+    const val SIZE_OF: Int = 28
 }

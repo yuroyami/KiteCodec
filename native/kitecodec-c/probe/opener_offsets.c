@@ -19,6 +19,7 @@ int main(void) {
     OFF(seek_fn);
     OFF(close_fn);
     OFF(location_fn);
+    OFF(open_range_fn);
     printf("  \"sizeof\": %zu\n", sizeof(kc_io_opener));
     printf("}\n");
     return 0;

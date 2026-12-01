@@ -4,7 +4,7 @@ import io.github.yuroyami.kiteffmpeg.wasm.OpenerLayout
 import kotlin.js.JsAny
 
 /**
- * The five `kc_io_opener` callbacks for a [MediaByteOpener]. Workers and Node keep each child
+ * The six `kc_io_opener` callbacks for a [MediaByteOpener]. Workers and Node keep each child
  * source until FFmpeg closes it and read only what FFmpeg asks for. A browser page retains the
  * bounded staging fallback because a callback on the page cannot wait for a network response.
  *
@@ -18,7 +18,7 @@ internal class WebNestedOpener(private val module: JsAny, private val opener: Me
     private var nextHandle = 1
     private var released = false
     private val onDemand = WebIoBridge.readOnDemand ?: nestedBlockingReadsAllowed()
-    private val callbacks = installNestedCallbacks(module, ::open, ::read, ::seek, ::closeReader)
+    private val callbacks = installNestedCallbacks(module, ::open, ::openRange, ::read, ::seek, ::closeReader)
 
     fun takeFailure(): Throwable? = failure.also { failure = null }
 
@@ -32,6 +32,7 @@ internal class WebNestedOpener(private val module: JsAny, private val opener: Me
             writeInt32(module, struct + OpenerLayout.seekFn, callbackOf(callbacks, "seek"))
             writeInt32(module, struct + OpenerLayout.closeFn, callbackOf(callbacks, "close"))
             writeInt32(module, struct + OpenerLayout.locationFn, callbackOf(callbacks, "location"))
+            writeInt32(module, struct + OpenerLayout.openRangeFn, callbackOf(callbacks, "openRange"))
             return struct
         } catch (thrown: Throwable) {
             wasmFree(module, struct)
@@ -57,11 +58,23 @@ internal class WebNestedOpener(private val module: JsAny, private val opener: Me
         }
     }
 
+    private fun open(url: String): Int = answer { opener.open(url) }
+
+    /**
+     * A URL read in one byte range (#282). The offset and length arrive as decimal strings, as a
+     * seek's offset does, and a length of -1 means the range runs to the end of the file.
+     */
+    private fun openRange(url: String, offsetText: String, lengthText: String): Int {
+        val offset = offsetText.toLongOrNull() ?: return KC_IO_ERR
+        val length = lengthText.toLongOrNull() ?: return KC_IO_ERR
+        return answer { opener.open(url, offset, length.takeIf { it >= 0 }) }
+    }
+
     /** Exceptions cannot cross back into C, so retain the original object for its typed error. */
-    private fun open(url: String): Int {
+    private inline fun answer(get: () -> MediaByteSource?): Int {
         if (released) return KC_IO_ERR
         val io = try {
-            opener.open(url) ?: return KC_IO_REFUSED
+            get() ?: return KC_IO_REFUSED
         } catch (thrown: Throwable) {
             failure = thrown
             return KC_IO_ERR
@@ -216,7 +229,7 @@ private external fun nestedBlockingReadsAllowed(): Boolean
 
 @OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 @JsFun(
-    """(m, open, read, seek, close) => {
+    """(m, open, openRange, read, seek, close) => {
         const sources = new Map();
         const state = { sources, indices: [] };
         state.closeSource = source => {
@@ -232,8 +245,7 @@ private external fun nestedBlockingReadsAllowed(): Boolean
             state[name] = index;
         };
         try {
-            add('open', (opaque, url, sourceOut, sizeOut, seekableOut) => {
-                const source = open(m.UTF8ToString(url));
+            const answer = (source, sourceOut, sizeOut, seekableOut) => {
                 if (source < 0) return source;
                 const s = sources.get(source);
                 if (!s) return -2;
@@ -241,7 +253,12 @@ private external fun nestedBlockingReadsAllowed(): Boolean
                 new DataView(m.HEAPU8.buffer).setBigInt64(sizeOut, s.total, true);
                 m.HEAP32[seekableOut >> 2] = s.seekable ? 1 : 0;
                 return 0;
-            }, 'iiiiii');
+            };
+            add('open', (opaque, url, sourceOut, sizeOut, seekableOut) =>
+                answer(open(m.UTF8ToString(url)), sourceOut, sizeOut, seekableOut), 'iiiiii');
+            add('openRange', (opaque, url, offset, length, sourceOut, sizeOut, seekableOut) =>
+                answer(openRange(m.UTF8ToString(url), offset.toString(), length.toString()),
+                    sourceOut, sizeOut, seekableOut), 'iiijjiii');
             add('read', (source, dst, len) => {
                 const s = sources.get(source);
                 if (!s || len <= 0) return -2;
@@ -291,6 +308,7 @@ private external fun nestedBlockingReadsAllowed(): Boolean
 private external fun installNestedCallbacks(
     module: JsAny,
     open: (String) -> Int,
+    openRange: (String, String, String) -> Int,
     read: (Int, Int, Int) -> Int,
     seek: (Int, String, Int) -> String,
     close: (Int) -> Unit,

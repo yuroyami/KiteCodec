@@ -50,6 +50,15 @@ class WebNestedRangeTest {
         var closes = 0
         val seeks = mutableListOf<Long>()
         val reads = mutableListOf<Long>()
+
+        /** The range each ranged open was told (#282). */
+        val ranges = mutableListOf<Pair<Long, Long?>>()
+
+        override fun open(url: String, offset: Long, length: Long?): MediaByteSource? {
+            ranges += offset to length
+            return open(url)
+        }
+
         override fun open(url: String): MediaByteSource? {
             if (url != "https://media.example/shared.ts") return null
             opens++
@@ -143,6 +152,8 @@ class WebNestedRangeTest {
                 assertTrue(relative in 1_000_000L..1_100_000L, "the seek decoded timestamp $relative")
             }
             assertTrue(opener.seeks.any { it == SEGMENT_OFFSET }, "FFmpeg never sought to the declared byte range: ${opener.seeks}")
+            val range = SEGMENT_OFFSET to WebNestedOpenerTest.SEGMENT.size.toLong()
+            assertTrue(opener.ranges.isNotEmpty() && opener.ranges.all { it == range }, "the opener was told ${opener.ranges}")
             assertTrue(opener.reads.any { it >= SEGMENT_OFFSET }, "no read reached the high offset")
             assertTrue(opener.bytes in 1..READ_BUDGET, "${opener.bytes} bytes served")
         }

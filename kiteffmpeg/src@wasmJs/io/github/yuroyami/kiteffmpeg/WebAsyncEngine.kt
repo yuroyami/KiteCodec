@@ -250,6 +250,9 @@ internal class WebAsyncEngine(private val module: JsAny) : AsyncEngine {
             read = { source, buffer, length, done -> answer(done) { read(source, buffer, length) } },
             seek = { source, offset, whence, result, done -> answer(done) { seek(source, offset, whence, result) } },
             open = { url, source, size, seekable, done -> answer(done) { open(url, source, size, seekable) } },
+            openRange = { url, range, source, size, seekable, done ->
+                answer(done) { openRange(url, range, source, size, seekable) }
+            },
             close = { source, done ->
                 answer(done) {
                     sources.remove(source)?.let { lane.providerClose(it) }
@@ -315,7 +318,26 @@ internal class WebAsyncEngine(private val module: JsAny) : AsyncEngine {
 
     private suspend fun open(urlPointer: Int, sourcePointer: Int, sizePointer: Int, seekablePointer: Int): Int {
         val url = utf8OrNull(module, urlPointer) ?: return ASYNC_IO_ERR
-        return when (val answer = lane.providerOpen(url)) {
+        return child(lane.providerOpen(url), sourcePointer, sizePointer, seekablePointer)
+    }
+
+    /** A URL read in one byte range: the offset and the length, -1 for no end, at [rangePointer] (#282). */
+    private suspend fun openRange(
+        urlPointer: Int,
+        rangePointer: Int,
+        sourcePointer: Int,
+        sizePointer: Int,
+        seekablePointer: Int,
+    ): Int {
+        val url = utf8OrNull(module, urlPointer) ?: return ASYNC_IO_ERR
+        val offset = readInt64(module, rangePointer)
+        val length = readInt64(module, rangePointer + 8).takeIf { it >= 0 }
+        val answer = lane.providerOpen(url, ranged = true, offset = offset, length = length)
+        return child(answer, sourcePointer, sizePointer, seekablePointer)
+    }
+
+    private fun child(answer: Any, sourcePointer: Int, sizePointer: Int, seekablePointer: Int): Int {
+        return when (answer) {
             is AsyncChild -> {
                 writeInt32(module, sourcePointer, name(answer.lease))
                 writeInt64(module, sizePointer, answer.size)
@@ -400,15 +422,16 @@ private external fun callParking(module: JsAny, name: String, args: JsAny, done:
 private external fun settle(done: JsAny, value: Int)
 
 /**
- * Sets the module's `kiteAsync` object. The five members that can wait answer a Promise, which
+ * Sets the module's `kiteAsync` object. The six members that can wait answer a Promise, which
  * the Kotlin side settles through the function it is handed. `tags` and `location` answer at once.
  */
 @JsFun(
-    """(m, read, seek, open, close, sleep, tags, location) => {
+    """(m, read, seek, open, openRange, close, sleep, tags, location) => {
         m.kiteAsync = {
             read: (s, b, l) => new Promise((done) => read(s, b, l, done)),
             seek: (s, o, w, r) => new Promise((done) => seek(s, o, w, r, done)),
             open: (u, s, z, k) => new Promise((done) => open(u, s, z, k, done)),
+            openRange: (u, r, s, z, k) => new Promise((done) => openRange(u, r, s, z, k, done)),
             close: (s) => new Promise((done) => close(s, done)),
             sleep: (u) => new Promise((done) => sleep(u >>> 0, done)),
             tags, location,
@@ -420,6 +443,7 @@ private external fun installAsyncHost(
     read: (Int, Int, Int, JsAny) -> Unit,
     seek: (Int, Int, Int, Int, JsAny) -> Unit,
     open: (Int, Int, Int, Int, JsAny) -> Unit,
+    openRange: (Int, Int, Int, Int, Int, JsAny) -> Unit,
     close: (Int, JsAny) -> Unit,
     sleep: (Double, JsAny) -> Unit,
     tags: (Int, Int) -> Int,
