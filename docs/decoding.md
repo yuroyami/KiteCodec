@@ -701,6 +701,22 @@ MediaSource.open("input.mp4").use { source ->
 !!! tip
     `extractFrame` does its own seek internally. You do not need to call `seekMicros` first.
 
+### Many thumbnails from one file
+
+`extractFrame` opens a new decoder for every call. For a strip of thumbnails, open a `FrameExtractor` instead. It keeps one decoder until you close it, and each `extract` answers the same frame that `extractFrame` answers for the same time:
+
+```kotlin
+MediaSource.open("input.mp4").use { source ->
+    source.openFrameExtractor().use { extractor ->
+        val strip = (0 until 20).map { index ->
+            extractor.extract(atMicros = index * 5_000_000L).use { it.encodeImage(CodecId.Mjpeg) }
+        }
+    }
+}
+```
+
+A target up to two seconds after the last answer is reached by decoding on, with no seek. On the way to a target, the decoder skips the frames that nothing else needs and that show before the target. An open extractor holds the source's packet reader, so close it before you decode the source another way.
+
 ## Error handling
 
 Decode calls report FFmpeg failures as an `FFmpegException` that carries an `FFmpegError`. The error is one subclass of `FFmpegError`, such as `FileNotFound`, `InvalidData`, `DecoderNotFound`, `Interrupted`, `AvError` (any other `AVERROR_*` code from libav) or `Internal` (a failure inside the library):

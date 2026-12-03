@@ -57,6 +57,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   both encoders of one sink in time order, and the muxer interleaves them. Before, `drive` was the
   only way in, and two drives one after the other wrote all of the first stream but its last 10 s
   before the second (#198). An encoder takes `drive` or `encode`, never both.
+- `MediaSource.openFrameExtractor(stream)` opens a `FrameExtractor`, whose `extract(atMicros)`
+  answers the frame that `extractFrame` answers for the same time, with one decoder for every call.
+  Before, each `extractFrame` opened and freed its own decoder, so a strip of a hundred thumbnails
+  opened a hundred decoders (#261). A target up to 2 s after the last answer is reached without a
+  seek, and the decoder skips the unreferenced frames that show before the target. On a 20 s H.264
+  clip, 50 thumbnails took 31 ms through an extractor and 182 ms through `extractFrame`.
 
 ### Changed
 
