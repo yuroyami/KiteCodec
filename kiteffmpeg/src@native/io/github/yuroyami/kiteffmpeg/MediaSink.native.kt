@@ -822,6 +822,23 @@ internal class EncoderCore(
     private var driving = false
     private var drained = false
 
+    /** True once `encode` fed this encoder frame by frame. A drive is then refused (#198). */
+    private var pushing = false
+
+    /** Enters frame-by-frame mode, or refuses when a drive runs or the encoder is spent. */
+    fun beginPush(): Unit = synchronized(lock) {
+        check(!closed) { "Encoder is closed" }
+        check(!drained) { "This encoder was already finished and takes no more frames" }
+        check(!driving) { "This encoder is being driven by a flow, so encode cannot feed it as well" }
+        pushing = true
+    }
+
+    /** Whether a `finish` has work to do: false once the encoder is spent or closed. */
+    fun beginFinishPush(): Boolean = synchronized(lock) {
+        check(!driving) { "This encoder is being driven by a flow, which finishes it on its own" }
+        !closed && !drained
+    }
+
     fun beginDrive(): Unit = synchronized(lock) {
         check(!closed) { "Encoder is closed" }
         check(!drained) {
@@ -832,6 +849,10 @@ internal class EncoderCore(
         check(!driving) {
             "This encoder is already being driven. One flow at a time: two concurrent drives " +
                 "interleave their frames into one stream."
+        }
+        check(!pushing) {
+            "This encoder is fed frame by frame with encode, so a flow cannot drive it as well. " +
+                "Call finish after the last frame instead."
         }
         driving = true
     }
@@ -1279,13 +1300,26 @@ public actual class VideoEncoder internal constructor(
 
     @Throws(FFmpegException::class)
     public actual fun encode(frame: Frame) {
-        frame.close()
-        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "per-frame encoding is not wired yet"))
+        var handed = false
+        try {
+            core.beginPush()
+            core.ensureHeaderWritten()
+            withPacket { packet ->
+                handed = true
+                core.encode(packet, frame)
+            }
+        } finally {
+            if (!handed) frame.close()
+        }
     }
 
     @Throws(FFmpegException::class)
-    public actual fun finish(): Unit =
-        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "per-frame encoding is not wired yet"))
+    public actual fun finish() {
+        if (!core.beginFinishPush()) return
+        core.ensureHeaderWritten()
+        withPacket { packet -> core.finish(packet) }
+        core.endDrive()
+    }
 
     actual override fun close(): Unit = core.close()
 }
@@ -1316,15 +1350,49 @@ public actual class AudioEncoder internal constructor(
         }
     }
 
+    /** Guards [pushInput], which [encode], [finish] and [close] share. */
+    private val pushLock = SynchronizedObject()
+
+    /** The converter of the frame-by-frame path, made at the first [encode]. */
+    private var pushInput: AudioEncoderInput? = null
+
     @Throws(FFmpegException::class)
-    public actual fun encode(frame: Frame) {
-        frame.close()
-        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "per-frame encoding is not wired yet"))
+    public actual fun encode(frame: Frame): Unit = synchronized(pushLock) {
+        var handed = false
+        try {
+            core.beginPush()
+            core.ensureHeaderWritten()
+            val input = pushInput
+                ?: AudioEncoderInput(sampleFormat, sampleRate, channels, frameSize, channelLayoutMask).also { pushInput = it }
+            withPacket { packet ->
+                handed = true
+                deliverAll(input.accept(frame)) { core.encode(packet, it) }
+            }
+        } finally {
+            if (!handed) frame.close()
+        }
     }
 
     @Throws(FFmpegException::class)
-    public actual fun finish(): Unit =
-        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "per-frame encoding is not wired yet"))
+    public actual fun finish() {
+        synchronized(pushLock) {
+            if (!core.beginFinishPush()) return
+            core.ensureHeaderWritten()
+            withPacket { packet ->
+                pushInput?.let { input -> deliverAll(input.drain()) { core.encode(packet, it) } }
+                core.finish(packet)
+            }
+            pushInput?.close()
+            pushInput = null
+            core.endDrive()
+        }
+    }
 
-    actual override fun close(): Unit = core.close()
+    actual override fun close() {
+        synchronized(pushLock) {
+            pushInput?.close()
+            pushInput = null
+        }
+        core.close()
+    }
 }

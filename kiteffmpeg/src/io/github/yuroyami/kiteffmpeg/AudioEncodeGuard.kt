@@ -89,21 +89,41 @@ internal fun audioForEncoder(
     channelLayoutMask: Long?,
 ): Flow<Frame> = object : Flow<Frame> {
     override suspend fun collect(collector: FlowCollector<Frame>) {
-        val target = AudioSpec(sampleRate, channels, sampleFormat, channelLayoutMask)
-        var resampler: Resampler? = null
-        /** Emits the samples the current converter still holds, then closes it. */
-        suspend fun retire() {
-            val done = resampler ?: return
-            while (true) collector.emit(done.flush() ?: break)
-            done.close()
-            resampler = null
+        val converter = AudioEncoderInput(sampleFormat, sampleRate, channels, frameSize, channelLayoutMask)
+        try {
+            input.collect { frame -> deliverAll(converter.accept(frame)) { collector.emit(it) } }
+            deliverAll(converter.drain()) { collector.emit(it) }
+        } finally {
+            converter.close()
         }
+    }
+}
 
-        /**
-         * [frame] when the encoder takes it as it is, or else its conversion, after which [frame]
-         * is closed.
-         */
-        suspend fun forEncoder(frame: Frame): Frame? {
+/**
+ * The conversion of [audioForEncoder] one frame at a time, for a caller that pushes frames rather
+ * than handing over a flow: `AudioEncoder.encode` and the flow above both use it (#198).
+ *
+ * Each call answers the frames to encode, in order. The caller owns them and must close every one
+ * it does not hand to the encoder; [deliverAll] does that.
+ */
+internal class AudioEncoderInput(
+    private val sampleFormat: SampleFormat,
+    private val sampleRate: Int,
+    private val channels: Int,
+    private val frameSize: Int,
+    private val channelLayoutMask: Long?,
+) : AutoCloseable {
+    private val target = AudioSpec(sampleRate, channels, sampleFormat, channelLayoutMask)
+    private var resampler: Resampler? = null
+
+    /**
+     * The frames to encode for [frame]: first what an old converter still held, then [frame] or
+     * its conversion. Takes [frame] on every path, a failure included.
+     */
+    fun accept(frame: Frame): List<Frame> {
+        val out = ArrayList<Frame>(2)
+        var taken = false
+        try {
             val info = frame.info
             val declaresNothing = info.sampleRate <= 0 || info.channelCount <= 0 || info.sampleFormat == SampleFormat.None
             val source = AudioSpec(info.sampleRate, info.channelCount, info.sampleFormat, info.channelLayoutMask)
@@ -115,32 +135,64 @@ internal fun audioForEncoder(
                 // The samples an earlier converter still holds came before this frame, and a
                 // converter kept across a direct stretch would date what it converts next from
                 // before the stretch.
-                retire()
-                return frame
+                retire(out)
+                out += frame
+                taken = true
+                return out
             }
             if (info.sampleRate != sampleRate && frameSize != 0) {
                 requireEncodableAudio(frame, sampleFormat, sampleRate, channels)
             }
             val current = resampler?.takeIf { it.input == source } ?: run {
-                retire()
+                retire(out)
                 Resampler(source, target).also { resampler = it }
             }
-            return current.convert(frame).also { frame.close() }
+            val converted = current.convert(frame)
+            frame.close()
+            taken = true
+            if (converted != null) out += converted
+            return out
+        } catch (failure: Throwable) {
+            if (!taken) frame.close()
+            out.forEach { if (it !== frame) it.close() }
+            throw failure
         }
+    }
 
+    /** The samples the current converter still holds, after which it is closed. */
+    fun drain(): List<Frame> {
+        val out = ArrayList<Frame>()
         try {
-            input.collect { frame ->
-                val ready = try {
-                    forEncoder(frame)
-                } catch (failure: Throwable) {
-                    frame.close()
-                    throw failure
-                }
-                if (ready != null) collector.emit(ready)
-            }
-            retire()
-        } finally {
-            resampler?.close()
+            retire(out)
+        } catch (failure: Throwable) {
+            out.forEach { it.close() }
+            throw failure
         }
+        return out
+    }
+
+    private fun retire(out: MutableList<Frame>) {
+        val done = resampler ?: return
+        while (true) out += done.flush() ?: break
+        done.close()
+        resampler = null
+    }
+
+    override fun close() {
+        resampler?.close()
+        resampler = null
+    }
+}
+
+/**
+ * Hands each of [frames] to [deliver] in order. When [deliver] throws, the frames not yet handed
+ * over are closed; the one it was given is its own.
+ */
+internal inline fun deliverAll(frames: List<Frame>, deliver: (Frame) -> Unit) {
+    var next = 0
+    try {
+        while (next < frames.size) deliver(frames[next++])
+    } finally {
+        while (next < frames.size) frames[next++].close()
     }
 }

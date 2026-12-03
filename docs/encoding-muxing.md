@@ -345,7 +345,27 @@ MediaSink.open("output.mp4").use { sink ->
 Each encoder runs its codec under its own lock, and the two meet only at the muxer, which the sink locks, so concurrent drives are safe. `close()` waits until both encoders have flushed before writing the trailer, so the file is complete and seekable.
 
 !!! warning "The muxer interleaves only what arrives within 10 seconds"
-    FFmpeg's muxer holds packets until it has some of every stream, but only until what it holds spans 10 seconds, its default `max_interleave_delta`. It then writes what it has. So the order of the packets in the file is the order your drives hand them over, give or take 10 seconds. Driving one encoder to its end and then the other writes all of the first stream but its last 10 seconds before the second begins: a five minute recording then holds almost five minutes of picture before its first sound, which a player reading the file in order meets as silence or a stall (#198). Concurrent drives stay interleaved while both flows deliver at the pace they play, as a camera and a microphone do. A flow that generates its frames as fast as it can runs ahead of the other, and its file comes out the same as sequential drives. There is no public per-frame encode yet that lets one coroutine feed both encoders in time order. When both streams come from one input file, use [Transcoder](transcoding.md), which does exactly that internally. See [Concurrency](concurrency.md) for the full threading rules.
+    FFmpeg's muxer holds packets until it has some of every stream, but only until what it holds spans 10 seconds, its default `max_interleave_delta`. It then writes what it has. So the order of the packets in the file is the order your drives hand them over, give or take 10 seconds. Driving one encoder to its end and then the other writes all of the first stream but its last 10 seconds before the second begins: a five minute recording then holds almost five minutes of picture before its first sound, which a player reading the file in order meets as silence or a stall (#198). Concurrent drives stay interleaved while both flows deliver at the pace they play, as a camera and a microphone do. A flow that generates its frames as fast as it can runs ahead of the other, and its file comes out the same as sequential drives. For such frames, feed both encoders frame by frame, as the next section shows. When both streams come from one input file, use [Transcoder](transcoding.md), which does that for you. See [Concurrency](concurrency.md) for the full threading rules.
+
+### Feed both encoders frame by frame
+
+`encode(frame)` encodes one frame and closes it, and `finish()` writes out what the codec still holds. Hand each frame to its encoder in time order, and the muxer interleaves the two streams whatever the speed of your source:
+
+```kotlin
+MediaSink.open("output.mkv").use { sink ->
+    val video = sink.addVideoEncoder(videoSpec)
+    val audio = sink.addAudioEncoder(audioSpec)
+    // nextFrame() answers the earlier of the next video and the next audio frame, or null.
+    while (true) {
+        val frame = nextFrame() ?: break
+        if (frame.info.type == MediaType.Video) video.encode(frame) else audio.encode(frame)
+    }
+    video.finish()
+    audio.finish()
+}
+```
+
+An encoder takes either `drive` or `encode`, never both. Call `finish()` on each encoder before `close()`: an audio frame that needs another sample rate passes through a converter, and only `finish()` encodes the samples that converter still holds. `encode` blocks while the codec works, so call it from a background dispatcher.
 
 For the common case of demux one file, re-encode, and mux, the [Transcoder](transcoding.md) already orchestrates this interleaving for you, including the AAC frame-size wiring and the trim rebasing. Use raw `MediaSink` when your frames come from a source a single input file cannot describe.
 

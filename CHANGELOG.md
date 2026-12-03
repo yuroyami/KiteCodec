@@ -53,6 +53,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   does not override it behaves as before. In C, `kc_io_opener` gains `open_range_fn` after
   `location_fn`, so the C ABI is 6.0, and the bridge of the asynchronous web modules is version 2.
   C code that fills a `kc_io_opener` has to be built again against the new header.
+- `VideoEncoder` and `AudioEncoder` gain `encode(frame)` and `finish()`. One coroutine can now feed
+  both encoders of one sink in time order, and the muxer interleaves them. Before, `drive` was the
+  only way in, and two drives one after the other wrote all of the first stream but its last 10 s
+  before the second (#198). An encoder takes `drive` or `encode`, never both.
 
 ### Changed
 
