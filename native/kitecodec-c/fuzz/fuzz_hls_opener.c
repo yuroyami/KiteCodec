@@ -16,6 +16,10 @@
  * of each, then closes. The opener counts its opens and closes, and a close that does not release
  * every source it opened is a finding: the Kotlin side frees a reader only when FFmpeg closes it.
  *
+ * A playlist without #EXT-X-ENDLIST is live, and FFmpeg waits for its reload as long as a segment
+ * lasts, two minutes for #EXTINF:120. A watchdog raises the open's interrupt cell after
+ * KC_FUZZ_BUDGET_SECONDS, which ends that wait the way a caller's interrupt does.
+ *
  * It needs a tree with the trust_io_open patch, which the fuzz job's prebuilt tree carries. With
  * an FFmpeg that lacks it, the open answers ENOSYS and the target tests nothing, so it says so
  * once rather than passing quietly.
@@ -27,13 +31,42 @@
 #include <libavformat/avformat.h>
 #include <libavutil/error.h>
 
+#include <errno.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define KC_FUZZ_MAX_PACKETS 4096
 #define KC_FUZZ_MAX_FILES 8
 #define KC_BASE "https://kite.test/"
+/* Wall time one input may take before the watchdog interrupts it, well under libFuzzer's 25 s. */
+#define KC_FUZZ_BUDGET_SECONDS 5
+
+/* Raises [cell] when [done] is still 0 after the budget. */
+typedef struct {
+    pthread_mutex_t lock;
+    pthread_cond_t wake;
+    int done;
+    kc_interrupt *cell;
+} watchdog;
+
+static void *watch(void *arg) {
+    watchdog *dog = arg;
+    struct timespec deadline;
+    clock_gettime(CLOCK_REALTIME, &deadline);
+    deadline.tv_sec += KC_FUZZ_BUDGET_SECONDS;
+    pthread_mutex_lock(&dog->lock);
+    while (!dog->done) {
+        if (pthread_cond_timedwait(&dog->wake, &dog->lock, &deadline) == ETIMEDOUT) {
+            ffkmp_interrupt_raise(dog->cell);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&dog->lock);
+    return NULL;
+}
 
 /* The eight bytes that cut the input into its parts. Rare in media, and plain in a seed file. */
 static const uint8_t KC_PART[8] = { '\n', '#', '#', 'K', 'C', 'F', '#', '\n' };
@@ -134,8 +167,7 @@ static size_t next_part(const uint8_t *data, size_t size, size_t from) {
     return size;
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
-    kc_fuzz_quiet();
+static int run_input(const uint8_t *data, size_t size, kc_interrupt *cell) {
     if (!ffkmp_fmt_nested_io_available()) {
         static int said = 0;
         if (!said) {
@@ -174,7 +206,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     kc_dict *unused = NULL;
     int rc = ffkmp_fmt_open_input_io2(&ctx, &top, cursor_read, cursor_seek, NULL, top.size,
                                       KC_BASE "index.m3u8", NULL, "application/vnd.apple.mpegurl",
-                                      &opener, keys, values, 2, &unused, NULL);
+                                      &opener, keys, values, 2, &unused, cell);
     ffkmp_dict_free(&unused);
     if (rc < 0) {
         if (ctx != NULL) abort();
@@ -201,4 +233,21 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     /* Every source FFmpeg opened through the opener is closed by the time the context is. */
     if (net.closed != net.opened) abort();
     return 0;
+}
+
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
+    kc_fuzz_quiet();
+    kc_interrupt *cell = ffkmp_interrupt_new();
+    if (cell == NULL) abort();
+    watchdog dog = { PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER, 0, cell };
+    pthread_t thread;
+    if (pthread_create(&thread, NULL, watch, &dog) != 0) abort();
+    int result = run_input(data, size, cell);
+    pthread_mutex_lock(&dog.lock);
+    dog.done = 1;
+    pthread_cond_signal(&dog.wake);
+    pthread_mutex_unlock(&dog.lock);
+    pthread_join(thread, NULL);
+    ffkmp_interrupt_free(&cell);
+    return result;
 }
