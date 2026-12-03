@@ -1277,6 +1277,16 @@ public actual class VideoEncoder internal constructor(
         }
     }
 
+    @Throws(FFmpegException::class)
+    public actual fun encode(frame: Frame) {
+        frame.close()
+        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "per-frame encoding is not wired yet"))
+    }
+
+    @Throws(FFmpegException::class)
+    public actual fun finish(): Unit =
+        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "per-frame encoding is not wired yet"))
+
     actual override fun close(): Unit = core.close()
 }
 
@@ -1305,6 +1315,16 @@ public actual class AudioEncoder internal constructor(
             core.releaseDrive()
         }
     }
+
+    @Throws(FFmpegException::class)
+    public actual fun encode(frame: Frame) {
+        frame.close()
+        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "per-frame encoding is not wired yet"))
+    }
+
+    @Throws(FFmpegException::class)
+    public actual fun finish(): Unit =
+        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "per-frame encoding is not wired yet"))
 
     actual override fun close(): Unit = core.close()
 }

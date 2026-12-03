@@ -1261,6 +1261,8 @@ final class io.github.yuroyami.kiteffmpeg/AudioEncoder : kotlin/AutoCloseable { 
 
     final fun close() // io.github.yuroyami.kiteffmpeg/AudioEncoder.close|close(){}[0]
     final suspend fun drive(kotlinx.coroutines.flow/Flow<io.github.yuroyami.kiteffmpeg/Frame>) // io.github.yuroyami.kiteffmpeg/AudioEncoder.drive|drive(kotlinx.coroutines.flow.Flow<io.github.yuroyami.kiteffmpeg.Frame>){}[0]
+    final fun encode(io.github.yuroyami.kiteffmpeg/Frame) // io.github.yuroyami.kiteffmpeg/AudioEncoder.encode|encode(io.github.yuroyami.kiteffmpeg.Frame){}[0]
+    final fun finish() // io.github.yuroyami.kiteffmpeg/AudioEncoder.finish|finish(){}[0]
 }
 
 final class io.github.yuroyami.kiteffmpeg/AudioEncoderSpec { // io.github.yuroyami.kiteffmpeg/AudioEncoderSpec|null[0]
@@ -2846,6 +2848,8 @@ final class io.github.yuroyami.kiteffmpeg/VideoCrop { // io.github.yuroyami.kite
 final class io.github.yuroyami.kiteffmpeg/VideoEncoder : kotlin/AutoCloseable { // io.github.yuroyami.kiteffmpeg/VideoEncoder|null[0]
     final fun close() // io.github.yuroyami.kiteffmpeg/VideoEncoder.close|close(){}[0]
     final suspend fun drive(kotlinx.coroutines.flow/Flow<io.github.yuroyami.kiteffmpeg/Frame>, kotlin/Function1<kotlin/Long, kotlin/Unit>? = ..., kotlin/Int = ...) // io.github.yuroyami.kiteffmpeg/VideoEncoder.drive|drive(kotlinx.coroutines.flow.Flow<io.github.yuroyami.kiteffmpeg.Frame>;kotlin.Function1<kotlin.Long,kotlin.Unit>?;kotlin.Int){}[0]
+    final fun encode(io.github.yuroyami.kiteffmpeg/Frame) // io.github.yuroyami.kiteffmpeg/VideoEncoder.encode|encode(io.github.yuroyami.kiteffmpeg.Frame){}[0]
+    final fun finish() // io.github.yuroyami.kiteffmpeg/VideoEncoder.finish|finish(){}[0]
 }
 
 final class io.github.yuroyami.kiteffmpeg/VideoEncoderSpec { // io.github.yuroyami.kiteffmpeg/VideoEncoderSpec|null[0]

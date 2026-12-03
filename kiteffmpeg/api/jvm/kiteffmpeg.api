@@ -149,6 +149,8 @@ public final class io/github/yuroyami/kiteffmpeg/AsyncSubtitleDecoder : io/githu
 public final class io/github/yuroyami/kiteffmpeg/AudioEncoder : java/lang/AutoCloseable {
 	public fun close ()V
 	public final fun drive (Lkotlinx/coroutines/flow/Flow;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun encode (Lio/github/yuroyami/kiteffmpeg/Frame;)V
+	public final fun finish ()V
 	public final fun getChannelLayoutMask ()Ljava/lang/Long;
 	public final fun getChannels ()I
 	public final fun getFrameSize ()I
@@ -2133,6 +2135,8 @@ public final class io/github/yuroyami/kiteffmpeg/VideoEncoder : java/lang/AutoCl
 	public fun close ()V
 	public final fun drive (Lkotlinx/coroutines/flow/Flow;Lkotlin/jvm/functions/Function1;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun drive$default (Lio/github/yuroyami/kiteffmpeg/VideoEncoder;Lkotlinx/coroutines/flow/Flow;Lkotlin/jvm/functions/Function1;ILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun encode (Lio/github/yuroyami/kiteffmpeg/Frame;)V
+	public final fun finish ()V
 }
 
 public final class io/github/yuroyami/kiteffmpeg/VideoEncoderSpec {

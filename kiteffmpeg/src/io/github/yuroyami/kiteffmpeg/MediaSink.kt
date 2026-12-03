@@ -248,6 +248,25 @@ public expect class VideoEncoder : AutoCloseable {
      */
     @Throws(FFmpegException::class, CancellationException::class)
     public suspend fun drive(input: Flow<Frame>, onProgress: ((framesEncoded: Long) -> Unit)? = null, progressEveryNFrames: Int = 30)
+
+    /**
+     * Encodes one [frame] and writes the packets it gives to the parent muxer. Closes [frame].
+     *
+     * Use it to feed two encoders of one sink from one coroutine, each frame in time order, so the
+     * muxer can interleave them. [drive] cannot do that: two drives one after the other write all of
+     * the first stream before the second. Call [finish] after the last frame. An encoder takes
+     * either [drive] or [encode], never both.
+     */
+    @Throws(FFmpegException::class)
+    public fun encode(frame: Frame)
+
+    /**
+     * Writes out what the codec still holds after the last [encode]. The encoder then takes no more
+     * frames. A second call does nothing.
+     */
+    @Throws(FFmpegException::class)
+    public fun finish()
+
     override fun close()
 }
 
@@ -281,6 +300,24 @@ public expect class AudioEncoder : AutoCloseable {
      */
     @Throws(FFmpegException::class, CancellationException::class)
     public suspend fun drive(input: Flow<Frame>)
+
+    /**
+     * Encodes one [frame] and writes the packets it gives to the parent muxer. Closes [frame].
+     *
+     * The frame is converted as in [drive]. A converter can hold samples back, so call [finish]
+     * after the last frame. Use it to feed this encoder and a [VideoEncoder] of the same sink from
+     * one coroutine in time order. An encoder takes either [drive] or [encode], never both.
+     */
+    @Throws(FFmpegException::class)
+    public fun encode(frame: Frame)
+
+    /**
+     * Encodes the samples a converter still holds, then writes out what the codec still holds. The
+     * encoder then takes no more frames. A second call does nothing.
+     */
+    @Throws(FFmpegException::class)
+    public fun finish()
+
     override fun close()
 }
 

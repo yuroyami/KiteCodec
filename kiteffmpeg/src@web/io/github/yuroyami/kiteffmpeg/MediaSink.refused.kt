@@ -48,6 +48,13 @@ public actual class VideoEncoder private constructor() : AutoCloseable {
         progressEveryNFrames: Int,
     ): Unit = placeholderBackendUnavailable("Encoding video")
 
+    public actual fun encode(frame: Frame) {
+        frame.close()
+        placeholderBackendUnavailable("Encoding video")
+    }
+
+    public actual fun finish(): Unit = placeholderBackendUnavailable("Encoding video")
+
     actual override fun close(): Unit = Unit
 }
 
@@ -65,6 +72,13 @@ public actual class AudioEncoder private constructor() : AutoCloseable {
 
     public actual suspend fun drive(input: Flow<Frame>): Unit =
         placeholderBackendUnavailable("Encoding audio")
+
+    public actual fun encode(frame: Frame) {
+        frame.close()
+        placeholderBackendUnavailable("Encoding audio")
+    }
+
+    public actual fun finish(): Unit = placeholderBackendUnavailable("Encoding audio")
 
     actual override fun close(): Unit = Unit
 }
