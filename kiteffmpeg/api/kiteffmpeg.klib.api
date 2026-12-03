@@ -1271,9 +1271,9 @@ final class io.github.yuroyami.kiteffmpeg/AudioEncoder : kotlin/AutoCloseable { 
         final fun <get-sampleRate>(): kotlin/Int // io.github.yuroyami.kiteffmpeg/AudioEncoder.sampleRate.<get-sampleRate>|<get-sampleRate>(){}[0]
 
     final fun close() // io.github.yuroyami.kiteffmpeg/AudioEncoder.close|close(){}[0]
-    final suspend fun drive(kotlinx.coroutines.flow/Flow<io.github.yuroyami.kiteffmpeg/Frame>) // io.github.yuroyami.kiteffmpeg/AudioEncoder.drive|drive(kotlinx.coroutines.flow.Flow<io.github.yuroyami.kiteffmpeg.Frame>){}[0]
     final fun encode(io.github.yuroyami.kiteffmpeg/Frame) // io.github.yuroyami.kiteffmpeg/AudioEncoder.encode|encode(io.github.yuroyami.kiteffmpeg.Frame){}[0]
     final fun finish() // io.github.yuroyami.kiteffmpeg/AudioEncoder.finish|finish(){}[0]
+    final suspend fun drive(kotlinx.coroutines.flow/Flow<io.github.yuroyami.kiteffmpeg/Frame>) // io.github.yuroyami.kiteffmpeg/AudioEncoder.drive|drive(kotlinx.coroutines.flow.Flow<io.github.yuroyami.kiteffmpeg.Frame>){}[0]
 }
 
 final class io.github.yuroyami.kiteffmpeg/AudioEncoderSpec { // io.github.yuroyami.kiteffmpeg/AudioEncoderSpec|null[0]
@@ -2414,6 +2414,7 @@ final class io.github.yuroyami.kiteffmpeg/NativeObjectCounts { // io.github.yuro
         final fun <get-liveFrames>(): kotlin/Long // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.liveFrames.<get-liveFrames>|<get-liveFrames>(){}[0]
     final val livePackets // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.livePackets|{}livePackets[0]
         final fun <get-livePackets>(): kotlin/Long // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.livePackets.<get-livePackets>|<get-livePackets>(){}[0]
+
     final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.toString|toString(){}[0]
@@ -2880,9 +2881,9 @@ final class io.github.yuroyami.kiteffmpeg/VideoCrop { // io.github.yuroyami.kite
 
 final class io.github.yuroyami.kiteffmpeg/VideoEncoder : kotlin/AutoCloseable { // io.github.yuroyami.kiteffmpeg/VideoEncoder|null[0]
     final fun close() // io.github.yuroyami.kiteffmpeg/VideoEncoder.close|close(){}[0]
-    final suspend fun drive(kotlinx.coroutines.flow/Flow<io.github.yuroyami.kiteffmpeg/Frame>, kotlin/Function1<kotlin/Long, kotlin/Unit>? = ..., kotlin/Int = ...) // io.github.yuroyami.kiteffmpeg/VideoEncoder.drive|drive(kotlinx.coroutines.flow.Flow<io.github.yuroyami.kiteffmpeg.Frame>;kotlin.Function1<kotlin.Long,kotlin.Unit>?;kotlin.Int){}[0]
     final fun encode(io.github.yuroyami.kiteffmpeg/Frame) // io.github.yuroyami.kiteffmpeg/VideoEncoder.encode|encode(io.github.yuroyami.kiteffmpeg.Frame){}[0]
     final fun finish() // io.github.yuroyami.kiteffmpeg/VideoEncoder.finish|finish(){}[0]
+    final suspend fun drive(kotlinx.coroutines.flow/Flow<io.github.yuroyami.kiteffmpeg/Frame>, kotlin/Function1<kotlin/Long, kotlin/Unit>? = ..., kotlin/Int = ...) // io.github.yuroyami.kiteffmpeg/VideoEncoder.drive|drive(kotlinx.coroutines.flow.Flow<io.github.yuroyami.kiteffmpeg.Frame>;kotlin.Function1<kotlin.Long,kotlin.Unit>?;kotlin.Int){}[0]
 }
 
 final class io.github.yuroyami.kiteffmpeg/VideoEncoderSpec { // io.github.yuroyami.kiteffmpeg/VideoEncoderSpec|null[0]
@@ -3462,11 +3463,12 @@ final object io.github.yuroyami.kiteffmpeg/FFmpeg { // io.github.yuroyami.kiteff
         final fun <get-buildConfiguration>(): kotlin/String // io.github.yuroyami.kiteffmpeg/FFmpeg.buildConfiguration.<get-buildConfiguration>|<get-buildConfiguration>(){}[0]
     final val identity // io.github.yuroyami.kiteffmpeg/FFmpeg.identity|{}identity[0]
         final fun <get-identity>(): io.github.yuroyami.kiteffmpeg/FFmpegIdentity // io.github.yuroyami.kiteffmpeg/FFmpeg.identity.<get-identity>|<get-identity>(){}[0]
+    final val versions // io.github.yuroyami.kiteffmpeg/FFmpeg.versions|{}versions[0]
+        final fun <get-versions>(): io.github.yuroyami.kiteffmpeg/Versions // io.github.yuroyami.kiteffmpeg/FFmpeg.versions.<get-versions>|<get-versions>(){}[0]
+
     final var recordAllocationSites // io.github.yuroyami.kiteffmpeg/FFmpeg.recordAllocationSites|{}recordAllocationSites[0]
         final fun <get-recordAllocationSites>(): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/FFmpeg.recordAllocationSites.<get-recordAllocationSites>|<get-recordAllocationSites>(){}[0]
         final fun <set-recordAllocationSites>(kotlin/Boolean) // io.github.yuroyami.kiteffmpeg/FFmpeg.recordAllocationSites.<set-recordAllocationSites>|<set-recordAllocationSites>(kotlin.Boolean){}[0]
-    final val versions // io.github.yuroyami.kiteffmpeg/FFmpeg.versions|{}versions[0]
-        final fun <get-versions>(): io.github.yuroyami.kiteffmpeg/Versions // io.github.yuroyami.kiteffmpeg/FFmpeg.versions.<get-versions>|<get-versions>(){}[0]
 
     final fun addLogListener(io.github.yuroyami.kiteffmpeg/FFmpegLogLevel = ..., io.github.yuroyami.kiteffmpeg/FFmpegLogSink): kotlin/AutoCloseable // io.github.yuroyami.kiteffmpeg/FFmpeg.addLogListener|addLogListener(io.github.yuroyami.kiteffmpeg.FFmpegLogLevel;io.github.yuroyami.kiteffmpeg.FFmpegLogSink){}[0]
     final fun codecOf(io.github.yuroyami.kiteffmpeg/DecoderId): io.github.yuroyami.kiteffmpeg/CodecId? // io.github.yuroyami.kiteffmpeg/FFmpeg.codecOf|codecOf(io.github.yuroyami.kiteffmpeg.DecoderId){}[0]
