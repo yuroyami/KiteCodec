@@ -79,7 +79,18 @@ class LiveProtocolContractTest {
      */
     @Test
     fun anSdpFileOpensTheRtpStreamItDescribes() {
-        val port = port()
+        // A port another program holds, or one Windows reserves, fails the bind: try two more.
+        repeat(2) {
+            try {
+                return sdpOpensRtp(port())
+            } catch (refused: FFmpegException) {
+                if ("bind failed" !in refused.message.orEmpty()) throw refused
+            }
+        }
+        sdpOpensRtp(port())
+    }
+
+    private fun sdpOpensRtp(port: Int) {
         val sender = startMediaOracle("ffmpeg", clip(8) + listOf("-f", "rtp_mpegts", "rtp://127.0.0.1:$port"))
             ?: return println("live protocols degraded: no ffmpeg")
         try {
@@ -225,7 +236,11 @@ class LiveProtocolContractTest {
             "-c:v", codec, "-g", "10",
         )
 
-        /** An even port, because RTP sends its control packets to the port above. */
-        fun port(): Int = Random.nextInt(10_000, 30_000) * 2
+        /**
+         * An even port, because RTP sends its control packets to the port above. Below 32768,
+         * because Windows hands out ports from 49152 up and reserves blocks there, and a bind into
+         * a reserved block fails with WSAEACCES (-10013).
+         */
+        fun port(): Int = Random.nextInt(10_000, 16_384) * 2
     }
 }
