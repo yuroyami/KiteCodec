@@ -40,8 +40,8 @@ A platform without a tree does not build. Pass `-p` to build only the platforms 
 Each FFmpeg release of this repository holds a zip for each target, with a `.sha256` beside it:
 
 ```bash
-tag=ffmpeg-n9.0.2-r3
-asset=ffmpeg-n9.0.2-lgpl-linux-x64.zip   # or ffmpeg-n9.0.2-lgpl-linux-arm64.zip
+tag=ffmpeg-n9.1
+asset=ffmpeg-n9.1-lgpl-linux-x64.zip   # or ffmpeg-n9.1-lgpl-linux-arm64.zip
 curl -fLO "https://github.com/yuroyami/KiteFFmpeg/releases/download/$tag/$asset"
 curl -fLO "https://github.com/yuroyami/KiteFFmpeg/releases/download/$tag/$asset.sha256"
 shasum -a 256 -c "$asset.sha256"
@@ -177,8 +177,8 @@ published klibs:
 
 ```powershell
 # Pin the tag and the asset. Check the .sha256 beside it before use.
-$tag  = "ffmpeg-n9.0.2-r3"
-$name = "ffmpeg-n9.0.2-lgpl-mingw-x64.zip"
+$tag  = "ffmpeg-n9.1"
+$name = "ffmpeg-n9.1-lgpl-mingw-x64.zip"
 Invoke-WebRequest -Uri "https://github.com/yuroyami/KiteFFmpeg/releases/download/$tag/$name" -OutFile $name
 Expand-Archive $name -DestinationPath native-libs\lgpl\mingw-x64
 ```

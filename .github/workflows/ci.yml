@@ -45,18 +45,19 @@ env:
   # version this repository builds from source, and the two may differ: jobs that clone FFmpeg pin
   # it in their own `git clone --branch`, and `./kotlin check ffmpegRefs` compares those clones with
   # the build recipe. This line moves only when a new companion release is published.
-  FFMPEG_VERSION: n9.0.2
+  FFMPEG_VERSION: n9.1
   # The emscripten the web codec modules are built with. The publish inputs action and release-ass-chain.yml pin
   # the same one, so the compiler CI tests is the one that ships (#227);
   # scripts/check-emscripten-pins.sh fails while the three differ.
   EMSCRIPTEN_VERSION: "7.0.1"
   # The tag the companion zips LIVE on, kept separate from the FFmpeg version they are BUILT from.
-  # ffmpeg-n9.0.2-r3 holds n9.0.2 built with all fifteen patches, for 0.5.0 to 0.6.0. ffmpeg-n9.0.2-r2
-  # stays as the binaries and source offer of 0.4.0, and ffmpeg-n9.0.2 as those of 0.3.0. The
+  # ffmpeg-n9.1 holds n9.1 built with all sixteen patches, from the release after 0.6.0 on.
+  # ffmpeg-n9.0.2-r3 stays as the binaries and source offer of 0.5.0 to 0.6.0, ffmpeg-n9.0.2-r2 as
+  # those of 0.4.0, and ffmpeg-n9.0.2 as those of 0.3.0. The
   # ffmpeg-n8.0 and ffmpeg-n8.0-r2 releases stay published forever: NOTICE names them as the LGPL
   # source offer for kitecodec-core artifacts already on Maven Central, and Central cannot withdraw a
   # version. Asset FILENAMES carry the FFmpeg version, which is what they are keyed to.
-  FFMPEG_ASSET_TAG: ffmpeg-n9.0.2-r3
+  FFMPEG_ASSET_TAG: ffmpeg-n9.1
 
 jobs:
   macos-arm64:
