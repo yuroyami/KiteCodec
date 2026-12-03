@@ -2394,6 +2394,20 @@ final class io.github.yuroyami.kiteffmpeg/MediaSource : kotlin/AutoCloseable { /
     }
 }
 
+final class io.github.yuroyami.kiteffmpeg/NativeObjectCounts { // io.github.yuroyami.kiteffmpeg/NativeObjectCounts|null[0]
+    final val leakedFrames // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.leakedFrames|{}leakedFrames[0]
+        final fun <get-leakedFrames>(): kotlin/Long // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.leakedFrames.<get-leakedFrames>|<get-leakedFrames>(){}[0]
+    final val leakedPackets // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.leakedPackets|{}leakedPackets[0]
+        final fun <get-leakedPackets>(): kotlin/Long // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.leakedPackets.<get-leakedPackets>|<get-leakedPackets>(){}[0]
+    final val liveFrames // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.liveFrames|{}liveFrames[0]
+        final fun <get-liveFrames>(): kotlin/Long // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.liveFrames.<get-liveFrames>|<get-liveFrames>(){}[0]
+    final val livePackets // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.livePackets|{}livePackets[0]
+        final fun <get-livePackets>(): kotlin/Long // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.livePackets.<get-livePackets>|<get-livePackets>(){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.kiteffmpeg/NativeObjectCounts.toString|toString(){}[0]
+}
+
 final class io.github.yuroyami.kiteffmpeg/OpenInterrupt { // io.github.yuroyami.kiteffmpeg/OpenInterrupt|null[0]
     constructor <init>() // io.github.yuroyami.kiteffmpeg/OpenInterrupt.<init>|<init>(){}[0]
 
@@ -3437,6 +3451,9 @@ final object io.github.yuroyami.kiteffmpeg/FFmpeg { // io.github.yuroyami.kiteff
         final fun <get-buildConfiguration>(): kotlin/String // io.github.yuroyami.kiteffmpeg/FFmpeg.buildConfiguration.<get-buildConfiguration>|<get-buildConfiguration>(){}[0]
     final val identity // io.github.yuroyami.kiteffmpeg/FFmpeg.identity|{}identity[0]
         final fun <get-identity>(): io.github.yuroyami.kiteffmpeg/FFmpegIdentity // io.github.yuroyami.kiteffmpeg/FFmpeg.identity.<get-identity>|<get-identity>(){}[0]
+    final var recordAllocationSites // io.github.yuroyami.kiteffmpeg/FFmpeg.recordAllocationSites|{}recordAllocationSites[0]
+        final fun <get-recordAllocationSites>(): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/FFmpeg.recordAllocationSites.<get-recordAllocationSites>|<get-recordAllocationSites>(){}[0]
+        final fun <set-recordAllocationSites>(kotlin/Boolean) // io.github.yuroyami.kiteffmpeg/FFmpeg.recordAllocationSites.<set-recordAllocationSites>|<set-recordAllocationSites>(kotlin.Boolean){}[0]
     final val versions // io.github.yuroyami.kiteffmpeg/FFmpeg.versions|{}versions[0]
         final fun <get-versions>(): io.github.yuroyami.kiteffmpeg/Versions // io.github.yuroyami.kiteffmpeg/FFmpeg.versions.<get-versions>|<get-versions>(){}[0]
 
@@ -3449,6 +3466,7 @@ final object io.github.yuroyami.kiteffmpeg/FFmpeg { // io.github.yuroyami.kiteff
     final fun hasDecoder(kotlin/String): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/FFmpeg.hasDecoder|hasDecoder(kotlin.String){}[0]
     final fun hasEncoder(kotlin/String): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/FFmpeg.hasEncoder|hasEncoder(kotlin.String){}[0]
     final fun hasFilter(kotlin/String): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/FFmpeg.hasFilter|hasFilter(kotlin.String){}[0]
+    final fun nativeObjectCounts(): io.github.yuroyami.kiteffmpeg/NativeObjectCounts // io.github.yuroyami.kiteffmpeg/FFmpeg.nativeObjectCounts|nativeObjectCounts(){}[0]
     final fun setLogSink(io.github.yuroyami.kiteffmpeg/FFmpegLogLevel = ..., io.github.yuroyami.kiteffmpeg/FFmpegLogSink?) // io.github.yuroyami.kiteffmpeg/FFmpeg.setLogSink|setLogSink(io.github.yuroyami.kiteffmpeg.FFmpegLogLevel;io.github.yuroyami.kiteffmpeg.FFmpegLogSink?){}[0]
     final suspend fun createAsyncRuntime(): io.github.yuroyami.kiteffmpeg/AsyncMediaRuntime // io.github.yuroyami.kiteffmpeg/FFmpeg.createAsyncRuntime|createAsyncRuntime(){}[0]
 }

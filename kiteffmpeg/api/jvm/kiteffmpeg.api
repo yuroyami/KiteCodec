@@ -901,12 +901,15 @@ public final class io/github/yuroyami/kiteffmpeg/FFmpeg {
 	public final fun encodersFor-vVKjmHM (Ljava/lang/String;)Ljava/util/List;
 	public final fun getBuildConfiguration ()Ljava/lang/String;
 	public final fun getIdentity ()Lio/github/yuroyami/kiteffmpeg/FFmpegIdentity;
+	public final fun getRecordAllocationSites ()Z
 	public final fun getVersions ()Lio/github/yuroyami/kiteffmpeg/Versions;
 	public final fun hasDecoder (Ljava/lang/String;)Z
 	public final fun hasEncoder (Ljava/lang/String;)Z
 	public final fun hasFilter (Ljava/lang/String;)Z
+	public final fun nativeObjectCounts ()Lio/github/yuroyami/kiteffmpeg/NativeObjectCounts;
 	public final fun setLogSink (Lio/github/yuroyami/kiteffmpeg/FFmpegLogLevel;Lio/github/yuroyami/kiteffmpeg/FFmpegLogSink;)V
 	public static synthetic fun setLogSink$default (Lio/github/yuroyami/kiteffmpeg/FFmpeg;Lio/github/yuroyami/kiteffmpeg/FFmpegLogLevel;Lio/github/yuroyami/kiteffmpeg/FFmpegLogSink;ILjava/lang/Object;)V
+	public final fun setRecordAllocationSites (Z)V
 }
 
 public final class io/github/yuroyami/kiteffmpeg/FFmpegComponent : java/lang/Enum {
@@ -1604,6 +1607,16 @@ public final class io/github/yuroyami/kiteffmpeg/MediaType : java/lang/Enum {
 	public final fun isAv ()Z
 	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kiteffmpeg/MediaType;
 	public static fun values ()[Lio/github/yuroyami/kiteffmpeg/MediaType;
+}
+
+public final class io/github/yuroyami/kiteffmpeg/NativeObjectCounts {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLeakedFrames ()J
+	public final fun getLeakedPackets ()J
+	public final fun getLiveFrames ()J
+	public final fun getLivePackets ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/yuroyami/kiteffmpeg/OpenInterrupt {

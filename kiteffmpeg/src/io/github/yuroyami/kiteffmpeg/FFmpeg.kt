@@ -91,6 +91,24 @@ public expect object FFmpeg {
     public fun addLogListener(level: FFmpegLogLevel = FFmpegLogLevel.Warning, listener: FFmpegLogSink): AutoCloseable
 
     /**
+     * How many frames and packets hold native memory now, and how many were collected without
+     * `close()` (#242). Read it before and after a stretch of work to find a leak: the live
+     * counts come back to where they were when every frame and packet of that work is closed.
+     *
+     * The garbage collector does not see native memory, so an unclosed 4K frame holds its 25 MB
+     * until the collector happens to run. The counts make that visible. The placeholder backend
+     * has no native memory and answers zero.
+     */
+    public fun nativeObjectCounts(): NativeObjectCounts
+
+    /**
+     * When true, each frame and packet made from then on records where it was made, and the
+     * warning for one collected without `close()` names that place. Off by default, because the
+     * record is a stack trace for every frame. Turn it on while you hunt a leak.
+     */
+    public var recordAllocationSites: Boolean
+
+    /**
      * Creates a runtime that reads media whose bytes may answer later, from an
      * [AsyncMediaByteSource]. The caller owns the runtime and closes it.
      *

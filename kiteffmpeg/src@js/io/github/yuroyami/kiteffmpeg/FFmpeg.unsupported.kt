@@ -30,6 +30,13 @@ public actual object FFmpeg {
     // No FFmpeg, so the listener never hears a line and closing it has nothing to remove.
     public actual fun addLogListener(level: FFmpegLogLevel, listener: FFmpegLogSink): AutoCloseable = AutoCloseable {}
 
+    public actual fun nativeObjectCounts(): NativeObjectCounts =
+        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "native object counts are not wired yet"))
+
+    public actual var recordAllocationSites: Boolean
+        get() = false
+        set(_) = throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "allocation sites are not wired yet"))
+
     public actual suspend fun createAsyncRuntime(): AsyncMediaRuntime =
         placeholderBackendUnavailable("Creating an asynchronous runtime")
 }
