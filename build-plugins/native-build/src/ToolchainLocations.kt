@@ -39,7 +39,7 @@ fun findKonanc(kotlinVersion: String): File? {
     fun toolchainFolders() = kotlinToolchainCache().resolve("extract.cache").listFiles().orEmpty()
         .filter { it.isDirectory && "kotlin-native-prebuilt-$kotlinVersion-" in it.name }
     fun toolchainCopy() = toolchainFolders()
-        .filter { File(it.path + ".flag").isFile && it.resolve(COMPILER_JAR).isFile }
+        .filter { File(it.path + ".flag").isFile && it.resolve(COMPILER_JAR).isFile && usableCompilerJar(it) }
         .map { it.resolve("bin/$executable") }
         .firstOrNull { it.canExecute() }
     val konanCopy = konanDataDir().listFiles().orEmpty()
@@ -48,7 +48,8 @@ fun findKonanc(kotlinVersion: String): File? {
         .map { it.resolve("bin/$executable") }
         .firstOrNull { it.canExecute() }
     toolchainCopy()?.let { return it }
-    if (konanCopy != null || toolchainFolders().isEmpty()) return konanCopy
+    // Wait only for an unpack that has not finished. A flagged copy with a broken jar never mends.
+    if (konanCopy != null || toolchainFolders().none { !File(it.path + ".flag").isFile }) return konanCopy
     // An unpack is under way. It takes about 20 seconds; a folder that stays unflagged is a dead one.
     val deadline = System.nanoTime() + UNPACK_WAIT_NANOS
     while (System.nanoTime() < deadline) {
@@ -63,13 +64,39 @@ private const val UNPACK_WAIT_NANOS = 5L * 60 * 1_000_000_000
 /** The jar that holds the Kotlin/Native compiler, relative to its home. */
 private const val COMPILER_JAR = "konan/lib/kotlin-native-compiler-embeddable.jar"
 
+/** The class that the launcher scripts run, as a jar entry. */
+private const val COMPILER_MAIN_ENTRY = "org/jetbrains/kotlin/cli/utilities/MainKt.class"
+
+/** Homes whose broken jar was already reported, so each is named once per build. */
+private val reportedBrokenHomes = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+/**
+ * True when the compiler jar under [home] holds the compiler's main class. On the Windows CI
+ * runners the toolchain's copy of Kotlin/Native 2.4.21 had a jar without it, so java failed with
+ * ClassNotFoundException at every sysroot warmup. Such a copy is skipped, with one log line.
+ */
+private fun usableCompilerJar(home: File): Boolean {
+    val problem = compilerJarProblem(home.resolve(COMPILER_JAR)) ?: return true
+    if (reportedBrokenHomes.add(home.path)) {
+        BuildLog.lifecycle("[KiteFFmpeg] skipping the Kotlin/Native copy at $home: its compiler jar $problem")
+    }
+    return false
+}
+
+/** Null when [jar] holds the compiler's main class, or what is wrong with it. */
+internal fun compilerJarProblem(jar: File): String? = try {
+    java.util.zip.ZipFile(jar).use { zip ->
+        if (zip.getEntry(COMPILER_MAIN_ENTRY) != null) null
+        else "(${jar.length()} bytes, ${zip.size()} entries) has no $COMPILER_MAIN_ENTRY"
+    }
+} catch (unreadable: java.io.IOException) {
+    "(${jar.length()} bytes) cannot be read as a jar: ${unreadable.message}"
+}
+
 /**
  * The command that runs the compiler of the Kotlin/Native whose launcher is [konanc] with
  * [arguments], through `java` and the compiler jar, as the launcher script does, but without it.
- *
- * On Windows `run_konan.bat` finds its home through 8.3 short paths, and run from the folder the
- * Kotlin Toolchain 0.14 unpacks Kotlin/Native into, java failed to load the compiler's main class.
- * Every Windows CI job then failed at its sysroot warmup. The flags are the script's own.
+ * A failure then names the jar and the class in the build log. The flags are the script's own.
  */
 fun konancCommand(konanc: File, arguments: List<String>, javaHome: File, javaFeature: Int): List<String> {
     val home = konanc.absoluteFile.parentFile.parentFile

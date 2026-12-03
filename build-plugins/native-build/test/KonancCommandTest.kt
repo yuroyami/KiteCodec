@@ -28,4 +28,30 @@ class KonancCommandTest {
         assertEquals(File("/jdk/bin/java").path, command.first())
         assertTrue(command.none { it.startsWith("--enable-native-access") }, command.toString())
     }
+
+    private fun jar(vararg entries: String): File {
+        val file = File.createTempFile("compiler", ".jar").apply { deleteOnExit() }
+        java.util.zip.ZipOutputStream(file.outputStream()).use { zip ->
+            entries.forEach { zip.putNextEntry(java.util.zip.ZipEntry(it)); zip.closeEntry() }
+        }
+        return file
+    }
+
+    @Test
+    fun aJarWithTheMainClassIsUsable() {
+        assertEquals(null, compilerJarProblem(jar("org/jetbrains/kotlin/cli/utilities/MainKt.class")))
+    }
+
+    @Test
+    fun aJarWithoutTheMainClassIsNamedBroken() {
+        val problem = compilerJarProblem(jar("META-INF/MANIFEST.MF"))
+        assertTrue(problem != null && "1 entries" in problem && "MainKt.class" in problem, problem)
+    }
+
+    @Test
+    fun aFileThatIsNoJarIsNamedBroken() {
+        val file = File.createTempFile("compiler", ".jar").apply { deleteOnExit(); writeText("not a zip") }
+        val problem = compilerJarProblem(file)
+        assertTrue(problem != null && "cannot be read as a jar" in problem, problem)
+    }
 }
