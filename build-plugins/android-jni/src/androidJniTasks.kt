@@ -72,6 +72,8 @@ fun linkAndroidJni(
         exportControlKind.set(LinkKiteFFmpegJniTask.ExportControlKind.ELF_VERSION_SCRIPT)
         outputDirectory.set(resources.resolve("lib"))
         outputLibrary.set(output)
+        symbolsLibrary.set(work.resolve("symbols/$abi/libkitecodec_jni.so"))
+        strip.set(LinkKiteFFmpegJniTask.JniStrip.Tool(listOf(LinkKiteFFmpegJniTask.ndkStrip(androidNdkHome().absolutePath), "--strip-unneeded")))
     }.link()
     BuildLog.lifecycle("[KiteFFmpeg] linked $output (${output.length()} bytes)")
 }

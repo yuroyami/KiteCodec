@@ -157,6 +157,8 @@ fun linkDesktopJni(
             exportControlKind.set(LinkKiteFFmpegJniTask.ExportControlKind.MACHO_EXPORTED_SYMBOLS)
             outputDirectory.set(work.resolve("lib"))
             outputLibrary.set(work.resolve("lib/libkitecodec_jni.dylib"))
+            symbolsLibrary.set(work.resolve("symbols/$platformDirectory/libkitecodec_jni.dylib"))
+            strip.set(LinkKiteFFmpegJniTask.MACHO_STRIP)
         } else {
             val desktop = checkNotNull(recipe)
             val tools = konanJniLinkTools(desktop.konanTargetName)
@@ -176,6 +178,8 @@ fun linkDesktopJni(
             }
             outputDirectory.set(work.resolve("lib"))
             outputLibrary.set(work.resolve("lib/${desktop.libraryFileName}"))
+            symbolsLibrary.set(work.resolve("symbols/$platformDirectory/${desktop.libraryFileName}"))
+            strip.set(LinkKiteFFmpegJniTask.JniStrip.Linker)
         }
     }
     link.link()

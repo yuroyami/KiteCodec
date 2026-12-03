@@ -80,6 +80,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   2.5.0 too. The JVM and Android artifacts still work with Kotlin 2.4.
 - The `macosX64` klib is gone, because Kotlin 2.5.0 no longer builds that target. Intel Macs keep
   KiteFFmpeg through the JVM jar, which still carries the `macos-x64` JNI library.
+- The JNI libraries in the JVM jar and in `kiteffmpeg-android-natives` are now stripped of their
+  symbol tables and debug sections. The JVM jar's five libraries are about 10.9 MB smaller
+  unpacked, and the three Android libraries about 5.3 MB. The unstripped libraries go to the
+  release page as `kiteffmpeg-<version>-jni-symbols.zip`, so a crash address can still be named
+  (#192). The Troubleshooting page says how.
 - **Breaking:** 24 public value types are now plain classes instead of data classes:
   `StreamInfo`, `VideoStreamInfo`, `AudioStreamInfo`, `FrameInfo`, `ColorInfo`, `Disposition`,
   `HdrMetadata`, `Stereo3D`, `MediaProbe`, `MediaInfo`, `Program`, `Chapter`, `Subtitle`,

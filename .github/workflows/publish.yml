@@ -224,8 +224,19 @@ jobs:
           name: native-sbom-${{ inputs.version }}
           path: build/sbom/
           if-no-files-found: error
+      # The published JNI libraries carry no symbol tables (#192). Each link kept an unstripped
+      # copy, and the zip of those copies goes to the GitHub release after the upload, so a crash
+      # address can still be read. It is attested with the bill of materials.
+      - name: Debug symbols of the JNI libraries
+        run: ./scripts/jni-symbols-zip.sh "build/jni-symbols/kiteffmpeg-${{ inputs.version }}-jni-symbols.zip"
+      - name: Keep the debug symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: jni-symbols-${{ inputs.version }}
+          path: build/jni-symbols/
+          if-no-files-found: error
       # The subjects of the attestation: every file this build publishes, read from a Maven Local
-      # publication, and the bill of materials. The attest job signs the list before the upload
+      # publication, the bill of materials and the debug-symbols zip. The attest job signs the list before the upload
       # job runs (#215).
       - name: List the files to attest
         run: |
@@ -362,4 +373,32 @@ jobs:
           if ! diff -u "${RUNNER_TEMP}/attested/maven.sha256" "${RUNNER_TEMP}/maven-again.sha256"; then
             echo "::error::the build gave other bytes after the upload than the attested ones" >&2
             exit 1
+          fi
+
+  # The debug-symbols zip goes to the release page of this version once Maven Central has the
+  # files. The owner makes the release page. When it does not exist yet, the zip stays an artifact
+  # of this run, and the warning names the command that attaches it later.
+  jni-symbols:
+    name: the JNI debug symbols → the GitHub release
+    needs: [check-version, upload]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: jni-symbols-${{ inputs.version }}
+          path: jni-symbols
+      - name: Attach the zip to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: kiteffmpeg-v${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          zip="jni-symbols/kiteffmpeg-${{ inputs.version }}-jni-symbols.zip"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$zip" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            echo "::warning::no release $TAG yet; attach the zip from this run's jni-symbols-${{ inputs.version }} artifact with gh release upload $TAG"
           fi

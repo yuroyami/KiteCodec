@@ -115,7 +115,7 @@ class LinkKiteFFmpegJniTaskTest {
             toolchain + "-Wl,-Bstatic" + ffmpeg + "-ldav1d" + listOf(
                 "-liconv", "-lz", "-lm", "-lpthread",
                 "-lole32", "-luser32", "-lws2_32", "-lbcrypt",
-                "-static-libgcc", "-Wl,--strip-debug", "-Wl,--no-insert-timestamp",
+                "-static-libgcc", "-Wl,--no-insert-timestamp", "-Wl,--build-id",
             ),
             LinkKiteFFmpegJniTask.desktopLinkFlags(windows, toolchain, dav1d = true),
         )
@@ -322,6 +322,125 @@ class LinkKiteFFmpegJniTaskTest {
 
         val corrupted = records.first().dropLast(1) + ", packet)"
         assertFailsWith<AssertionError> { assertFourFieldRecord(corrupted) }
+    }
+
+    // A fake compiler writes its arguments into the file after -o, so each link leaves a record (#192).
+    @Test
+    fun aLinkerStripLinksTwiceAndOnlyTheShippedLibraryDropsItsSymbols() {
+        val root = Files.createTempDirectory("jni-strip-linker").toFile()
+        val task = newLinkTask("linker", root, root.resolve("exports.map").apply { writeText("{};") },
+            LinkKiteFFmpegJniTask.ExportControlKind.ELF_VERSION_SCRIPT).apply {
+            compiler.set(recordingScript(root, "cc").absolutePath)
+            symbolsLibrary.set(root.resolve("symbols/linux-x64/libkitecodec_jni.so"))
+            strip.set(LinkKiteFFmpegJniTask.JniStrip.Linker)
+        }
+        task.link()
+        val shipped = task.outputLibrary.get().asFile.readText()
+        val symbols = root.resolve("symbols/linux-x64/libkitecodec_jni.so").readText()
+        assertTrue("-Wl,--strip-all" in shipped, shipped)
+        assertTrue("-Wl,--strip-all" !in symbols, symbols)
+        assertEquals(shipped.replace(" -Wl,--strip-all", "").substringBefore(" -o "), symbols.substringBefore(" -o "))
+    }
+
+    @Test
+    fun aToolStripKeepsTheUnstrippedCopyThenStripsAndSignsTheShippedOne() {
+        val root = Files.createTempDirectory("jni-strip-tool").toFile()
+        val task = newLinkTask("tool", root, root.resolve("exports.map").apply { writeText("{};") },
+            LinkKiteFFmpegJniTask.ExportControlKind.ELF_VERSION_SCRIPT).apply {
+            compiler.set(recordingScript(root, "cc").absolutePath)
+            symbolsLibrary.set(root.resolve("symbols/arm64-v8a/libkitecodec_jni.so"))
+            strip.set(LinkKiteFFmpegJniTask.JniStrip.Tool(
+                command = listOf(appendingScript(root, "strip", "stripped").absolutePath, "--strip-unneeded"),
+                resign = listOf(appendingScript(root, "sign", "signed").absolutePath),
+            ))
+        }
+        task.link()
+        val shipped = task.outputLibrary.get().asFile.readLines()
+        val symbols = root.resolve("symbols/arm64-v8a/libkitecodec_jni.so").readLines()
+        assertEquals(listOf("stripped", "signed"), shipped.drop(1))
+        assertEquals(shipped.first(), symbols.single())
+    }
+
+    @Test
+    fun aStripWithoutASymbolsCopyFailsBeforeLinking() {
+        val root = Files.createTempDirectory("jni-strip-missing").toFile()
+        val task = newLinkTask("missing", root, root.resolve("exports.map").apply { writeText("{};") },
+            LinkKiteFFmpegJniTask.ExportControlKind.ELF_VERSION_SCRIPT).apply {
+            compiler.set(recordingScript(root, "cc").absolutePath)
+            strip.set(LinkKiteFFmpegJniTask.JniStrip.Linker)
+        }
+        assertFailsWith<BuildFailure> { task.link() }
+        assertTrue(!task.outputLibrary.get().asFile.exists())
+    }
+
+    @Test
+    fun theMacStripDropsTheLocalSymbolsAndKeepsAValidSignature() {
+        if (!System.getProperty("os.name").orEmpty().startsWith("Mac")) return
+        val root = Files.createTempDirectory("jni-strip-macho").toFile()
+        val source = root.resolve("jni/kj_probe.c").apply {
+            parentFile.mkdirs()
+            writeText(
+                "int kj_internal(void) { return 1; }\n" +
+                    "__attribute__((visibility(\"default\"))) int JNI_OnLoad(void *vm, void *reserved) { (void) vm; (void) reserved; return kj_internal(); }\n",
+            )
+        }
+        val task = LinkKiteFFmpegJniTask(ExecOperations()).apply {
+            name = "macho"
+            jniSources.from(source)
+            opaqueIncludeDir.set(root.resolve("include").apply { mkdirs() })
+            ffmpegLibDir.set(root.resolve("lib").apply { mkdirs() })
+            compiler.set("/usr/bin/clang")
+            extraIncludeDirs.set(emptyList())
+            linkFlags.set(emptyList())
+            libSearchDirs.set(emptyList())
+            exportControlFile.set(root.resolve("exports.macos").apply { writeText("_JNI_OnLoad\n") })
+            exportControlKind.set(LinkKiteFFmpegJniTask.ExportControlKind.MACHO_EXPORTED_SYMBOLS)
+            outputDirectory.set(root.resolve("out"))
+            outputLibrary.set(root.resolve("out/libkitecodec_jni.dylib"))
+            symbolsLibrary.set(root.resolve("symbols/macos-arm64/libkitecodec_jni.dylib"))
+            strip.set(LinkKiteFFmpegJniTask.MACHO_STRIP)
+        }
+        task.link()
+        val shipped = task.outputLibrary.get().asFile
+        val symbols = root.resolve("symbols/macos-arm64/libkitecodec_jni.dylib")
+        assertTrue("_kj_internal" in run("/usr/bin/nm", symbols.path))
+        val shippedSymbols = run("/usr/bin/nm", shipped.path)
+        assertTrue("_kj_internal" !in shippedSymbols, shippedSymbols)
+        assertTrue("_JNI_OnLoad" in run("/usr/bin/nm", "-gU", shipped.path))
+        run("/usr/bin/codesign", "-v", shipped.path)
+    }
+
+    @Test
+    fun theDesktopAndAndroidLinksStripAndKeepTheirSymbols() {
+        val actions = repoRoot().resolve("build-plugins/kiteffmpeg-native/src/nativeTasks.kt").readText()
+        val android = repoRoot().resolve("build-plugins/android-jni/src/androidJniTasks.kt").readText()
+        assertSourceContains(actions, "strip.set(LinkKiteFFmpegJniTask.MACHO_STRIP)")
+        assertSourceContains(actions, "strip.set(LinkKiteFFmpegJniTask.JniStrip.Linker)")
+        assertSourceContains(actions, "symbolsLibrary.set(work.resolve(\"symbols/${'$'}platformDirectory/")
+        assertSourceContains(android, "LinkKiteFFmpegJniTask.ndkStrip(androidNdkHome().absolutePath), \"--strip-unneeded\"")
+        assertSourceContains(android, "symbolsLibrary.set(work.resolve(\"symbols/${'$'}abi/libkitecodec_jni.so\"))")
+        assertEquals(
+            "/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip",
+            LinkKiteFFmpegJniTask.ndkStrip("/ndk", osName = "Linux"),
+        )
+        assertTrue(LinkKiteFFmpegJniTask.ndkStrip("/ndk", osName = "Windows 11").endsWith("llvm-strip.exe"))
+    }
+
+    private fun recordingScript(root: File, name: String): File = root.resolve(name).apply {
+        writeText("#!/bin/sh\nout=\"\"; prev=\"\"\nfor a in \"\$@\"; do [ \"\$prev\" = \"-o\" ] && out=\"\$a\"; prev=\"\$a\"; done\nprintf '%s\\n' \"\$*\" > \"\$out\"\n")
+        setExecutable(true)
+    }
+
+    private fun appendingScript(root: File, name: String, line: String): File = root.resolve(name).apply {
+        writeText("#!/bin/sh\nfor last in \"\$@\"; do :; done\necho $line >> \"\$last\"\n")
+        setExecutable(true)
+    }
+
+    private fun run(vararg command: String): String {
+        val process = ProcessBuilder(*command).redirectErrorStream(true).start()
+        val text = process.inputStream.bufferedReader().readText()
+        assertEquals(0, process.waitFor(), "${command.joinToString(" ")} failed: $text")
+        return text
     }
 
     private fun expectedAndroidLinkFlags(ndkTarget: String, sixteenKibPages: Boolean): List<String> = listOf(

@@ -166,6 +166,28 @@ val listener = FFmpeg.addLogListener(FFmpegLogLevel.Error) { level, component, m
 listener.close()
 ```
 
+## A native crash shows addresses instead of FFmpeg's function names
+
+The JNI libraries in the JVM jar and in `kiteffmpeg-android-natives` carry no symbol tables. This
+makes the JVM jar's libraries about 11 MB smaller, unpacked. So a JVM crash log
+(`hs_err_pid*.log`) or an Android tombstone shows FFmpeg's frames as `libkitecodec_jni.so+0x...`
+addresses.
+
+Each release page has a `kiteffmpeg-<version>-jni-symbols.zip`. It holds the unstripped library of
+every platform, at the same addresses as the published one. To name a frame:
+
+1. Download the zip of the KiteFFmpeg version that crashed, and unzip it.
+2. Find the library of the platform that crashed, for example `linux-x64/libkitecodec_jni.so`.
+3. Read the offset from the crash log, and give it to a symbolizer with that library:
+
+```bash
+llvm-symbolizer --obj=linux-x64/libkitecodec_jni.so 0x1a2b3c
+```
+
+On macOS, `atos -o macos-arm64/libkitecodec_jni.dylib -l 0x0 0x1a2b3c` does the same. On Android,
+`ndk-stack -sym arm64-v8a` reads a whole tombstone, because the build ids of the two libraries
+match.
+
 ## Still stuck?
 
 Check the capability probe first. It tells you which FFmpeg you actually linked:

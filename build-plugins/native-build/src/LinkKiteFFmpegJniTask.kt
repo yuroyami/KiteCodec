@@ -180,6 +180,16 @@ open class LinkKiteFFmpegJniTask(
     /** The shared library inside [outputDirectory]. */
     val outputLibrary = RegularFileProperty()
 
+    /**
+     * How [link] strips [outputLibrary], or unset to keep its symbol tables. The loader never reads
+     * those tables, so a strip only removes names from a crash report. [symbolsLibrary] keeps the
+     * unstripped library, so a crash address can still be read against it (#192).
+     */
+    val strip = Property<JniStrip>("strip")
+
+    /** Where [link] keeps the unstripped library. Needed when [strip] is set. */
+    val symbolsLibrary = RegularFileProperty()
+
     fun link() {
         val outputRoot = outputDirectory.get().asFile.canonicalFile
         val out = outputLibrary.get().asFile.canonicalFile
@@ -218,12 +228,48 @@ open class LinkKiteFFmpegJniTask(
             libSearchDirs.get().forEach { add("-L"); add(it) }
             addAll(linkFlags.get())
             addAll(exportControlArguments(exportControlKind.get(), exportControlFile.get().asFile))
-            add("-o"); add(out.absolutePath)
         }
         logger.lifecycle("linking ${out.name} with ${sources.size} adapter units")
-        val result = execOperations.exec { commandLine(args) }
-        result.assertNormalExitValue()
-        if (!out.isFile) throw BuildFailure("link reported success but ${out.absolutePath} does not exist")
+        val stripping = strip.orNull
+        val symbols = symbolsLibrary.orNull?.asFile?.canonicalFile
+        if (stripping != null && symbols == null) throw BuildFailure("$name strips its library but sets no symbolsLibrary")
+        symbols?.parentFile?.mkdirs()
+        when (stripping) {
+            null -> linkTo(args, out)
+            // Two links of the same inputs. lld puts the symbol tables after everything it loads,
+            // so the stripped library has the addresses of the unstripped one.
+            JniStrip.Linker -> {
+                linkTo(args, symbols!!)
+                linkTo(args + "-Wl,--strip-all", out)
+            }
+            is JniStrip.Tool -> {
+                linkTo(args, out)
+                out.copyTo(symbols!!, overwrite = true)
+                run(stripping.command + out.absolutePath)
+                if (stripping.resign.isNotEmpty()) run(stripping.resign + out.absolutePath)
+            }
+        }
+    }
+
+    private fun linkTo(args: List<String>, target: File) {
+        run(args + listOf("-o", target.absolutePath))
+        if (!target.isFile) throw BuildFailure("link reported success but ${target.absolutePath} does not exist")
+    }
+
+    private fun run(command: List<String>) {
+        execOperations.exec { commandLine(command) }.assertNormalExitValue()
+    }
+
+    /** How a JNI link strips its library. */
+    sealed interface JniStrip {
+        /** lld drops the symbol tables and the debug sections at link time, with `--strip-all`. */
+        data object Linker : JniStrip
+
+        /**
+         * A strip tool runs on the linked library: [command] followed by the file. [resign] runs
+         * after it when it is not empty, because a strip breaks the signature of a Mach-O library.
+         */
+        data class Tool(val command: List<String>, val resign: List<String> = emptyList()) : JniStrip
     }
 
     enum class ExportControlKind {
@@ -334,6 +380,22 @@ open class LinkKiteFFmpegJniTask(
             return "$ndkHome/toolchains/llvm/prebuilt/$host/bin/$executable"
         }
 
+        /** The NDK's `llvm-strip`, beside [ndkClang] in the same toolchain folder. */
+        fun ndkStrip(ndkHome: String, osName: String = System.getProperty("os.name").orEmpty()): String {
+            val clang = File(ndkClang(ndkHome, osName))
+            return clang.resolveSibling(if (osName.startsWith("Windows")) "llvm-strip.exe" else "llvm-strip").path
+        }
+
+        /**
+         * The strip of the macOS libraries. `strip -x` drops the local symbols, which FFmpeg's
+         * archives fill, and keeps the exported ones. The strip breaks the signature that the
+         * linker wrote, so `codesign` signs the library again, ad hoc.
+         */
+        val MACHO_STRIP: JniStrip = JniStrip.Tool(
+            command = listOf("/usr/bin/strip", "-x"),
+            resign = listOf("/usr/bin/codesign", "-s", "-", "-f"),
+        )
+
         /**
          * The JVM platforms besides macOS arm64 whose JNI library the jar carries. Each is
          * cross-linked with konan's toolchain ([konanJniLinkTools]), which works from any host,
@@ -373,8 +435,11 @@ open class LinkKiteFFmpegJniTask(
          * `-Bstatic` takes every library below from its static archive: the MinGW sysroot also
          * ships DLL import libraries for zlib, iconv and winpthreads, and a DLL that imports them
          * does not load on a machine without MSYS2. The Windows system libraries are import stubs
-         * either way. `--strip-debug` drops the DLL's DWARF sections, 3 MB the loader never reads:
-         * HotSpot names Windows frames through dbghelp, so a crash report loses nothing (#192).
+         * either way. The link task strips the symbol tables and the DWARF sections after the
+         * link ([JniStrip.Linker]), and keeps an unstripped copy for crash addresses (#192).
+         * `--build-id` keeps both copies on one layout. lld always adds a `.buildid` section to the
+         * copy with debug sections, and without the flag the stripped copy has none, which moves
+         * every section after `.rdata`.
          * `--no-insert-timestamp` leaves the PE header's link time at zero, so two links give the
          * same DLL and the publish run's second build matches the attested files.
          */
@@ -385,7 +450,7 @@ open class LinkKiteFFmpegJniTask(
                 toolchainFlags + "-Wl,-Bstatic" + ffmpeg + listOf(
                     "-liconv", "-lz", "-lm", "-lpthread",
                     "-lole32", "-luser32", "-lws2_32", "-lbcrypt",
-                    "-static-libgcc", "-Wl,--strip-debug", "-Wl,--no-insert-timestamp",
+                    "-static-libgcc", "-Wl,--no-insert-timestamp", "-Wl,--build-id",
                 )
             } else {
                 // The same hardening as the Android link: a GOT that is read-only once loaded, and

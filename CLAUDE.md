@@ -46,6 +46,10 @@ Each line is something that bit someone. Delete a line when it stops being true.
   Docker is not needed. Both macOS libraries link with Apple clang on an arm64 Mac, the Intel one
   with `-arch x86_64`. `./kotlin do checkDesktopJni` fails unless the jar carries all five
   libraries, and the publish workflow runs it before the upload.
+- The JNI libraries in the jars are stripped. Each link task keeps the unstripped copy under
+  `build/tasks/<task>/link/symbols/<platform>/`, so read `nm` or a crash address there, not in
+  the jar (#192). The ELF and Windows links run twice, once with `--strip-all`, and the Windows
+  link needs `--build-id` so that both DLLs keep one layout.
 - The Intel Mac FFmpeg tree has assembly objects with no platform load command, so its JNI link
   prints about 170 `ld` warnings that say "assuming: macOS". They are harmless.
 - FFmpeg's configure cannot handle a `#` anywhere in its path, so the bakes build in the system
