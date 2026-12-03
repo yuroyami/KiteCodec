@@ -25,6 +25,9 @@
  * once rather than passing quietly.
  */
 
+/* clock_gettime and CLOCK_REALTIME under -std=c11 on Linux. */
+#define _POSIX_C_SOURCE 200809L
+
 #include "kc_fuzz.h"
 
 #include <libavcodec/packet.h>
