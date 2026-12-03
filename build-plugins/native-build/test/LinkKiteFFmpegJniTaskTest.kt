@@ -135,7 +135,9 @@ class LinkKiteFFmpegJniTaskTest {
         val win = LinkKiteFFmpegJniTask.jniPlatformHeader(windows)
         // Empty, so dllexport cannot export every adapter function past the module-definition file.
         assertTrue("#define JNIEXPORT\n" in win, win)
-        assertTrue("#define JNICALL __stdcall" in win, win)
+        // Empty, as jni.h itself defines it from JDK 25 on; x86_64 ignores __stdcall anyway.
+        assertTrue("#define JNICALL\n" in win, win)
+        assertTrue("__stdcall" !in win, win)
         assertTrue("typedef long jint;" in win, win)
         assertTrue("typedef long long jlong;" in win, win)
         assertTrue("typedef signed char jbyte;" in win, win)
