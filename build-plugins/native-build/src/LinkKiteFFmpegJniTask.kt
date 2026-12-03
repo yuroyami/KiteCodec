@@ -408,13 +408,17 @@ open class LinkKiteFFmpegJniTask(
          * archive's own entry points, which that archive marks `dllexport` on Windows. A DLL's
          * exports cannot collide with another library's on Windows, so this costs nothing, but it
          * is why only the ELF and Mach-O libraries export exactly `JNI_OnLoad`.
+         *
+         * `JNICALL` is empty on Windows too. JDK 25 dropped 32-bit Windows and defines it as empty
+         * in `jni.h` itself, so `__stdcall` here was a macro redefinition that `-Werror` refused.
+         * On x86_64 the compiler ignores `__stdcall`, so the calling convention does not change.
          */
         fun jniPlatformHeader(recipe: DesktopJniRecipe): String {
             val body = if (recipe.isWindows) {
                 """
                 #define JNIEXPORT
                 #define JNIIMPORT __declspec(dllimport)
-                #define JNICALL __stdcall
+                #define JNICALL
                 typedef long jint;
                 typedef long long jlong;
                 typedef signed char jbyte;
