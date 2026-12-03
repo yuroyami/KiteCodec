@@ -116,6 +116,28 @@ The output video has a constant rate: exactly `frameRate` frames per second. Whe
 
 The `options` map passes settings that have no typed field to the encoder (`preset`, `crf`, `allow_sw`, and so on). KiteFFmpeg does not check those keys, and they reach the encoder unchanged. A key that sets the same thing as a typed field is refused with an `FFmpegException` that names both, for example `b` beside `bitrateBps` or `pix_fmt` beside `pixelFormat`, because the option would silently win over the field.
 
+### Decode the input video in hardware
+
+By default the transcode decodes the input video on the CPU. Pass `videoDecoding = VideoDecoding.Hardware` to decode it on the platform's hardware decoder instead:
+
+| Platform | Hardware decoder |
+|---|---|
+| macOS, iOS, tvOS | VideoToolbox |
+| Windows (`mingwX64` and the JVM) | Direct3D 11 |
+| Android (the JVM library) | MediaCodec, for H.264, HEVC, AV1, VP9 and VP8 |
+| Linux, native Android | none: the video decodes on the CPU |
+
+```kotlin
+Transcoder.transcode(
+    input = "phone-4k.mov",
+    output = "small.mp4",
+    spec = spec,
+    videoDecoding = VideoDecoding.Hardware,
+)
+```
+
+When the hardware decoder does not open for a stream, the transcode logs one warning and decodes that stream on the CPU. A codec that the hardware does not decode also falls back to the CPU, without a warning. Each decoded picture is copied into main memory before the filter and the encoder, so the output is the same as from a CPU decode. The pictures do not stay on the device yet, even when the encoder is a hardware encoder too.
+
 ### Color, HDR metadata, pixel shape and channel layout
 
 A transcode keeps what describes the picture and the sound. For each of these spec fields that you leave `null`, `Transcoder` copies the value from the source:

@@ -194,6 +194,7 @@ public actual class MediaSource internal constructor(
         copy: List<StreamInfo>,
         onFrame: suspend (Frame) -> Unit,
         onPacket: (Long, StreamInfo) -> Unit,
+        hardwareVideo: Boolean = false,
     ) {
         val all = decode + copy
         require(all.isNotEmpty()) { "Need at least one stream to demux" }
@@ -205,7 +206,7 @@ public actual class MediaSource internal constructor(
         val decoders = mutableListOf<DecoderState>()
         try {
             val copyByIndex = copy.associateBy { it.index }
-            decode.forEach { stream -> decoders += DecoderState.open(context, stream) }
+            decode.forEach { stream -> decoders += DecoderState.open(context, stream, hardwareVideo) }
             val frame = FrameOps.acquire()
             try {
                 withPacket { packet ->
@@ -631,25 +632,45 @@ private class DecoderState(val stream: StreamInfo, var context: Long) {
     }
 
     companion object {
-        fun open(format: Long, stream: StreamInfo): DecoderState = withLoggedReason { openLogged(format, stream) }
+        /**
+         * Opens the decoder of [stream]. With [hardware], a video stream first tries this
+         * platform's hardware decoder and falls back to software when that does not open (#273).
+         */
+        fun open(format: Long, stream: StreamInfo, hardware: Boolean = false): DecoderState {
+            val route = if (hardware && stream.type == MediaType.Video) platformVideoRoute(stream) else null
+            if (route != null) {
+                try {
+                    return withLoggedReason { openLogged(format, stream, route) }
+                } catch (refused: FFmpegException) {
+                    warnHardwareFallback(stream, refused)
+                }
+            }
+            return withLoggedReason { openLogged(format, stream, null) }
+        }
 
-        private fun openLogged(format: Long, stream: StreamInfo): DecoderState {
+        private fun openLogged(format: Long, stream: StreamInfo, route: HardwareVideoRoute?): DecoderState {
             val streamToken = Internals.fmtStream(format, stream.index)
             var parameters = 0L
             var codec = 0L
             try {
                 parameters = Internals.streamCodecPar(streamToken)
                 val codecId = Internals.codecParId(parameters)
-                codec = Internals.findDecoderById(codecId)
+                val named = (route as? HardwareVideoRoute.Named)?.decoder
+                codec = if (named == null) Internals.findDecoderById(codecId) else Internals.findDecoderByName(named.name)
                 if (codec == 0L) {
                     throw FFmpegException(
-                        FFmpegError.DecoderNotFound(0, decoderNotFoundMessage(stream.codec, requested = null)),
+                        FFmpegError.DecoderNotFound(0, decoderNotFoundMessage(stream.codec, requested = named)),
                     )
                 }
                 val context = Internals.codecCtxAlloc(codec)
                 try {
                     check0(Internals.codecCtxFromPar(context, parameters), "avcodec_parameters_to_context")
                     stream.packetTimeBaseOption?.let { check0(Internals.codecCtxSetOpt(context, "pkt_timebase", it), "av_opt_set ('pkt_timebase')") }
+                    when ((route as? HardwareVideoRoute.Accel)?.accel) {
+                        HardwareAccel.VideoToolbox -> check0(Internals.codecCtxUseVideoToolbox(context), "videotoolbox device attach")
+                        HardwareAccel.D3d11va -> check0(Internals.codecCtxUseD3d11va(context), "d3d11va device attach")
+                        null -> Unit
+                    }
                     check0(Internals.codecCtxOpen(context, codec), "avcodec_open2")
                     return DecoderState(stream, context)
                 } catch (error: Throwable) {
@@ -941,4 +962,18 @@ private fun readMetadata(dictionary: Long): Map<String, String> {
         Internals.borrowedRelease(dictionary, Internals.KIND_DICT)
     }
     return result
+}
+
+/**
+ * The hardware decoder [VideoDecoding.Hardware] tries for [stream] on the system this JVM runs on:
+ * MediaCodec on Android, VideoToolbox on macOS and Direct3D 11 on Windows. Linux has none.
+ */
+private fun platformVideoRoute(stream: StreamInfo): HardwareVideoRoute? {
+    if (JniLibrary.isAndroid) return mediaCodecDecoderFor(stream.codec)?.let(HardwareVideoRoute::Named)
+    val name = System.getProperty("os.name").orEmpty().lowercase()
+    return when {
+        "mac" in name || "darwin" in name -> HardwareVideoRoute.Accel(HardwareAccel.VideoToolbox)
+        "win" in name -> HardwareVideoRoute.Accel(HardwareAccel.D3d11va)
+        else -> null
+    }
 }

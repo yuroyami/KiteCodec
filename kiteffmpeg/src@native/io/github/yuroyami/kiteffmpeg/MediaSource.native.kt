@@ -11,6 +11,8 @@ import ffmpeg.ffkmp_codecctx_free
 import ffmpeg.ffkmp_codecctx_from_par
 import ffmpeg.ffkmp_codecctx_set_opt
 import ffmpeg.ffkmp_codecctx_open
+import ffmpeg.ffkmp_codecctx_use_d3d11va
+import ffmpeg.ffkmp_codecctx_use_videotoolbox
 import ffmpeg.ffkmp_codecctx_receive_frame
 import ffmpeg.ffkmp_codecctx_send_packet
 import ffmpeg.ffkmp_codecpar_bit_rate
@@ -361,6 +363,7 @@ public actual class MediaSource internal constructor(
         copy: List<StreamInfo>,
         onFrame: suspend (Frame) -> Unit,
         onPacket: (CPointer<kc_packet>, StreamInfo) -> Unit,
+        hardwareVideo: Boolean = false,
     ) {
         val all = decode + copy
         require(all.isNotEmpty()) { "Need at least one stream to demux" }
@@ -372,7 +375,7 @@ public actual class MediaSource internal constructor(
         val decoders = mutableListOf<DecoderState>()
         try {
             val copyByIndex = copy.associateBy { it.index }
-            decode.forEach { stream -> decoders += DecoderState.open(ctx, stream) }
+            decode.forEach { stream -> decoders += DecoderState.open(ctx, stream, hardwareVideo) }
             // Frame first, packet second: if the second alloc throws, the frame remains visible
             // to this try/finally and is released.
             val frame = FrameOps.acquire()
@@ -899,9 +902,23 @@ private class DecoderState(
     fun free() = ffkmp_codecctx_free(codecCtx)
 
     companion object {
-        fun open(ctx: CPointer<kc_fmt_ctx>, stream: StreamInfo): DecoderState = withLoggedReason { openLogged(ctx, stream) }
+        /**
+         * Opens the decoder of [stream]. With [hardware], a video stream first tries this
+         * platform's hardware decoder and falls back to software when that does not open (#273).
+         */
+        fun open(ctx: CPointer<kc_fmt_ctx>, stream: StreamInfo, hardware: Boolean = false): DecoderState {
+            val accel = if (hardware && stream.type == MediaType.Video) platformVideoAccel() else null
+            if (accel != null) {
+                try {
+                    return withLoggedReason { openLogged(ctx, stream, accel) }
+                } catch (refused: FFmpegException) {
+                    warnHardwareFallback(stream, refused)
+                }
+            }
+            return withLoggedReason { openLogged(ctx, stream, null) }
+        }
 
-        private fun openLogged(ctx: CPointer<kc_fmt_ctx>, stream: StreamInfo): DecoderState {
+        private fun openLogged(ctx: CPointer<kc_fmt_ctx>, stream: StreamInfo, accel: HardwareAccel?): DecoderState {
             val streamPtr = ffkmp_fmt_stream(ctx, stream.index.toUInt())
                 ?: throw FFmpegException(FFmpegError.Internal("Stream ${stream.index} disappeared"))
             val codecpar = ffkmp_stream_codecpar(streamPtr)
@@ -917,6 +934,11 @@ private class DecoderState(
             try {
                 check0(ffkmp_codecctx_from_par(codecCtx, codecpar), "avcodec_parameters_to_context")
                 stream.packetTimeBaseOption?.let { check0(ffkmp_codecctx_set_opt(codecCtx, "pkt_timebase", it), "av_opt_set ('pkt_timebase')") }
+                when (accel) {
+                    HardwareAccel.VideoToolbox -> check0(ffkmp_codecctx_use_videotoolbox(codecCtx), "videotoolbox device attach")
+                    HardwareAccel.D3d11va -> check0(ffkmp_codecctx_use_d3d11va(codecCtx), "d3d11va device attach")
+                    null -> Unit
+                }
                 check0(ffkmp_codecctx_open(codecCtx, codec), "avcodec_open2")
             } catch (t: Throwable) {
                 ffkmp_codecctx_free(codecCtx)
@@ -1536,4 +1558,16 @@ private fun readMetadata(dict: CPointer<kc_dict>?): Map<String, String> {
         entry = ffkmp_dict_get(dict, entry)
     }
     return out
+}
+
+/**
+ * The hardware decoder [VideoDecoding.Hardware] tries on this platform: VideoToolbox on Apple
+ * platforms and Direct3D 11 on Windows. Linux has none, and a native Android program has no Java
+ * VM for MediaCodec.
+ */
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+private fun platformVideoAccel(): HardwareAccel? = when (kotlin.native.Platform.osFamily) {
+    kotlin.native.OsFamily.MACOSX, kotlin.native.OsFamily.IOS, kotlin.native.OsFamily.TVOS -> HardwareAccel.VideoToolbox
+    kotlin.native.OsFamily.WINDOWS -> HardwareAccel.D3d11va
+    else -> null
 }

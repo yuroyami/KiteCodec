@@ -204,9 +204,6 @@ public actual object Transcoder {
         onProgress: ((TranscodeProgress) -> Unit)?,
     ) {
         Internals.requireCompatible()
-        if (videoDecoding == VideoDecoding.Hardware) {
-            throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "VideoDecoding.Hardware in Transcoder is not wired yet"))
-        }
         require(!(videoCopy && (spec != null || videoFilter != null))) {
             "videoCopy is mutually exclusive with spec/videoFilter"
         }
@@ -226,7 +223,7 @@ public actual object Transcoder {
         runTranscode(dispatcher ?: Dispatchers.IO, onProgress, input.interrupt) { publish ->
             transcodeHere(
                 input, output, spec, videoFilter, videoCopy, audioSpec, audioFilter, audioCopy,
-                subtitleCopy, subtitleCodec, startMicros, endMicros, metadata, publish,
+                subtitleCopy, subtitleCodec, startMicros, endMicros, metadata, videoDecoding, publish,
             )
         }
     }
@@ -246,6 +243,7 @@ public actual object Transcoder {
         startMicros: Long,
         endMicros: Long,
         metadata: Map<String, String>,
+        videoDecoding: VideoDecoding,
         publish: ((TranscodeProgress) -> Unit)?,
     ) {
         // Checked before every encoded frame, because one input packet can make any number of them:
@@ -418,8 +416,10 @@ public actual object Transcoder {
                             source.demuxRouted(
                                 decode,
                                 copy,
-                                onFrame = { frame ->
-                                    when {
+                                hardwareVideo = videoDecoding == VideoDecoding.Hardware,
+                                onFrame = { received ->
+                                    // The filter and the encoder read main memory (#273).
+                                    inMemory(received) { frame -> when {
                                         trim.isPastEnd(frame) -> {
                                             val index = frame.streamIndex
                                             frame.close()
@@ -439,7 +439,7 @@ public actual object Transcoder {
                                             if (kept != null) audioGraph!!.feed(kept, ::encodeAudio, shapeFrom = decoded)
                                         }
                                         else -> frame.close()
-                                    }
+                                    } }
                                 },
                                 onPacket = { packet, info ->
                                     val dts = Internals.packetDts(packet)

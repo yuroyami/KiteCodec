@@ -67,6 +67,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   many were collected without `close()`. With `FFmpeg.recordAllocationSites` on, the warning for a
   leaked frame or packet names where it was made. Before, a leak showed only as one warning per
   object, with no count and no place, on the JVM, Android, native and the web alike (#242).
+- `Transcoder.transcode` takes `videoDecoding`. `VideoDecoding.Hardware` decodes the input video
+  on VideoToolbox on Apple platforms, Direct3D 11 on Windows and MediaCodec on Android, and falls
+  back to the CPU for a stream that the hardware does not take. Before, the transcode always
+  decoded on the CPU (#273). The default stays `VideoDecoding.Software`. The decoded pictures are
+  copied into main memory before the filter and the encoder.
 
 ### Changed
 

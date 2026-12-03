@@ -1,0 +1,104 @@
+package io.github.yuroyami.kiteffmpeg
+
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+
+/**
+ * [VideoDecoding.Hardware] in [Transcoder.transcode] (#273). The hardware decoder of the platform,
+ * where there is one, decodes the input, and each picture reaches the filter and the encoder in
+ * main memory. A platform without a hardware decoder, and a stream the hardware refuses, decode
+ * in software. Either way the output matches a software transcode picture for picture, because
+ * H.264 decoding is exact.
+ */
+class TranscodeHardwareDecodeContractTest {
+    private val paths = mutableListOf<String>()
+
+    private fun path(extension: String): String = contractOutputPath(extension).also(paths::add)
+
+    @AfterTest
+    fun cleanup() {
+        paths.forEach(::deleteContractPath)
+        paths.clear()
+    }
+
+    /** Two seconds of moving H.264 at 25 fps, with B-frames, or null without a host ffmpeg. */
+    private fun h264Clip(): String? {
+        val out = path("mp4")
+        val made = MediaOracle.generate(
+            listOf("-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25:duration=2", "-c:v", "libx264", "-g", "25", "-bf", "2", "-pix_fmt", "yuv420p"),
+            out,
+        )
+        return out.takeIf { made }
+    }
+
+    private fun pictures(file: String): List<Pair<Long?, ByteArray>> = runBlocking {
+        MediaSource.open(file).use { source ->
+            source.decodedFrames(checkNotNull(source.primaryVideo)).toList()
+                .map { frame -> frame.use { it.info.pts to it.copyPlanesToByteArray() } }
+        }
+    }
+
+    private fun transcode(input: String, decoding: VideoDecoding, videoFilter: String? = null): String {
+        val output = path("mkv")
+        runBlocking {
+            Transcoder.transcode(
+                input = input,
+                output = output,
+                spec = VideoEncoderSpec(CodecId.Mpeg4, width = 320, height = 240, frameRate = Rational(25, 1)),
+                videoFilter = videoFilter,
+                videoDecoding = decoding,
+            )
+        }
+        return output
+    }
+
+    private fun assertSameOutput(input: String, videoFilter: String?) {
+        val software = pictures(transcode(input, VideoDecoding.Software, videoFilter))
+        val hardware = pictures(transcode(input, VideoDecoding.Hardware, videoFilter))
+        assertEquals(50, software.size, "frames of the software transcode")
+        assertEquals(software.map { it.first }, hardware.map { it.first }, "the times of the hardware transcode")
+        software.indices.forEach { index ->
+            assertContentEquals(software[index].second, hardware[index].second, "picture $index of the hardware transcode")
+        }
+    }
+
+    @Test
+    fun aHardwareDecodeEncodesTheSamePicturesAsASoftwareDecode() {
+        val input = h264Clip() ?: return println("hardware decode contract degraded: no ffmpeg")
+        assertSameOutput(input, videoFilter = null)
+    }
+
+    @Test
+    fun aHardwareDecodeFeedsACpuFilterFromMainMemory() {
+        val input = h264Clip() ?: return println("hardware decode contract degraded: no ffmpeg")
+        assertSameOutput(input, videoFilter = "hflip")
+    }
+
+    /** A codec beside H.264 transcodes in full with hardware requested, on whichever decoder opens for it. */
+    @Test
+    fun anotherCodecTranscodesInFullWithHardwareRequested() {
+        val input = path("mkv")
+        MediaSink.open(input).use { sink ->
+            val video = sink.addVideoEncoder(VideoEncoderSpec(CodecId.Mpeg4, width = 64, height = 64, frameRate = Rational(25, 1)))
+            repeat(25) { index ->
+                val grey = ByteArray(64 * 64 * 3 / 2) { (index * 8).toByte() }
+                video.encode(Frame.ofVideo(grey, 64, 64, PixelFormat.Yuv420p, index * 40_000L))
+            }
+            video.finish()
+        }
+        val output = path("mkv")
+        runBlocking {
+            Transcoder.transcode(
+                input = input,
+                output = output,
+                spec = VideoEncoderSpec(CodecId.Mpeg4, width = 64, height = 64, frameRate = Rational(25, 1)),
+                videoDecoding = VideoDecoding.Hardware,
+            )
+        }
+        assertEquals(25, pictures(output).size, "frames of the output")
+    }
+}
