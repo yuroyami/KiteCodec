@@ -78,7 +78,7 @@ internal object JniExtraction {
         val path = directory.toPath()
         val posix = "posix" in path.fileSystem.supportedFileAttributeViews()
         if (!directory.isDirectory) {
-            runCatching {
+            val _ = runCatching {
                 if (posix) {
                     Files.createDirectory(path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
                 } else {

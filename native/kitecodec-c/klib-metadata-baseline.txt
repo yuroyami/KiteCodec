@@ -113,7 +113,7 @@ library {
     }
 
     @kotlinx/cinterop/internal/CStruct.VarType(size = 2176L, align = 4)
-    @kotlin/Deprecated(message = "Use sizeOf<T>() or alignOf<T>() instead.", replaceWith = kotlin/ReplaceWith(imports = [], expression = ""), level = kotlin/DeprecationLevel.WARNING)
+    @kotlin/Deprecated(message = "Use sizeOf<T>() or alignOf<T>() instead.", replaceWith = kotlin/ReplaceWith(imports = [], expression = ""), level = kotlin/DeprecationLevel.ERROR)
     public final companion object ffmpeg/kc_ffmpeg_report.Companion : kotlinx/cinterop/CStructVar.Type {
 
       private constructor()
@@ -173,7 +173,7 @@ library {
     }
 
     @kotlinx/cinterop/internal/CStruct.VarType(size = 56L, align = 8)
-    @kotlin/Deprecated(message = "Use sizeOf<T>() or alignOf<T>() instead.", replaceWith = kotlin/ReplaceWith(imports = [], expression = ""), level = kotlin/DeprecationLevel.WARNING)
+    @kotlin/Deprecated(message = "Use sizeOf<T>() or alignOf<T>() instead.", replaceWith = kotlin/ReplaceWith(imports = [], expression = ""), level = kotlin/DeprecationLevel.ERROR)
     public final companion object ffmpeg/kc_io_opener.Companion : kotlinx/cinterop/CStructVar.Type {
 
       private constructor()

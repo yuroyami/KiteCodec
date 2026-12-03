@@ -1209,7 +1209,7 @@ open class BuildFFmpegTask : BuildStep() {
          */
         @OptIn(ExperimentalPathApi::class)
         internal fun deleteScratch(scratch: Path) {
-            runCatching { scratch.deleteRecursively() }
+            val _ = runCatching { scratch.deleteRecursively() }
         }
 
         /**

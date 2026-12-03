@@ -2,7 +2,7 @@
 # The kiteffmpeg-sample-macos, -linux and -windows app modules link it into executables.
 product:
   type: kmp/lib
-  platforms: [ macosArm64, macosX64, linuxX64, linuxArm64, mingwX64 ]
+  platforms: [ macosArm64, linuxX64, linuxArm64, mingwX64 ]
 
 dependencies:
   - //kiteffmpeg
@@ -10,7 +10,7 @@ dependencies:
 
 settings:
   kotlin:
-    version: 2.4.21
+    version: 2.5.0
     optIns:
       - kotlin.RequiresOptIn
       - kotlin.experimental.ExperimentalNativeApi

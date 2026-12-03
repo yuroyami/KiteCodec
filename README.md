@@ -19,7 +19,7 @@
   <a href="https://central.sonatype.com/artifact/io.github.yuroyami/kiteffmpeg"><img src="https://img.shields.io/maven-central/v/io.github.yuroyami/kiteffmpeg?label=Maven%20Central" alt="Maven Central"></a>
   <a href="https://github.com/yuroyami/KiteFFmpeg/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/yuroyami/KiteFFmpeg/ci.yml?label=CI" alt="CI"></a>
   <a href="https://yuroyami.github.io/KiteFFmpeg/"><img src="https://img.shields.io/badge/docs-yuroyami.github.io-1f6feb" alt="Docs"></a>
-  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.4.21"></a>
+  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.5.0"></a>
   <a href="https://ffmpeg.org"><img src="https://img.shields.io/badge/FFmpeg-n9.1%20LGPL-007808" alt="FFmpeg n9.1, LGPL"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
 </p>
@@ -278,7 +278,7 @@ player.
 | Family | Targets |
 | --- | --- |
 | Android | The Android library (`minSdk` 26, with `arm64-v8a`, `armeabi-v7a` and `x86_64`), and `androidNativeArm32`, `androidNativeArm64` and `androidNativeX64` for Kotlin/Native on Android |
-| Apple | `iosArm64`, `iosSimulatorArm64`, `iosX64`, `tvosArm64`, `tvosSimulatorArm64`, `macosArm64`, `macosX64` |
+| Apple | `iosArm64`, `iosSimulatorArm64`, `iosX64`, `tvosArm64`, `tvosSimulatorArm64`, `macosArm64` |
 | Desktop | `jvm` (Java 11 or later), `linuxX64`, `linuxArm64`, `mingwX64` |
 | Web | `wasmJs` with the [web module](#web-setup), and `js` as a placeholder |
 
@@ -312,8 +312,8 @@ player.
   has a V4L2 memory-to-memory decoder. Other Linux machines decode in software. Neither the V4L2 M2M
   decoders nor the Direct3D 11 path has run on real hardware.
 - You cannot pick a bitstream filter by hand. FFmpeg applies the right one during a stream copy.
-- Some targets build but have not played media yet: `macosX64`, `iosX64`, `tvosArm64`,
-  `tvosSimulatorArm64`, the Android `armeabi-v7a` and `x86_64` libraries, the desktop JVM on Linux
+- Some targets build but have not played media yet: `iosX64`, `tvosArm64`, `tvosSimulatorArm64`,
+  the Android `armeabi-v7a` and `x86_64` libraries, the desktop JVM on Linux
   and Windows, and the `androidNative*` targets.
 
 Missing features and known bugs are [open issues](https://github.com/yuroyami/KiteFFmpeg/issues).

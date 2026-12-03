@@ -665,7 +665,7 @@ public actual class MediaSink internal constructor(
                 }.exceptionOrNull()?.let(::note)
             }
         } finally {
-            cores.forEach { runCatching { it.close() } }
+            cores.forEach { val _ = runCatching { it.close() } }
         }
         val trailerRc = synchronized(muxLock) {
             var rc = 0

@@ -15,19 +15,6 @@ tasks:
       archiveDir: ${taskOutputDir}/macos_arm64
       defFile: ${taskOutputDir}/def/ffmpeg.def
 
-  ffmpegInteropMacosX64:
-    action: !io.github.yuroyami.kiteffmpeg.plugin.prepareFFmpegInterop
-      konanTarget: macos_x64
-      repoRoot: ${project.rootDir}
-      homebrewPrefix: ${pluginSettings.homebrewPrefix}
-      kotlinVersion: ${pluginSettings.kotlinVersion}
-      cSources: ${project.rootDir}/native/kitecodec-c/src
-      cInclude: ${project.rootDir}/native/kitecodec-c/include
-      defTemplates: ${module.rootDir}/interop
-      ffmpegTree: ${project.rootDir}/native-libs/lgpl/macos-x64
-      archiveDir: ${taskOutputDir}/macos_x64
-      defFile: ${taskOutputDir}/def/ffmpeg.def
-
   ffmpegInteropIosArm64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.prepareFFmpegInterop
       konanTarget: ios_arm64
@@ -653,8 +640,6 @@ generated:
   cinteropDefinitions:
     - defFile: ${tasks.ffmpegInteropMacosArm64.action.defFile}
       fragment: "@macosArm64"
-    - defFile: ${tasks.ffmpegInteropMacosX64.action.defFile}
-      fragment: "@macosX64"
     - defFile: ${tasks.ffmpegInteropIosArm64.action.defFile}
       fragment: "@iosArm64"
     - defFile: ${tasks.ffmpegInteropIosSimulatorArm64.action.defFile}

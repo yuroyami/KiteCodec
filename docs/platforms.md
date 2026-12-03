@@ -15,15 +15,15 @@ that the page loads.
 | `androidNativeArm32`, `androidNativeArm64`, `androidNativeX64` | FFmpeg inside the klib, for Kotlin/Native code on Android |
 | `iosArm64`, `iosSimulatorArm64`, `iosX64` | FFmpeg inside the klib |
 | `tvosArm64`, `tvosSimulatorArm64` | FFmpeg inside the klib |
-| `macosArm64`, `macosX64` | FFmpeg inside the klib |
+| `macosArm64` | FFmpeg inside the klib. Kotlin 2.5.0 removed `macosX64`, so Intel Macs use the JVM jar. |
 | `linuxX64`, `linuxArm64`, `mingwX64` | FFmpeg inside the klib |
 | `jvm` | FFmpeg and the JNI library for macOS arm64, macOS x64, Linux x64, Linux arm64 and Windows x64, in one jar for Java 11 or later |
 | `wasmJs` | The API only. The page serves the FFmpeg module ([Getting started](getting-started.md#set-up-the-web)). |
 | `js` | A placeholder. It compiles, and every media call throws `FFmpegError.Unsupported`. |
 
-Some targets build but have not played media yet: `macosX64`, `iosX64`, `tvosArm64`,
-`tvosSimulatorArm64`, the Android `armeabi-v7a` and `x86_64` libraries, the desktop JVM on Intel
-Macs, Linux and Windows, and the `androidNative*` targets.
+Some targets build but have not played media yet: `iosX64`, `tvosArm64`, `tvosSimulatorArm64`,
+the Android `armeabi-v7a` and `x86_64` libraries, the desktop JVM on Linux and Windows, and the
+`androidNative*` targets. The JVM on Intel Macs opened and decoded a 1080p file under Rosetta 2.
 
 ### The JVM
 

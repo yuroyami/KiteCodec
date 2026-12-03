@@ -6,7 +6,6 @@ product:
     - js
     - wasmJs
     - macosArm64
-    - macosX64
     - iosArm64
     - iosSimulatorArm64
     - iosX64
@@ -31,7 +30,7 @@ apply:
 # Source folders that the default hierarchy does not have.
 aliases:
   # The asynchronous runtime of every backend that has threads: the JVM, Android and native.
-  - hostAsync: [ jvm, android, macosArm64, macosX64, iosArm64, iosSimulatorArm64, iosX64, tvosArm64, tvosSimulatorArm64, linuxX64, linuxArm64, mingwX64, androidNativeArm64, androidNativeArm32, androidNativeX64 ]
+  - hostAsync: [ jvm, android, macosArm64, iosArm64, iosSimulatorArm64, iosX64, tvosArm64, tvosSimulatorArm64, linuxX64, linuxArm64, mingwX64, androidNativeArm64, androidNativeArm32, androidNativeX64 ]
   # The JNI adapter that the JVM and Android share.
   - jvmAndAndroid: [ jvm, android ]
   # The codec contract suite. Each real backend that this host can test runs it: Linux too, which
@@ -120,10 +119,6 @@ settings@macosArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=io.github.yuroyami:kiteffmpeg, -Xshort-module-name=kiteffmpeg ]
 
-settings@macosX64:
-  kotlin:
-    freeCompilerArgs: [ -module-name=io.github.yuroyami:kiteffmpeg, -Xshort-module-name=kiteffmpeg ]
-
 settings@iosArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=io.github.yuroyami:kiteffmpeg, -Xshort-module-name=kiteffmpeg ]
@@ -190,10 +185,6 @@ test-settings@macosArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=kiteffmpeg_test, -Xshort-module-name=kiteffmpeg_test ]
 
-test-settings@macosX64:
-  kotlin:
-    freeCompilerArgs: [ -module-name=kiteffmpeg_test, -Xshort-module-name=kiteffmpeg_test ]
-
 test-settings@iosArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=kiteffmpeg_test, -Xshort-module-name=kiteffmpeg_test ]
@@ -256,7 +247,6 @@ plugins:
       - linuxArm64
       - linuxX64
       - macosArm64
-      - macosX64
       - mingwX64
       - tvosArm64
       - tvosSimulatorArm64

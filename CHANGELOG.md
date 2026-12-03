@@ -75,6 +75,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- KiteFFmpeg is now built with Kotlin 2.5.0. Its klibs have ABI version 2.5.0, so a project that
+  uses KiteFFmpeg on iOS, tvOS, macOS, Linux, Windows native, Android native or the web needs Kotlin
+  2.5.0 too. The JVM and Android artifacts still work with Kotlin 2.4.
+- The `macosX64` klib is gone, because Kotlin 2.5.0 no longer builds that target. Intel Macs keep
+  KiteFFmpeg through the JVM jar, which still carries the `macos-x64` JNI library.
 - The native libraries are now built from FFmpeg 9.1 and dav1d 1.5.5, and the web codec modules
   from FFmpeg 9.1. Before, they were built from FFmpeg 9.0.2 and dav1d 1.5.4. FFmpeg 9.1 keeps the
   library major versions of 9.0, and the fifteen KiteFFmpeg patches carry over. The prebuilt trees
