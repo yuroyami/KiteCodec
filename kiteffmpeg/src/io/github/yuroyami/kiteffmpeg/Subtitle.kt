@@ -7,29 +7,63 @@ package io.github.yuroyami.kiteffmpeg
  * decode to [texts]. A subtitle with neither clears what the one before it showed, which is how a
  * Blu-ray stream takes a line off the screen.
  */
-public data class Subtitle(
+public class Subtitle(
     /** When it starts, in microseconds on the stream's own timeline; null when the packet had no timestamp. */
-    val startMicros: Long?,
+    public val startMicros: Long?,
     /**
      * When it ends, on the same timeline, or null when the stream does not say. A Blu-ray subtitle
      * stays on screen until the next one replaces or clears it.
      */
-    val endMicros: Long?,
+    public val endMicros: Long?,
     /**
      * The size of the canvas [images] are placed on, which is the picture the subtitle was
      * authored for. 0 when the stream does not say, and then the video's own size is meant.
      */
-    val canvasWidth: Int,
-    val canvasHeight: Int,
+    public val canvasWidth: Int,
+    public val canvasHeight: Int,
     /** The images, in canvas pixels. */
-    val images: List<SubtitleImage>,
+    public val images: List<SubtitleImage>,
     /**
      * The text of a text format, one entry per rectangle, as FFmpeg's text decoders write it: an ASS
      * event whose fields are ReadOrder, Layer, Style, Name, MarginL, MarginR, MarginV, Effect and
      * Text.
      */
-    val texts: List<String>,
-)
+    public val texts: List<String>,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Subtitle) return false
+        return startMicros == other.startMicros &&
+            endMicros == other.endMicros &&
+            canvasWidth == other.canvasWidth &&
+            canvasHeight == other.canvasHeight &&
+            images == other.images &&
+            texts == other.texts
+    }
+
+    override fun hashCode(): Int {
+        var result = startMicros.hashCode()
+        result = 31 * result + endMicros.hashCode()
+        result = 31 * result + canvasWidth.hashCode()
+        result = 31 * result + canvasHeight.hashCode()
+        result = 31 * result + images.hashCode()
+        result = 31 * result + texts.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "Subtitle(startMicros=$startMicros, endMicros=$endMicros, canvasWidth=$canvasWidth, canvasHeight=$canvasHeight, images=$images, texts=$texts)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        startMicros: Long? = this.startMicros,
+        endMicros: Long? = this.endMicros,
+        canvasWidth: Int = this.canvasWidth,
+        canvasHeight: Int = this.canvasHeight,
+        images: List<SubtitleImage> = this.images,
+        texts: List<String> = this.texts,
+    ): Subtitle = Subtitle(startMicros, endMicros, canvasWidth, canvasHeight, images, texts)
+}
 
 /** One positioned image of a [Subtitle], in canvas pixels. */
 public class SubtitleImage(

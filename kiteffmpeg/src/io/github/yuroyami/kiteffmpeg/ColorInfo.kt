@@ -16,15 +16,15 @@ package io.github.yuroyami.kiteffmpeg
  * boundary. [Unspecified] is a real and common answer: many containers declare nothing, and
  * [guessFor] gives the conventional interpretation.
  */
-public data class ColorInfo(
-    val matrix: ColorMatrix = ColorMatrix.Unspecified,
-    val primaries: ColorPrimaries = ColorPrimaries.Unspecified,
-    val transfer: ColorTransfer = ColorTransfer.Unspecified,
+public class ColorInfo(
+    public val matrix: ColorMatrix = ColorMatrix.Unspecified,
+    public val primaries: ColorPrimaries = ColorPrimaries.Unspecified,
+    public val transfer: ColorTransfer = ColorTransfer.Unspecified,
     /** True for 0 to 255. False for the 16 to 235 studio range, or when no range was declared. */
-    val fullRange: Boolean = false,
-    val chromaLocation: ChromaLocation = ChromaLocation.Unspecified,
+    public val fullRange: Boolean = false,
+    public val chromaLocation: ChromaLocation = ChromaLocation.Unspecified,
     /** Distinguishes an explicitly declared studio range from an absent range declaration. */
-    val rangeSpecified: Boolean = false,
+    public val rangeSpecified: Boolean = false,
     /**
      * True when the container or codec DECLARED this matrix, false when [guessFor] supplied it.
      *
@@ -34,11 +34,11 @@ public data class ColorInfo(
      * start; these three did not, so every consumer saw BT.709 and could not tell whether the file
      * said so or whether it was 1080 lines tall.
      */
-    val matrixSpecified: Boolean = false,
+    public val matrixSpecified: Boolean = false,
     /** True when the primaries were declared rather than guessed. See [matrixSpecified]. */
-    val primariesSpecified: Boolean = false,
+    public val primariesSpecified: Boolean = false,
     /** True when the transfer function was declared rather than guessed. See [matrixSpecified]. */
-    val transferSpecified: Boolean = false,
+    public val transferSpecified: Boolean = false,
 ) {
     /** True when the transfer function means high dynamic range. */
     public val isHdr: Boolean
@@ -117,6 +117,49 @@ public data class ColorInfo(
          */
         public fun guessFor(height: Int): ColorInfo = guessFor(0, height)
     }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is ColorInfo) return false
+        return matrix == other.matrix &&
+            primaries == other.primaries &&
+            transfer == other.transfer &&
+            fullRange == other.fullRange &&
+            chromaLocation == other.chromaLocation &&
+            rangeSpecified == other.rangeSpecified &&
+            matrixSpecified == other.matrixSpecified &&
+            primariesSpecified == other.primariesSpecified &&
+            transferSpecified == other.transferSpecified
+    }
+
+    override fun hashCode(): Int {
+        var result = matrix.hashCode()
+        result = 31 * result + primaries.hashCode()
+        result = 31 * result + transfer.hashCode()
+        result = 31 * result + fullRange.hashCode()
+        result = 31 * result + chromaLocation.hashCode()
+        result = 31 * result + rangeSpecified.hashCode()
+        result = 31 * result + matrixSpecified.hashCode()
+        result = 31 * result + primariesSpecified.hashCode()
+        result = 31 * result + transferSpecified.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "ColorInfo(matrix=$matrix, primaries=$primaries, transfer=$transfer, fullRange=$fullRange, chromaLocation=$chromaLocation, rangeSpecified=$rangeSpecified, matrixSpecified=$matrixSpecified, primariesSpecified=$primariesSpecified, transferSpecified=$transferSpecified)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        matrix: ColorMatrix = this.matrix,
+        primaries: ColorPrimaries = this.primaries,
+        transfer: ColorTransfer = this.transfer,
+        fullRange: Boolean = this.fullRange,
+        chromaLocation: ChromaLocation = this.chromaLocation,
+        rangeSpecified: Boolean = this.rangeSpecified,
+        matrixSpecified: Boolean = this.matrixSpecified,
+        primariesSpecified: Boolean = this.primariesSpecified,
+        transferSpecified: Boolean = this.transferSpecified,
+    ): ColorInfo = ColorInfo(matrix, primaries, transfer, fullRange, chromaLocation, rangeSpecified, matrixSpecified, primariesSpecified, transferSpecified)
 }
 
 /** The YCbCr to RGB matrix. Values match FFmpeg's `AVColorSpace`. */
@@ -218,25 +261,62 @@ public enum class ChromaLocation(public val avValue: Int) {
  * description for blind viewers or a director's commentary looks like an ordinary audio track,
  * and can be picked for someone who did not ask for it.
  */
-public data class Disposition(
-    val default: Boolean = false,
-    val forced: Boolean = false,
-    val hearingImpaired: Boolean = false,
-    val visualImpaired: Boolean = false,
+public class Disposition(
+    public val default: Boolean = false,
+    public val forced: Boolean = false,
+    public val hearingImpaired: Boolean = false,
+    public val visualImpaired: Boolean = false,
     /** Cover art, not video. Exactly one frame, and never the synchronisation master. */
-    val attachedPicture: Boolean = false,
+    public val attachedPicture: Boolean = false,
     /**
      * The stream describes what is on screen, for viewers who cannot see it: audio description,
      * or subtitles that describe sounds. MPEG-TS and some Matroska files mark the same audio as
      * [visualImpaired] instead, so a caller looking for descriptive audio checks both.
      */
-    val descriptions: Boolean = false,
+    public val descriptions: Boolean = false,
     /** A commentary track, such as a director's commentary, not the programme's own sound. */
-    val comment: Boolean = false,
+    public val comment: Boolean = false,
 ) {
     public companion object {
         public val None: Disposition = Disposition()
     }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Disposition) return false
+        return default == other.default &&
+            forced == other.forced &&
+            hearingImpaired == other.hearingImpaired &&
+            visualImpaired == other.visualImpaired &&
+            attachedPicture == other.attachedPicture &&
+            descriptions == other.descriptions &&
+            comment == other.comment
+    }
+
+    override fun hashCode(): Int {
+        var result = default.hashCode()
+        result = 31 * result + forced.hashCode()
+        result = 31 * result + hearingImpaired.hashCode()
+        result = 31 * result + visualImpaired.hashCode()
+        result = 31 * result + attachedPicture.hashCode()
+        result = 31 * result + descriptions.hashCode()
+        result = 31 * result + comment.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "Disposition(default=$default, forced=$forced, hearingImpaired=$hearingImpaired, visualImpaired=$visualImpaired, attachedPicture=$attachedPicture, descriptions=$descriptions, comment=$comment)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        default: Boolean = this.default,
+        forced: Boolean = this.forced,
+        hearingImpaired: Boolean = this.hearingImpaired,
+        visualImpaired: Boolean = this.visualImpaired,
+        attachedPicture: Boolean = this.attachedPicture,
+        descriptions: Boolean = this.descriptions,
+        comment: Boolean = this.comment,
+    ): Disposition = Disposition(default, forced, hearingImpaired, visualImpaired, attachedPicture, descriptions, comment)
 }
 
 /**

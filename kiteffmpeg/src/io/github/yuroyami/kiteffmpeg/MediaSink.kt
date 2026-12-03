@@ -145,31 +145,31 @@ public expect class CopyStream {
  * colour, pixel shape and HDR metadata the output declares. [MediaSink.addVideoEncoder] opens an
  * encoder from it, and [Transcoder.transcode] takes one as its video spec.
  */
-public data class VideoEncoderSpec(
+public class VideoEncoderSpec(
     /** The format to write. */
-    val codec: CodecId,
+    public val codec: CodecId,
     /** The output width in pixels. */
-    val width: Int,
+    public val width: Int,
     /** The output height in pixels. */
-    val height: Int,
+    public val height: Int,
     /** The pixel format the encoder writes. */
-    val pixelFormat: PixelFormat = PixelFormat.Yuv420p,
+    public val pixelFormat: PixelFormat = PixelFormat.Yuv420p,
     /**
      * The constant rate of the output. The encoder's time-base has one tick per frame at this
      * rate, so it holds at most one frame per tick. [Transcoder] drops or repeats input frames to
      * reach it, the way FFmpeg's `fps` filter does.
      */
-    val frameRate: Rational,
+    public val frameRate: Rational,
     /** The target bit rate in bits per second, for encoders that take one. */
-    val bitrateBps: Long = 4_000_000L,
+    public val bitrateBps: Long = 4_000_000L,
     /** Frames from one keyframe to the next. The default is two seconds of frames. */
-    val keyframeIntervalFrames: Int = (frameRate.asDouble * 2).toInt().coerceAtLeast(1),
+    public val keyframeIntervalFrames: Int = (frameRate.asDouble * 2).toInt().coerceAtLeast(1),
     /**
      * Encoder-specific options, passed through as `av_opt_set` strings: `"preset" to "veryfast"`,
      * `"crf" to "23"` (libx264), `"allow_sw" to "1"` (videotoolbox), etc. A key that sets the same
      * thing as a field, such as `b` for [bitrateBps], is refused with [FFmpegError.InvalidArgument].
      */
-    val options: Map<String, String> = emptyMap(),
+    public val options: Map<String, String> = emptyMap(),
     /**
      * The colour the output declares: primaries, transfer, matrix, range and chroma location.
      * Every field that is not unspecified is written, and the range when [ColorInfo.fullRange] or
@@ -177,57 +177,149 @@ public data class VideoEncoderSpec(
      * with guesses, so pass its [ColorInfo.withoutGuesses] to write only what the source declared.
      * Null declares nothing, except that [Transcoder] then copies it from the source.
      */
-    val color: ColorInfo? = null,
+    public val color: ColorInfo? = null,
     /**
      * The shape of one pixel, for anamorphic video. Null writes none, which players read as
      * square, except that [Transcoder] then copies it from the source.
      */
-    val sampleAspectRatio: Rational? = null,
+    public val sampleAspectRatio: Rational? = null,
     /**
      * The HDR metadata the output carries, as stream side data and, for an encoder that reads it,
      * in the bitstream too. Null writes none, except that [Transcoder] then copies it from the
      * source. An empty [HdrMetadata] writes none in both cases.
      */
-    val hdr: HdrMetadata? = null,
+    public val hdr: HdrMetadata? = null,
     /**
      * The encoder that writes [codec]. Null takes the one FFmpeg picks for the format, the first of
      * [FFmpeg.encodersFor]. An encoder that writes another format is refused with
      * [FFmpegError.InvalidArgument].
      */
-    val encoder: EncoderId? = null,
-)
+    public val encoder: EncoderId? = null,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is VideoEncoderSpec) return false
+        return codec == other.codec &&
+            width == other.width &&
+            height == other.height &&
+            pixelFormat == other.pixelFormat &&
+            frameRate == other.frameRate &&
+            bitrateBps == other.bitrateBps &&
+            keyframeIntervalFrames == other.keyframeIntervalFrames &&
+            options == other.options &&
+            color == other.color &&
+            sampleAspectRatio == other.sampleAspectRatio &&
+            hdr == other.hdr &&
+            encoder == other.encoder
+    }
+
+    override fun hashCode(): Int {
+        var result = codec.hashCode()
+        result = 31 * result + width.hashCode()
+        result = 31 * result + height.hashCode()
+        result = 31 * result + pixelFormat.hashCode()
+        result = 31 * result + frameRate.hashCode()
+        result = 31 * result + bitrateBps.hashCode()
+        result = 31 * result + keyframeIntervalFrames.hashCode()
+        result = 31 * result + options.hashCode()
+        result = 31 * result + color.hashCode()
+        result = 31 * result + sampleAspectRatio.hashCode()
+        result = 31 * result + hdr.hashCode()
+        result = 31 * result + encoder.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "VideoEncoderSpec(codec=$codec, width=$width, height=$height, pixelFormat=$pixelFormat, frameRate=$frameRate, bitrateBps=$bitrateBps, keyframeIntervalFrames=$keyframeIntervalFrames, options=$options, color=$color, sampleAspectRatio=$sampleAspectRatio, hdr=$hdr, encoder=$encoder)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        codec: CodecId = this.codec,
+        width: Int = this.width,
+        height: Int = this.height,
+        pixelFormat: PixelFormat = this.pixelFormat,
+        frameRate: Rational = this.frameRate,
+        bitrateBps: Long = this.bitrateBps,
+        keyframeIntervalFrames: Int = this.keyframeIntervalFrames,
+        options: Map<String, String> = this.options,
+        color: ColorInfo? = this.color,
+        sampleAspectRatio: Rational? = this.sampleAspectRatio,
+        hdr: HdrMetadata? = this.hdr,
+        encoder: EncoderId? = this.encoder,
+    ): VideoEncoderSpec = VideoEncoderSpec(codec, width, height, pixelFormat, frameRate, bitrateBps, keyframeIntervalFrames, options, color, sampleAspectRatio, hdr, encoder)
+}
 
 /**
  * What an audio encoder writes: the format, the rate, the channels and the sample format.
  * [MediaSink.addAudioEncoder] opens an encoder from it, and [Transcoder.transcode] takes one as its
  * audio spec.
  */
-public data class AudioEncoderSpec(
+public class AudioEncoderSpec(
     /** The format to write. */
-    val codec: CodecId,
+    public val codec: CodecId,
     /** Samples per second, for each channel. */
-    val sampleRate: Int = 44_100,
+    public val sampleRate: Int = 44_100,
     /** The channel count. */
-    val channels: Int = 2,
+    public val channels: Int = 2,
     /** [SampleFormat.None] picks the encoder's preferred format (e.g. fltp for aac). */
-    val sampleFormat: SampleFormat = SampleFormat.None,
+    public val sampleFormat: SampleFormat = SampleFormat.None,
     /** The target bit rate in bits per second, for encoders that take one. */
-    val bitrateBps: Long = 128_000L,
+    public val bitrateBps: Long = 128_000L,
     /**
      * Encoder-specific options, passed through as `av_opt_set` strings. A key that sets the same
      * thing as a field, such as `ar` for [sampleRate], is refused with [FFmpegError.InvalidArgument].
      */
-    val options: Map<String, String> = emptyMap(),
+    public val options: Map<String, String> = emptyMap(),
     /**
      * The exact channel layout, as an FFmpeg channel mask, when [channels] alone is ambiguous: six
      * channels are 5.1 with back surrounds or 5.1 with side surrounds. Its channel count must equal
      * [channels]. Null uses FFmpeg's default layout for the count, except that [Transcoder] then
      * copies the source stream's.
      */
-    val channelLayoutMask: Long? = null,
+    public val channelLayoutMask: Long? = null,
     /** The encoder that writes [codec]; null takes FFmpeg's default for the format. See [VideoEncoderSpec.encoder]. */
-    val encoder: EncoderId? = null,
-)
+    public val encoder: EncoderId? = null,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AudioEncoderSpec) return false
+        return codec == other.codec &&
+            sampleRate == other.sampleRate &&
+            channels == other.channels &&
+            sampleFormat == other.sampleFormat &&
+            bitrateBps == other.bitrateBps &&
+            options == other.options &&
+            channelLayoutMask == other.channelLayoutMask &&
+            encoder == other.encoder
+    }
+
+    override fun hashCode(): Int {
+        var result = codec.hashCode()
+        result = 31 * result + sampleRate.hashCode()
+        result = 31 * result + channels.hashCode()
+        result = 31 * result + sampleFormat.hashCode()
+        result = 31 * result + bitrateBps.hashCode()
+        result = 31 * result + options.hashCode()
+        result = 31 * result + channelLayoutMask.hashCode()
+        result = 31 * result + encoder.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "AudioEncoderSpec(codec=$codec, sampleRate=$sampleRate, channels=$channels, sampleFormat=$sampleFormat, bitrateBps=$bitrateBps, options=$options, channelLayoutMask=$channelLayoutMask, encoder=$encoder)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        codec: CodecId = this.codec,
+        sampleRate: Int = this.sampleRate,
+        channels: Int = this.channels,
+        sampleFormat: SampleFormat = this.sampleFormat,
+        bitrateBps: Long = this.bitrateBps,
+        options: Map<String, String> = this.options,
+        channelLayoutMask: Long? = this.channelLayoutMask,
+        encoder: EncoderId? = this.encoder,
+    ): AudioEncoderSpec = AudioEncoderSpec(codec, sampleRate, channels, sampleFormat, bitrateBps, options, channelLayoutMask, encoder)
+}
 
 /**
  * One configured and opened video encoder. Pull from a `Flow<Frame>` via [drive]. That call

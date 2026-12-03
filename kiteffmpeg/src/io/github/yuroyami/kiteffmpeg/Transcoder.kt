@@ -4,17 +4,42 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Progress snapshot delivered during [Transcoder.transcode]. */
-public data class TranscodeProgress(
+public class TranscodeProgress(
     /** Video frames encoded so far (0 for audio-only transcodes). */
-    val framesEncoded: Long,
+    public val framesEncoded: Long,
     /** Where the output timeline currently ends, in microseconds. */
-    val outputMicros: Long,
+    public val outputMicros: Long,
     /**
      * From 0.0 to 1.0 against the trim window or the input duration, or null when the duration is
      * unknown.
      */
-    val percent: Double?,
-)
+    public val percent: Double?,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is TranscodeProgress) return false
+        return framesEncoded == other.framesEncoded &&
+            outputMicros == other.outputMicros &&
+            percent == other.percent
+    }
+
+    override fun hashCode(): Int {
+        var result = framesEncoded.hashCode()
+        result = 31 * result + outputMicros.hashCode()
+        result = 31 * result + percent.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "TranscodeProgress(framesEncoded=$framesEncoded, outputMicros=$outputMicros, percent=$percent)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        framesEncoded: Long = this.framesEncoded,
+        outputMicros: Long = this.outputMicros,
+        percent: Double? = this.percent,
+    ): TranscodeProgress = TranscodeProgress(framesEncoded, outputMicros, percent)
+}
 
 /**
  * High-level pipeline: open input → decode → optionally filter → encode → mux. The equivalent of

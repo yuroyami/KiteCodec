@@ -10,20 +10,20 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.isActive
 
 /** Per-input description for [FilterGraph.buildVideoMulti]. */
-public data class VideoInput(
-    val width: Int,
-    val height: Int,
-    val pixelFormat: PixelFormat,
-    val timeBase: Rational,
-    val frameRate: Rational,
-    val sampleAspectRatio: Rational = Rational(1, 1),
+public class VideoInput(
+    public val width: Int,
+    public val height: Int,
+    public val pixelFormat: PixelFormat,
+    public val timeBase: Rational,
+    public val frameRate: Rational,
+    public val sampleAspectRatio: Rational = Rational(1, 1),
     /**
      * The colour the frames of this input carry (#281). The graph reads only the matrix and the
      * range that it declares ([ColorInfo.matrixSpecified] and [ColorInfo.rangeSpecified]); a
      * guessed value counts as undeclared. See the `inputColor` parameter of
      * [FilterGraph.buildVideo] for why. The default declares nothing, as before.
      */
-    val color: ColorInfo = ColorInfo(),
+    public val color: ColorInfo = ColorInfo(),
 ) {
     /** The constructor before [color] existed, kept for binary compatibility. */
     @Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
@@ -46,21 +46,89 @@ public data class VideoInput(
         frameRate: Rational = this.frameRate,
         sampleAspectRatio: Rational = this.sampleAspectRatio,
     ): VideoInput = VideoInput(width, height, pixelFormat, timeBase, frameRate, sampleAspectRatio, color)
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is VideoInput) return false
+        return width == other.width &&
+            height == other.height &&
+            pixelFormat == other.pixelFormat &&
+            timeBase == other.timeBase &&
+            frameRate == other.frameRate &&
+            sampleAspectRatio == other.sampleAspectRatio &&
+            color == other.color
+    }
+
+    override fun hashCode(): Int {
+        var result = width.hashCode()
+        result = 31 * result + height.hashCode()
+        result = 31 * result + pixelFormat.hashCode()
+        result = 31 * result + timeBase.hashCode()
+        result = 31 * result + frameRate.hashCode()
+        result = 31 * result + sampleAspectRatio.hashCode()
+        result = 31 * result + color.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "VideoInput(width=$width, height=$height, pixelFormat=$pixelFormat, timeBase=$timeBase, frameRate=$frameRate, sampleAspectRatio=$sampleAspectRatio, color=$color)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        width: Int = this.width,
+        height: Int = this.height,
+        pixelFormat: PixelFormat = this.pixelFormat,
+        timeBase: Rational = this.timeBase,
+        frameRate: Rational = this.frameRate,
+        sampleAspectRatio: Rational = this.sampleAspectRatio,
+        color: ColorInfo = this.color,
+    ): VideoInput = VideoInput(width, height, pixelFormat, timeBase, frameRate, sampleAspectRatio, color)
 }
 
 /** Per-input description for [FilterGraph.buildAudioMulti]. */
-public data class AudioInput(
-    val sampleRate: Int,
-    val sampleFormat: SampleFormat,
-    val channels: Int,
-    val timeBase: Rational,
+public class AudioInput(
+    public val sampleRate: Int,
+    public val sampleFormat: SampleFormat,
+    public val channels: Int,
+    public val timeBase: Rational,
     /**
      * Which speaker each channel belongs to, as an FFmpeg channel mask, such as a decoded frame's
      * [FrameInfo.channelLayoutMask]. Null means FFmpeg's default layout for [channels]. A frame
      * whose layout differs from the declared one is refused by the graph.
      */
-    val channelLayoutMask: Long? = null,
-)
+    public val channelLayoutMask: Long? = null,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AudioInput) return false
+        return sampleRate == other.sampleRate &&
+            sampleFormat == other.sampleFormat &&
+            channels == other.channels &&
+            timeBase == other.timeBase &&
+            channelLayoutMask == other.channelLayoutMask
+    }
+
+    override fun hashCode(): Int {
+        var result = sampleRate.hashCode()
+        result = 31 * result + sampleFormat.hashCode()
+        result = 31 * result + channels.hashCode()
+        result = 31 * result + timeBase.hashCode()
+        result = 31 * result + channelLayoutMask.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "AudioInput(sampleRate=$sampleRate, sampleFormat=$sampleFormat, channels=$channels, timeBase=$timeBase, channelLayoutMask=$channelLayoutMask)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        sampleRate: Int = this.sampleRate,
+        sampleFormat: SampleFormat = this.sampleFormat,
+        channels: Int = this.channels,
+        timeBase: Rational = this.timeBase,
+        channelLayoutMask: Long? = this.channelLayoutMask,
+    ): AudioInput = AudioInput(sampleRate, sampleFormat, channels, timeBase, channelLayoutMask)
+}
 
 /** What a [FilterGraph.feedInput] or [FilterGraph.flushInput] call produced, and what the graph needs next. */
 public sealed interface FeedResult {

@@ -80,6 +80,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   2.5.0 too. The JVM and Android artifacts still work with Kotlin 2.4.
 - The `macosX64` klib is gone, because Kotlin 2.5.0 no longer builds that target. Intel Macs keep
   KiteFFmpeg through the JVM jar, which still carries the `macos-x64` JNI library.
+- **Breaking:** 24 public value types are now plain classes instead of data classes:
+  `StreamInfo`, `VideoStreamInfo`, `AudioStreamInfo`, `FrameInfo`, `ColorInfo`, `Disposition`,
+  `HdrMetadata`, `Stereo3D`, `MediaProbe`, `MediaInfo`, `Program`, `Chapter`, `Subtitle`,
+  `TranscodeProgress`, `Versions`, `DemuxOptions`, `DecoderOptions`, `VideoEncoderSpec`,
+  `AudioEncoderSpec`, `VideoEncoderTuning`, `AudioEncoderTuning`, `VideoInput`, `AudioInput` and
+  `AudioSpec`. They keep their constructors, `copy`, `equals`, `hashCode` and `toString`, but they
+  no longer destructure, so `val (a, b) = info` does not compile. Read the properties by name
+  instead. From now on, a new field in one of these types keeps compiled callers working (#247).
 - The native libraries are now built from FFmpeg 9.1 and dav1d 1.5.5, and the web codec modules
   from FFmpeg 9.1. Before, they were built from FFmpeg 9.0.2 and dav1d 1.5.4. FFmpeg 9.1 keeps the
   library major versions of 9.0, and the fifteen KiteFFmpeg patches carry over. The prebuilt trees

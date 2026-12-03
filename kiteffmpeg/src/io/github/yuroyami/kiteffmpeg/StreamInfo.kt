@@ -1,23 +1,23 @@
 package io.github.yuroyami.kiteffmpeg
 
 /** Read-only snapshot of an input stream's metadata. */
-public data class StreamInfo(
-    val index: Int,
-    val type: MediaType,
-    val codec: CodecId,
-    val timeBase: Rational,
-    val durationMicros: Long?,
-    val bitrateBps: Long?,
-    val video: VideoStreamInfo? = null,
-    val audio: AudioStreamInfo? = null,
+public class StreamInfo(
+    public val index: Int,
+    public val type: MediaType,
+    public val codec: CodecId,
+    public val timeBase: Rational,
+    public val durationMicros: Long?,
+    public val bitrateBps: Long?,
+    public val video: VideoStreamInfo? = null,
+    public val audio: AudioStreamInfo? = null,
     /**
      * Per-stream tags: `language` (`eng`, `jpn`, …), `title`, `handler_name`, … as the stream stated
      * them at open. Tags the stream brings later, such as the comments of a chained Ogg's next
      * song, arrive on its packets as [Packet.newStreamTags].
      */
-    val metadata: Map<String, String> = emptyMap(),
+    public val metadata: Map<String, String> = emptyMap(),
     /** What the container says this stream is for. Needed to mark or auto-select forced subtitles. */
-    val disposition: Disposition = Disposition.None,
+    public val disposition: Disposition = Disposition.None,
     /**
      * Clockwise rotation a renderer must apply, in degrees, from the container's display matrix.
      *
@@ -25,30 +25,30 @@ public data class StreamInfo(
      * is the single most common visible bug in a first video pipeline. When [mirrored] is true, the
      * renderer mirrors the picture first and turns it by this after.
      */
-    val rotationDegrees: Int = 0,
+    public val rotationDegrees: Int = 0,
     /** Where this stream's own timeline starts, in microseconds. May differ from the container's. */
-    val startTimeMicros: Long = 0,
+    public val startTimeMicros: Long = 0,
     /**
      * An owned copy of the codec configuration carried by the container, such as an avcC or hvcC
      * record. Null when the stream has no separate configuration record.
      */
-    val codecExtradata: ByteArray? = null,
+    public val codecExtradata: ByteArray? = null,
     /**
      * FFmpeg's profile number for this stream's codec, one of the `AV_PROFILE_*` values in
      * `libavcodec/defs.h`: for example 30 for E-AC-3 with Atmos, 60 for DTS-HD Master Audio or
      * 1 for AAC LC. Null when neither the container nor the probe determined one.
      */
-    val codecProfile: Int? = null,
+    public val codecProfile: Int? = null,
     /**
      * True when the display matrix also mirrors the picture. A renderer mirrors it left to right
      * first, and then turns it clockwise by [rotationDegrees]. A front camera can record this way.
      */
-    val mirrored: Boolean = false,
+    public val mirrored: Boolean = false,
 ) {
     /** BCP 47 or the raw three letter code, whichever the container provided. Null when absent. */
-    val language: String? get() = metadata["language"]
+    public val language: String? get() = metadata["language"]
 
-    val title: String? get() = metadata["title"]
+    public val title: String? get() = metadata["title"]
 
     /**
      * Content equality, including [codecExtradata].
@@ -109,24 +109,46 @@ public data class StreamInfo(
             else -> a.contentEquals(b)
         }
     }
+
+    override fun toString(): String =
+        "StreamInfo(index=$index, type=$type, codec=$codec, timeBase=$timeBase, durationMicros=$durationMicros, bitrateBps=$bitrateBps, video=$video, audio=$audio, metadata=$metadata, disposition=$disposition, rotationDegrees=$rotationDegrees, startTimeMicros=$startTimeMicros, codecExtradata=$codecExtradata, codecProfile=$codecProfile, mirrored=$mirrored)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        index: Int = this.index,
+        type: MediaType = this.type,
+        codec: CodecId = this.codec,
+        timeBase: Rational = this.timeBase,
+        durationMicros: Long? = this.durationMicros,
+        bitrateBps: Long? = this.bitrateBps,
+        video: VideoStreamInfo? = this.video,
+        audio: AudioStreamInfo? = this.audio,
+        metadata: Map<String, String> = this.metadata,
+        disposition: Disposition = this.disposition,
+        rotationDegrees: Int = this.rotationDegrees,
+        startTimeMicros: Long = this.startTimeMicros,
+        codecExtradata: ByteArray? = this.codecExtradata,
+        codecProfile: Int? = this.codecProfile,
+        mirrored: Boolean = this.mirrored,
+    ): StreamInfo = StreamInfo(index, type, codec, timeBase, durationMicros, bitrateBps, video, audio, metadata, disposition, rotationDegrees, startTimeMicros, codecExtradata, codecProfile, mirrored)
 }
 
 /** What the container declares about a video stream. */
-public data class VideoStreamInfo(
+public class VideoStreamInfo(
     /** The coded width in pixels. */
-    val width: Int,
+    public val width: Int,
     /** The coded height in pixels. */
-    val height: Int,
+    public val height: Int,
     /** The pixel format the decoder produces. */
-    val pixelFormat: PixelFormat,
+    public val pixelFormat: PixelFormat,
     /** The frame rate the container declares. */
-    val frameRate: Rational,
+    public val frameRate: Rational,
     /** The shape of one pixel, width over height. 1:1 is square. */
-    val sampleAspectRatio: Rational,
+    public val sampleAspectRatio: Rational,
     /** Owned snapshot of the container/bitstream colour declaration. */
-    val color: ColorInfo = ColorInfo.Unspecified,
+    public val color: ColorInfo = ColorInfo.Unspecified,
     /** VP9 sequence metadata, present only for VP9 streams. Unknown fields stay null. */
-    val vp9: Vp9CodecInfo? = null,
+    public val vp9: Vp9CodecInfo? = null,
     /**
      * Whether the stream is interlaced, and which field a deinterlacer must show first.
      *
@@ -134,36 +156,91 @@ public data class VideoStreamInfo(
      * as progressive and must not be treated as it: a caller deciding whether to deinterlace has
      * to choose what an unknown answer means for it.
      */
-    val fieldOrder: FieldOrder = FieldOrder.Unknown,
+    public val fieldOrder: FieldOrder = FieldOrder.Unknown,
     /**
      * The static HDR metadata the container declares: the mastering display and the content light
      * level. Null when it declares neither, which includes every SDR stream.
      */
-    val hdr: HdrMetadata? = null,
+    public val hdr: HdrMetadata? = null,
     /**
      * The Dolby Vision configuration the container declares, or null when the stream is not Dolby
      * Vision. When [DolbyVisionConfig.baseLayerPlaysAlone] is false, the frames need
      * [Frame.composeDolbyVision] before they mean anything.
      */
-    val dolbyVision: DolbyVisionConfig? = null,
+    public val dolbyVision: DolbyVisionConfig? = null,
     /**
      * The rows and columns at the edges of every picture that the container says are not part of
      * the image, or null when it says nothing. A renderer leaves them out; FFmpeg does not.
      */
-    val crop: VideoCrop? = null,
+    public val crop: VideoCrop? = null,
     /**
      * How the pictures map onto a sphere around the viewer, as the container states it, or null
      * when it says nothing, which is a flat video. A 360 degree video reads
      * [SphericalProjection.Equirectangular] or [SphericalProjection.Cubemap].
      */
-    val spherical: SphericalMapping? = null,
+    public val spherical: SphericalMapping? = null,
     /**
      * How the pictures hold the views of two eyes, as the container states it, or null when it
      * says nothing. A stereoscopic 360 degree video has both this and [spherical], and each eye's
      * view maps onto the sphere on its own.
      */
-    val stereo3d: Stereo3D? = null,
-)
+    public val stereo3d: Stereo3D? = null,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is VideoStreamInfo) return false
+        return width == other.width &&
+            height == other.height &&
+            pixelFormat == other.pixelFormat &&
+            frameRate == other.frameRate &&
+            sampleAspectRatio == other.sampleAspectRatio &&
+            color == other.color &&
+            vp9 == other.vp9 &&
+            fieldOrder == other.fieldOrder &&
+            hdr == other.hdr &&
+            dolbyVision == other.dolbyVision &&
+            crop == other.crop &&
+            spherical == other.spherical &&
+            stereo3d == other.stereo3d
+    }
+
+    override fun hashCode(): Int {
+        var result = width.hashCode()
+        result = 31 * result + height.hashCode()
+        result = 31 * result + pixelFormat.hashCode()
+        result = 31 * result + frameRate.hashCode()
+        result = 31 * result + sampleAspectRatio.hashCode()
+        result = 31 * result + color.hashCode()
+        result = 31 * result + vp9.hashCode()
+        result = 31 * result + fieldOrder.hashCode()
+        result = 31 * result + hdr.hashCode()
+        result = 31 * result + dolbyVision.hashCode()
+        result = 31 * result + crop.hashCode()
+        result = 31 * result + spherical.hashCode()
+        result = 31 * result + stereo3d.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "VideoStreamInfo(width=$width, height=$height, pixelFormat=$pixelFormat, frameRate=$frameRate, sampleAspectRatio=$sampleAspectRatio, color=$color, vp9=$vp9, fieldOrder=$fieldOrder, hdr=$hdr, dolbyVision=$dolbyVision, crop=$crop, spherical=$spherical, stereo3d=$stereo3d)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        width: Int = this.width,
+        height: Int = this.height,
+        pixelFormat: PixelFormat = this.pixelFormat,
+        frameRate: Rational = this.frameRate,
+        sampleAspectRatio: Rational = this.sampleAspectRatio,
+        color: ColorInfo = this.color,
+        vp9: Vp9CodecInfo? = this.vp9,
+        fieldOrder: FieldOrder = this.fieldOrder,
+        hdr: HdrMetadata? = this.hdr,
+        dolbyVision: DolbyVisionConfig? = this.dolbyVision,
+        crop: VideoCrop? = this.crop,
+        spherical: SphericalMapping? = this.spherical,
+        stereo3d: Stereo3D? = this.stereo3d,
+    ): VideoStreamInfo = VideoStreamInfo(width, height, pixelFormat, frameRate, sampleAspectRatio, color, vp9, fieldOrder, hdr, dolbyVision, crop, spherical, stereo3d)
+}
 
 /**
  * How a video stream's fields are ordered, in DISPLAY order.
@@ -275,13 +352,13 @@ public enum class Vp9ChromaSubsampling(public val code: Int) {
 }
 
 /** What the container declares about an audio stream. */
-public data class AudioStreamInfo(
+public class AudioStreamInfo(
     /** Samples per second, for each channel. */
-    val sampleRate: Int,
+    public val sampleRate: Int,
     /** The channel count. */
-    val channels: Int,
+    public val channels: Int,
     /** The sample format the decoder produces. */
-    val sampleFormat: SampleFormat,
+    public val sampleFormat: SampleFormat,
     /**
      * Which speaker each channel belongs to, as FFmpeg's native order mask: one bit per speaker.
      *
@@ -291,40 +368,68 @@ public data class AudioStreamInfo(
      * (a custom channel order, or ambisonics). A caller that gets null falls back to [channels]
      * and should say that it did.
      */
-    val channelLayoutMask: Long? = null,
-)
+    public val channelLayoutMask: Long? = null,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AudioStreamInfo) return false
+        return sampleRate == other.sampleRate &&
+            channels == other.channels &&
+            sampleFormat == other.sampleFormat &&
+            channelLayoutMask == other.channelLayoutMask
+    }
+
+    override fun hashCode(): Int {
+        var result = sampleRate.hashCode()
+        result = 31 * result + channels.hashCode()
+        result = 31 * result + sampleFormat.hashCode()
+        result = 31 * result + channelLayoutMask.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "AudioStreamInfo(sampleRate=$sampleRate, channels=$channels, sampleFormat=$sampleFormat, channelLayoutMask=$channelLayoutMask)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        sampleRate: Int = this.sampleRate,
+        channels: Int = this.channels,
+        sampleFormat: SampleFormat = this.sampleFormat,
+        channelLayoutMask: Long? = this.channelLayoutMask,
+    ): AudioStreamInfo = AudioStreamInfo(sampleRate, channels, sampleFormat, channelLayoutMask)
+}
 
 /** Immutable per-frame metadata snapshot: no native handle, safe to hold forever. */
-public data class FrameInfo(
-    val streamIndex: Int,
-    val type: MediaType,
-    val pts: Long,
-    val timeBase: Rational,
-    val width: Int = 0,
-    val height: Int = 0,
-    val pixelFormat: PixelFormat = PixelFormat.None,
-    val sampleCount: Int = 0,
-    val sampleRate: Int = 0,
-    val channelCount: Int = 0,
-    val sampleFormat: SampleFormat = SampleFormat.None,
+public class FrameInfo(
+    public val streamIndex: Int,
+    public val type: MediaType,
+    public val pts: Long,
+    public val timeBase: Rational,
+    public val width: Int = 0,
+    public val height: Int = 0,
+    public val pixelFormat: PixelFormat = PixelFormat.None,
+    public val sampleCount: Int = 0,
+    public val sampleRate: Int = 0,
+    public val channelCount: Int = 0,
+    public val sampleFormat: SampleFormat = SampleFormat.None,
     /**
      * Which speaker each channel of this audio frame belongs to, as FFmpeg's native order mask.
      *
      * Same meaning and same null cases as [AudioStreamInfo.channelLayoutMask]. It is repeated per
      * frame because the decoder, not the container, is the authority on what it produced.
      */
-    val channelLayoutMask: Long? = null,
+    public val channelLayoutMask: Long? = null,
     /** The decoder's own duration for this frame, in [timeBase] units. 0 when it gave none. */
-    val duration: Long = 0,
+    public val duration: Long = 0,
     /** True when this frame can be decoded without any earlier frame. */
-    val isKeyframe: Boolean = false,
+    public val isKeyframe: Boolean = false,
     /**
      * The colour metadata a renderer must honour. Ignoring it produces a picture that is present
      * and wrong, which is worse than one that is absent: hues shift, or black turns grey.
      */
-    val color: ColorInfo = ColorInfo.Unspecified,
+    public val color: ColorInfo = ColorInfo.Unspecified,
     /** Non-square pixel aspect, when the stream declares one. 1:1 otherwise. */
-    val sampleAspectRatio: Rational = Rational(1, 1),
+    public val sampleAspectRatio: Rational = Rational(1, 1),
     /**
      * True when the pixels live in GPU or hardware memory rather than in main memory.
      *
@@ -332,24 +437,94 @@ public data class FrameInfo(
      * which produced it, or downloaded first, which costs the copy the hardware path existed to
      * avoid.
      */
-    val isHardware: Boolean = false,
+    public val isHardware: Boolean = false,
     /**
      * The static HDR metadata this frame carries: from the bitstream, such as an HEVC SEI message,
      * or from the container. Null on every SDR frame. Like [color], the decoder is the authority
      * here, and a raw HEVC or MPEG-TS stream declares it only in the bitstream.
      */
-    val hdr: HdrMetadata? = null,
+    public val hdr: HdrMetadata? = null,
 ) {
     /** False when the frame carries no timestamp (`AV_NOPTS_VALUE`). [ptsSeconds] is meaningless then. */
-    val hasPts: Boolean get() = pts != NOPTS
+    public val hasPts: Boolean get() = pts != NOPTS
 
-    val ptsSeconds: Double get() = if (hasPts) pts * timeBase.asDouble else Double.NaN
+    public val ptsSeconds: Double get() = if (hasPts) pts * timeBase.asDouble else Double.NaN
 
     /** The sentinel FFmpeg uses for a missing timestamp. */
     public companion object {
         /** FFmpeg's `AV_NOPTS_VALUE` sentinel. */
         public const val NOPTS: Long = Long.MIN_VALUE
     }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is FrameInfo) return false
+        return streamIndex == other.streamIndex &&
+            type == other.type &&
+            pts == other.pts &&
+            timeBase == other.timeBase &&
+            width == other.width &&
+            height == other.height &&
+            pixelFormat == other.pixelFormat &&
+            sampleCount == other.sampleCount &&
+            sampleRate == other.sampleRate &&
+            channelCount == other.channelCount &&
+            sampleFormat == other.sampleFormat &&
+            channelLayoutMask == other.channelLayoutMask &&
+            duration == other.duration &&
+            isKeyframe == other.isKeyframe &&
+            color == other.color &&
+            sampleAspectRatio == other.sampleAspectRatio &&
+            isHardware == other.isHardware &&
+            hdr == other.hdr
+    }
+
+    override fun hashCode(): Int {
+        var result = streamIndex.hashCode()
+        result = 31 * result + type.hashCode()
+        result = 31 * result + pts.hashCode()
+        result = 31 * result + timeBase.hashCode()
+        result = 31 * result + width.hashCode()
+        result = 31 * result + height.hashCode()
+        result = 31 * result + pixelFormat.hashCode()
+        result = 31 * result + sampleCount.hashCode()
+        result = 31 * result + sampleRate.hashCode()
+        result = 31 * result + channelCount.hashCode()
+        result = 31 * result + sampleFormat.hashCode()
+        result = 31 * result + channelLayoutMask.hashCode()
+        result = 31 * result + duration.hashCode()
+        result = 31 * result + isKeyframe.hashCode()
+        result = 31 * result + color.hashCode()
+        result = 31 * result + sampleAspectRatio.hashCode()
+        result = 31 * result + isHardware.hashCode()
+        result = 31 * result + hdr.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "FrameInfo(streamIndex=$streamIndex, type=$type, pts=$pts, timeBase=$timeBase, width=$width, height=$height, pixelFormat=$pixelFormat, sampleCount=$sampleCount, sampleRate=$sampleRate, channelCount=$channelCount, sampleFormat=$sampleFormat, channelLayoutMask=$channelLayoutMask, duration=$duration, isKeyframe=$isKeyframe, color=$color, sampleAspectRatio=$sampleAspectRatio, isHardware=$isHardware, hdr=$hdr)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        streamIndex: Int = this.streamIndex,
+        type: MediaType = this.type,
+        pts: Long = this.pts,
+        timeBase: Rational = this.timeBase,
+        width: Int = this.width,
+        height: Int = this.height,
+        pixelFormat: PixelFormat = this.pixelFormat,
+        sampleCount: Int = this.sampleCount,
+        sampleRate: Int = this.sampleRate,
+        channelCount: Int = this.channelCount,
+        sampleFormat: SampleFormat = this.sampleFormat,
+        channelLayoutMask: Long? = this.channelLayoutMask,
+        duration: Long = this.duration,
+        isKeyframe: Boolean = this.isKeyframe,
+        color: ColorInfo = this.color,
+        sampleAspectRatio: Rational = this.sampleAspectRatio,
+        isHardware: Boolean = this.isHardware,
+        hdr: HdrMetadata? = this.hdr,
+    ): FrameInfo = FrameInfo(streamIndex, type, pts, timeBase, width, height, pixelFormat, sampleCount, sampleRate, channelCount, sampleFormat, channelLayoutMask, duration, isKeyframe, color, sampleAspectRatio, isHardware, hdr)
 }
 
 /** FFmpeg's `AV_PROFILE_UNKNOWN`, the profile of a stream nothing determined. */

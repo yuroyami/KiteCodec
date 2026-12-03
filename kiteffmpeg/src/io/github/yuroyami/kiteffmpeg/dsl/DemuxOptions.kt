@@ -17,24 +17,24 @@ import io.github.yuroyami.kiteffmpeg.FFmpegException
  * and an `fflags` value that sets `fastseek`. MP3 seeking is correct only when both are left
  * alone, and either one breaks seeking in a way that looks like a player bug.
  */
-public data class DemuxOptions(
+public class DemuxOptions(
     /** Bytes the demuxer may read to find the streams (`probesize`; FFmpeg reads 5 000 000). */
-    val probeSizeBytes: Long? = null,
+    public val probeSizeBytes: Long? = null,
     /** How much media the stream analysis may read, in microseconds (`analyzeduration`). */
-    val analyzeDurationMicros: Long? = null,
+    public val analyzeDurationMicros: Long? = null,
     /** Frames read to measure a stream's frame rate (`fpsprobesize`). */
-    val fpsProbeFrames: Int? = null,
+    public val fpsProbeFrames: Int? = null,
     /** Demuxer behaviour flags, added to FFmpeg's defaults rather than replacing them (`fflags`). */
-    val flags: Set<DemuxFlag> = emptySet(),
+    public val flags: Set<DemuxFlag> = emptySet(),
     /** The only demuxers the open may use, by FFmpeg name (`format_whitelist`); empty allows all. */
-    val formatWhitelist: Set<String> = emptySet(),
+    public val formatWhitelist: Set<String> = emptySet(),
     /**
      * The only protocols the open and every nested open may use (`protocol_whitelist`), such as
      * `file` or `http,tcp`; empty allows all for an open by address. A playlist that points at
      * another protocol is refused. An open from a byte source with no nested opener takes `data`
      * alone when this is empty, so the bytes reach no file or address by themselves (#239).
      */
-    val protocolWhitelist: Set<String> = emptySet(),
+    public val protocolWhitelist: Set<String> = emptySet(),
     /**
      * How long one network read or write may wait, in microseconds; null waits for ever. Each
      * protocol in FFmpeg takes it under its own name, so an open by address routes it by the
@@ -46,9 +46,9 @@ public data class DemuxOptions(
      * network, so this bounds only the network reads of its nested opens; to stop a read of the
      * caller's own bytes, use [io.github.yuroyami.kiteffmpeg.MediaSource.interrupt].
      */
-    val ioTimeoutMicros: Long? = null,
+    public val ioTimeoutMicros: Long? = null,
     /** Raw option pairs for anything the typed set lacks. They come after the typed ones and win a tie. */
-    val options: Map<String, String> = emptyMap(),
+    public val options: Map<String, String> = emptyMap(),
     /**
      * The demuxer to use, by FFmpeg name, as the command line's `-f`: the open does not probe. This
      * is what opens headerless input, such as `s16le` or `rawvideo`, whose parameters then go in
@@ -56,7 +56,7 @@ public data class DemuxOptions(
      * with [FFmpegError.DemuxerNotFound]. Unlike [formatWhitelist], which only refuses a probed
      * format, this chooses one.
      */
-    val format: String? = null,
+    public val format: String? = null,
 ) {
     /**
      * The exact option pairs, in a stable order: typed knobs first, the raw pairs after. Here
@@ -106,6 +106,49 @@ public data class DemuxOptions(
             flags = setOf(DemuxFlag.NoBuffer),
         )
     }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is DemuxOptions) return false
+        return probeSizeBytes == other.probeSizeBytes &&
+            analyzeDurationMicros == other.analyzeDurationMicros &&
+            fpsProbeFrames == other.fpsProbeFrames &&
+            flags == other.flags &&
+            formatWhitelist == other.formatWhitelist &&
+            protocolWhitelist == other.protocolWhitelist &&
+            ioTimeoutMicros == other.ioTimeoutMicros &&
+            options == other.options &&
+            format == other.format
+    }
+
+    override fun hashCode(): Int {
+        var result = probeSizeBytes.hashCode()
+        result = 31 * result + analyzeDurationMicros.hashCode()
+        result = 31 * result + fpsProbeFrames.hashCode()
+        result = 31 * result + flags.hashCode()
+        result = 31 * result + formatWhitelist.hashCode()
+        result = 31 * result + protocolWhitelist.hashCode()
+        result = 31 * result + ioTimeoutMicros.hashCode()
+        result = 31 * result + options.hashCode()
+        result = 31 * result + format.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "DemuxOptions(probeSizeBytes=$probeSizeBytes, analyzeDurationMicros=$analyzeDurationMicros, fpsProbeFrames=$fpsProbeFrames, flags=$flags, formatWhitelist=$formatWhitelist, protocolWhitelist=$protocolWhitelist, ioTimeoutMicros=$ioTimeoutMicros, options=$options, format=$format)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        probeSizeBytes: Long? = this.probeSizeBytes,
+        analyzeDurationMicros: Long? = this.analyzeDurationMicros,
+        fpsProbeFrames: Int? = this.fpsProbeFrames,
+        flags: Set<DemuxFlag> = this.flags,
+        formatWhitelist: Set<String> = this.formatWhitelist,
+        protocolWhitelist: Set<String> = this.protocolWhitelist,
+        ioTimeoutMicros: Long? = this.ioTimeoutMicros,
+        options: Map<String, String> = this.options,
+        format: String? = this.format,
+    ): DemuxOptions = DemuxOptions(probeSizeBytes, analyzeDurationMicros, fpsProbeFrames, flags, formatWhitelist, protocolWhitelist, ioTimeoutMicros, options, format)
 }
 
 /** The lower-case scheme of [address], or `file` when it has none, as FFmpeg reads a protocol name. */

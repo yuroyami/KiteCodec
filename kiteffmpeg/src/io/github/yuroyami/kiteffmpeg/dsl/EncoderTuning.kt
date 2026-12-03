@@ -26,11 +26,11 @@ import io.github.yuroyami.kiteffmpeg.VideoEncoderSpec
  * exist are `mpeg4`, `mjpeg`, `png` and the platform hardware ones, and NONE of them has a preset
  * or a CRF. A preset in this library was, until now, always a no-op.
  */
-public data class VideoEncoderTuning(
-    val preset: EncoderPreset? = null,
-    val profile: String? = null,
-    val tune: String? = null,
-    val rateControl: RateControl? = null,
+public class VideoEncoderTuning(
+    public val preset: EncoderPreset? = null,
+    public val profile: String? = null,
+    public val tune: String? = null,
+    public val rateControl: RateControl? = null,
 ) {
     init {
         require(profile == null || profile.isNotBlank()) { "profile is blank; leave it null instead" }
@@ -128,12 +128,40 @@ public data class VideoEncoderTuning(
             }
         }
     }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is VideoEncoderTuning) return false
+        return preset == other.preset &&
+            profile == other.profile &&
+            tune == other.tune &&
+            rateControl == other.rateControl
+    }
+
+    override fun hashCode(): Int {
+        var result = preset.hashCode()
+        result = 31 * result + profile.hashCode()
+        result = 31 * result + tune.hashCode()
+        result = 31 * result + rateControl.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "VideoEncoderTuning(preset=$preset, profile=$profile, tune=$tune, rateControl=$rateControl)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        preset: EncoderPreset? = this.preset,
+        profile: String? = this.profile,
+        tune: String? = this.tune,
+        rateControl: RateControl? = this.rateControl,
+    ): VideoEncoderTuning = VideoEncoderTuning(preset, profile, tune, rateControl)
 }
 
 /** Typed audio encoder settings, which [applyTo] folds into an [AudioEncoderSpec]. */
-public data class AudioEncoderTuning(
-    val profile: String? = null,
-    val bitrateBps: Long? = null,
+public class AudioEncoderTuning(
+    public val profile: String? = null,
+    public val bitrateBps: Long? = null,
 ) {
     init {
         require(profile == null || profile.isNotBlank()) { "profile is blank; leave it null instead" }
@@ -151,6 +179,28 @@ public data class AudioEncoderTuning(
         val options = profile?.let { spec.options + ("profile" to it) } ?: spec.options
         return spec.copy(bitrateBps = bitrateBps ?: spec.bitrateBps, options = options)
     }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AudioEncoderTuning) return false
+        return profile == other.profile &&
+            bitrateBps == other.bitrateBps
+    }
+
+    override fun hashCode(): Int {
+        var result = profile.hashCode()
+        result = 31 * result + bitrateBps.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "AudioEncoderTuning(profile=$profile, bitrateBps=$bitrateBps)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        profile: String? = this.profile,
+        bitrateBps: Long? = this.bitrateBps,
+    ): AudioEncoderTuning = AudioEncoderTuning(profile, bitrateBps)
 }
 
 /** The x264 and x265 speed presets, fastest first. A slower preset spends more time for a smaller file. */

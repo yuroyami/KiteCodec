@@ -16,32 +16,60 @@ package io.github.yuroyami.kiteffmpeg
  * can also belong to none, as a transport stream's stream does when FFmpeg found it by its packets
  * rather than in a programme table.
  */
-public data class Program(
+public class Program(
     /** FFmpeg's identifier for this programme, which no other programme of its source has. */
-    val id: Int,
+    public val id: Int,
     /**
      * The programme number the container states, which in a transport stream is the service id
      * that the DVB and ATSC guide tables name a channel by. Null when the container states none,
      * as HLS and DASH do not. A transport stream states it in its programme association table, so
      * a channel that only its service description table names has none, and no streams either.
      */
-    val number: Int?,
+    public val number: Int?,
     /**
      * The [StreamInfo.index] of each stream in this programme, in the order the container lists
      * them. Every one names a stream in [MediaSource.streams].
      */
-    val streamIndexes: List<Int>,
+    public val streamIndexes: List<Int>,
     /**
      * The programme's own tags. A transport stream's channel name and provider are here, under
      * `service_name` and `service_provider`.
      */
-    val metadata: Map<String, String> = emptyMap(),
+    public val metadata: Map<String, String> = emptyMap(),
 ) {
     /** The channel's name from the service description table, or null when there is none. */
     public val serviceName: String? get() = metadata["service_name"]
 
     /** Who provides the channel, from the same table, or null when there is none. */
     public val serviceProvider: String? get() = metadata["service_provider"]
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Program) return false
+        return id == other.id &&
+            number == other.number &&
+            streamIndexes == other.streamIndexes &&
+            metadata == other.metadata
+    }
+
+    override fun hashCode(): Int {
+        var result = id.hashCode()
+        result = 31 * result + number.hashCode()
+        result = 31 * result + streamIndexes.hashCode()
+        result = 31 * result + metadata.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "Program(id=$id, number=$number, streamIndexes=$streamIndexes, metadata=$metadata)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        id: Int = this.id,
+        number: Int? = this.number,
+        streamIndexes: List<Int> = this.streamIndexes,
+        metadata: Map<String, String> = this.metadata,
+    ): Program = Program(id, number, streamIndexes, metadata)
 }
 
 /**

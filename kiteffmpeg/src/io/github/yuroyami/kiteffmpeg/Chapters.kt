@@ -5,14 +5,42 @@ package io.github.yuroyami.kiteffmpeg
  * timeline every other timestamp KiteFFmpeg reports uses (subtract
  * [MediaSource.startTimeMicros] to move onto the relative timeline seeks accept).
  */
-public data class Chapter(
-    val id: Long,
-    val startMicros: Long,
-    val endMicros: Long,
+public class Chapter(
+    public val id: Long,
+    public val startMicros: Long,
+    public val endMicros: Long,
     /** The chapter's own metadata dictionary. The title, when the container wrote one, is here. */
-    val metadata: Map<String, String> = emptyMap(),
+    public val metadata: Map<String, String> = emptyMap(),
 ) {
     public val title: String? get() = metadata["title"]
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Chapter) return false
+        return id == other.id &&
+            startMicros == other.startMicros &&
+            endMicros == other.endMicros &&
+            metadata == other.metadata
+    }
+
+    override fun hashCode(): Int {
+        var result = id.hashCode()
+        result = 31 * result + startMicros.hashCode()
+        result = 31 * result + endMicros.hashCode()
+        result = 31 * result + metadata.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "Chapter(id=$id, startMicros=$startMicros, endMicros=$endMicros, metadata=$metadata)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        id: Long = this.id,
+        startMicros: Long = this.startMicros,
+        endMicros: Long = this.endMicros,
+        metadata: Map<String, String> = this.metadata,
+    ): Chapter = Chapter(id, startMicros, endMicros, metadata)
 }
 
 /**
@@ -20,12 +48,40 @@ public data class Chapter(
  * stream is selected. Assembled from the source's own members, so it can never disagree with
  * them.
  */
-public data class MediaInfo(
-    val durationMicros: Long?,
-    val formatName: String,
-    val metadata: Map<String, String>,
-    val chapters: List<Chapter>,
-)
+public class MediaInfo(
+    public val durationMicros: Long?,
+    public val formatName: String,
+    public val metadata: Map<String, String>,
+    public val chapters: List<Chapter>,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is MediaInfo) return false
+        return durationMicros == other.durationMicros &&
+            formatName == other.formatName &&
+            metadata == other.metadata &&
+            chapters == other.chapters
+    }
+
+    override fun hashCode(): Int {
+        var result = durationMicros.hashCode()
+        result = 31 * result + formatName.hashCode()
+        result = 31 * result + metadata.hashCode()
+        result = 31 * result + chapters.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "MediaInfo(durationMicros=$durationMicros, formatName=$formatName, metadata=$metadata, chapters=$chapters)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        durationMicros: Long? = this.durationMicros,
+        formatName: String = this.formatName,
+        metadata: Map<String, String> = this.metadata,
+        chapters: List<Chapter> = this.chapters,
+    ): MediaInfo = MediaInfo(durationMicros, formatName, metadata, chapters)
+}
 
 /** The assembled container-level view. Reads only members the source already exposes. */
 public val MediaSource.mediaInfo: MediaInfo

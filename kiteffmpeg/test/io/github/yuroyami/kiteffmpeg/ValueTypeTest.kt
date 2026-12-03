@@ -1,0 +1,68 @@
+package io.github.yuroyami.kiteffmpeg
+
+import io.github.yuroyami.kiteffmpeg.dsl.DemuxFlag
+import io.github.yuroyami.kiteffmpeg.dsl.DemuxOptions
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotSame
+
+// The value types that grow are plain classes with hand-written equals, hashCode, toString and copy (#247).
+class ValueTypeTest {
+    private val stream = StreamInfo(
+        index = 0,
+        type = MediaType.Video,
+        codec = CodecId("h264"),
+        timeBase = Rational(1, 1000),
+        durationMicros = 1_000_000,
+        bitrateBps = 1_000,
+        codecExtradata = byteArrayOf(1, 2, 3),
+    )
+
+    @Test
+    fun copyWithNoArgumentsGivesAnEqualValue() {
+        val copy = stream.copy()
+        assertNotSame(stream, copy)
+        assertEquals(stream, copy)
+        assertEquals(stream.hashCode(), copy.hashCode())
+    }
+
+    @Test
+    fun copyReplacesOnlyTheNamedProperty() {
+        val turned = stream.copy(rotationDegrees = 90)
+        assertEquals(90, turned.rotationDegrees)
+        assertEquals(stream.codec, turned.codec)
+        assertNotEquals(stream, turned)
+    }
+
+    @Test
+    fun toStringKeepsTheDataClassFormat() {
+        val text = DemuxOptions(probeSizeBytes = 5).toString()
+        assertEquals(
+            "DemuxOptions(probeSizeBytes=5, analyzeDurationMicros=null, fpsProbeFrames=null, flags=[], " +
+                "formatWhitelist=[], protocolWhitelist=[], ioTimeoutMicros=null, options={}, format=null)",
+            text,
+        )
+    }
+
+    @Test
+    fun everyDemuxOptionsPropertyTakesPartInEquality() {
+        val base = DemuxOptions()
+        val changed = listOf(
+            base.copy(probeSizeBytes = 1),
+            base.copy(analyzeDurationMicros = 1),
+            base.copy(fpsProbeFrames = 1),
+            base.copy(flags = setOf(DemuxFlag.entries.first())),
+            base.copy(formatWhitelist = setOf("mp4")),
+            base.copy(protocolWhitelist = setOf("file")),
+            base.copy(ioTimeoutMicros = 1),
+            base.copy(options = mapOf("a" to "b")),
+            base.copy(format = "mp4"),
+        )
+        for (value in changed) {
+            assertNotEquals(base, value, "$value")
+            assertEquals(value, value.copy())
+            assertEquals(value.hashCode(), value.copy().hashCode())
+        }
+    }
+}

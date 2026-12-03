@@ -6,25 +6,62 @@ package io.github.yuroyami.kiteffmpeg
  * track's `StereoMode`. FFmpeg reads it into the stream's `AVStereo3D` and splits nothing, so a
  * renderer that draws the picture whole shows both views side by side or one above the other.
  */
-public data class Stereo3D(
+public class Stereo3D(
     /** How the two views are packed into each picture. */
-    val type: Stereo3DType,
+    public val type: Stereo3DType,
     /** True when the right or bottom view is the left eye's, the reverse of what [type] draws. */
-    val inverted: Boolean,
+    public val inverted: Boolean,
     /** Which views the pictures hold. */
-    val view: Stereo3DView,
+    public val view: Stereo3DView,
     /** The eye whose view to show when drawing in 2D, or null when the container names neither. */
-    val primaryEye: StereoEye?,
+    public val primaryEye: StereoEye?,
     /** The distance between the centres of the camera's two lenses in micrometres, or null when unstated. */
-    val baselineMicrometres: Long?,
+    public val baselineMicrometres: Long?,
     /**
      * How far to shift the two views against each other, which moves the plane that appears at
      * the screen's depth, from -1 to 1. Zero when the container states none.
      */
-    val horizontalDisparityAdjustment: Rational,
+    public val horizontalDisparityAdjustment: Rational,
     /** The horizontal field of view in degrees, or null when unstated. */
-    val horizontalFieldOfView: Rational?,
-)
+    public val horizontalFieldOfView: Rational?,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Stereo3D) return false
+        return type == other.type &&
+            inverted == other.inverted &&
+            view == other.view &&
+            primaryEye == other.primaryEye &&
+            baselineMicrometres == other.baselineMicrometres &&
+            horizontalDisparityAdjustment == other.horizontalDisparityAdjustment &&
+            horizontalFieldOfView == other.horizontalFieldOfView
+    }
+
+    override fun hashCode(): Int {
+        var result = type.hashCode()
+        result = 31 * result + inverted.hashCode()
+        result = 31 * result + view.hashCode()
+        result = 31 * result + primaryEye.hashCode()
+        result = 31 * result + baselineMicrometres.hashCode()
+        result = 31 * result + horizontalDisparityAdjustment.hashCode()
+        result = 31 * result + horizontalFieldOfView.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "Stereo3D(type=$type, inverted=$inverted, view=$view, primaryEye=$primaryEye, baselineMicrometres=$baselineMicrometres, horizontalDisparityAdjustment=$horizontalDisparityAdjustment, horizontalFieldOfView=$horizontalFieldOfView)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        type: Stereo3DType = this.type,
+        inverted: Boolean = this.inverted,
+        view: Stereo3DView = this.view,
+        primaryEye: StereoEye? = this.primaryEye,
+        baselineMicrometres: Long? = this.baselineMicrometres,
+        horizontalDisparityAdjustment: Rational = this.horizontalDisparityAdjustment,
+        horizontalFieldOfView: Rational? = this.horizontalFieldOfView,
+    ): Stereo3D = Stereo3D(type, inverted, view, primaryEye, baselineMicrometres, horizontalDisparityAdjustment, horizontalFieldOfView)
+}
 
 /** How two views are packed into each picture, FFmpeg's `AVStereo3DType`. */
 public enum class Stereo3DType {

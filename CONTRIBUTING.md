@@ -246,7 +246,11 @@ When one of these classes gains a property, follow these steps:
    `@Deprecated(level = DeprecationLevel.HIDDEN)`. Each one calls the new member.
 4. Add the property to `equals`, `hashCode` and `toString`.
 
-`./kotlin check abi klibAbi` then reports only added members. Small values that a specification
+`./kotlin check abi klibAbi` then reports only added members. One line of the JVM dump also
+changes: the old `copy` gains the `synthetic` flag, because Kotlin compiles a hidden member that
+way. Compiled callers still link to a synthetic method, so the change is not a break.
+
+Small values that a specification
 fixes stay data classes: `Rational`, the Dolby Vision and Matroska records, the HDR mastering
 records, `SphericalMapping`, `VideoCrop`, `Vp9CodecInfo`, the filter nodes of the filter DSL and the
 small result types such as `FFmpegLogLine`. A new public type follows the same split.

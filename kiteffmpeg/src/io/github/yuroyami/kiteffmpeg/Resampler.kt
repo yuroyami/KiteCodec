@@ -1,16 +1,44 @@
 package io.github.yuroyami.kiteffmpeg
 
 /** A sample rate, a channel count and a sample format: the shape of one audio stream. */
-public data class AudioSpec(
-    val sampleRate: Int,
-    val channels: Int,
-    val sampleFormat: SampleFormat,
+public class AudioSpec(
+    public val sampleRate: Int,
+    public val channels: Int,
+    public val sampleFormat: SampleFormat,
     /**
      * Which speaker each channel belongs to, as an FFmpeg channel mask. Null means FFmpeg's default
      * layout for [channels]. Its channel count must equal [channels].
      */
-    val channelLayoutMask: Long? = null,
-)
+    public val channelLayoutMask: Long? = null,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AudioSpec) return false
+        return sampleRate == other.sampleRate &&
+            channels == other.channels &&
+            sampleFormat == other.sampleFormat &&
+            channelLayoutMask == other.channelLayoutMask
+    }
+
+    override fun hashCode(): Int {
+        var result = sampleRate.hashCode()
+        result = 31 * result + channels.hashCode()
+        result = 31 * result + sampleFormat.hashCode()
+        result = 31 * result + channelLayoutMask.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "AudioSpec(sampleRate=$sampleRate, channels=$channels, sampleFormat=$sampleFormat, channelLayoutMask=$channelLayoutMask)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        sampleRate: Int = this.sampleRate,
+        channels: Int = this.channels,
+        sampleFormat: SampleFormat = this.sampleFormat,
+        channelLayoutMask: Long? = this.channelLayoutMask,
+    ): AudioSpec = AudioSpec(sampleRate, channels, sampleFormat, channelLayoutMask)
+}
 
 /**
  * Converts audio frames between sample rates, channel counts and sample formats with FFmpeg's

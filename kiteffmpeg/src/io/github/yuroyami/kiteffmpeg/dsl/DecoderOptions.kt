@@ -6,17 +6,17 @@ package io.github.yuroyami.kiteffmpeg.dsl
  * never a per-frame call. [compile] is the pure, golden-tested mapping to option pairs; a wrong
  * key in [options] reproduces the funnel's measured EINVAL path rather than being filtered here.
  */
-public data class DecoderOptions(
+public class DecoderOptions(
     /** Skip the loop filter for frames below this importance. The scrubbing half-pair. */
-    val skipLoopFilter: DecoderSkip? = null,
+    public val skipLoopFilter: DecoderSkip? = null,
     /** Skip DECODING frames below this importance. The other half of scrubbing. */
-    val skipFrame: DecoderSkip? = null,
+    public val skipFrame: DecoderSkip? = null,
     /** Error-detection strictness flags, joined the way `err_detect` wants them. */
-    val errorDetection: Set<ErrorDetection> = emptySet(),
+    public val errorDetection: Set<ErrorDetection> = emptySet(),
     /** Frame versus slice threading, beyond the existing thread COUNT parameter. */
-    val threadType: DecoderThreadType? = null,
+    public val threadType: DecoderThreadType? = null,
     /** The escape hatch: raw `av_opt_set` pairs for anything the typed set lacks. */
-    val options: Map<String, String> = emptyMap(),
+    public val options: Map<String, String> = emptyMap(),
 ) {
     /** The exact option pairs, in a stable order: typed knobs first, escape hatch after. */
     public fun compile(): List<Pair<String, String>> = buildList {
@@ -37,6 +37,37 @@ public data class DecoderOptions(
             skipFrame = DecoderSkip.NonKey,
         )
     }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is DecoderOptions) return false
+        return skipLoopFilter == other.skipLoopFilter &&
+            skipFrame == other.skipFrame &&
+            errorDetection == other.errorDetection &&
+            threadType == other.threadType &&
+            options == other.options
+    }
+
+    override fun hashCode(): Int {
+        var result = skipLoopFilter.hashCode()
+        result = 31 * result + skipFrame.hashCode()
+        result = 31 * result + errorDetection.hashCode()
+        result = 31 * result + threadType.hashCode()
+        result = 31 * result + options.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "DecoderOptions(skipLoopFilter=$skipLoopFilter, skipFrame=$skipFrame, errorDetection=$errorDetection, threadType=$threadType, options=$options)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        skipLoopFilter: DecoderSkip? = this.skipLoopFilter,
+        skipFrame: DecoderSkip? = this.skipFrame,
+        errorDetection: Set<ErrorDetection> = this.errorDetection,
+        threadType: DecoderThreadType? = this.threadType,
+        options: Map<String, String> = this.options,
+    ): DecoderOptions = DecoderOptions(skipLoopFilter, skipFrame, errorDetection, threadType, options)
 }
 
 /** avcodec's skip ladder, by its own option value names. */

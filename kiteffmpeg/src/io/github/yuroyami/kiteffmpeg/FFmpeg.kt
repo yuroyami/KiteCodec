@@ -166,20 +166,72 @@ public enum class FFmpegComponent {
  * are what the linked runtime answers today. Two columns and not one, because a single column cannot
  * express the failure that matters: the two disagreeing while every symbol still resolves.
  */
-public data class Versions(
-    val avutil:     String,
-    val avcodec:    String,
-    val avformat:   String,
-    val avfilter:   String,
-    val swscale:    String,
-    val swresample: String,
-    val avutilHeader:     String,
-    val avcodecHeader:    String,
-    val avformatHeader:   String,
-    val avfilterHeader:   String,
-    val swscaleHeader:    String,
-    val swresampleHeader: String,
-)
+public class Versions(
+    public val avutil:     String,
+    public val avcodec:    String,
+    public val avformat:   String,
+    public val avfilter:   String,
+    public val swscale:    String,
+    public val swresample: String,
+    public val avutilHeader:     String,
+    public val avcodecHeader:    String,
+    public val avformatHeader:   String,
+    public val avfilterHeader:   String,
+    public val swscaleHeader:    String,
+    public val swresampleHeader: String,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Versions) return false
+        return avutil == other.avutil &&
+            avcodec == other.avcodec &&
+            avformat == other.avformat &&
+            avfilter == other.avfilter &&
+            swscale == other.swscale &&
+            swresample == other.swresample &&
+            avutilHeader == other.avutilHeader &&
+            avcodecHeader == other.avcodecHeader &&
+            avformatHeader == other.avformatHeader &&
+            avfilterHeader == other.avfilterHeader &&
+            swscaleHeader == other.swscaleHeader &&
+            swresampleHeader == other.swresampleHeader
+    }
+
+    override fun hashCode(): Int {
+        var result = avutil.hashCode()
+        result = 31 * result + avcodec.hashCode()
+        result = 31 * result + avformat.hashCode()
+        result = 31 * result + avfilter.hashCode()
+        result = 31 * result + swscale.hashCode()
+        result = 31 * result + swresample.hashCode()
+        result = 31 * result + avutilHeader.hashCode()
+        result = 31 * result + avcodecHeader.hashCode()
+        result = 31 * result + avformatHeader.hashCode()
+        result = 31 * result + avfilterHeader.hashCode()
+        result = 31 * result + swscaleHeader.hashCode()
+        result = 31 * result + swresampleHeader.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "Versions(avutil=$avutil, avcodec=$avcodec, avformat=$avformat, avfilter=$avfilter, swscale=$swscale, swresample=$swresample, avutilHeader=$avutilHeader, avcodecHeader=$avcodecHeader, avformatHeader=$avformatHeader, avfilterHeader=$avfilterHeader, swscaleHeader=$swscaleHeader, swresampleHeader=$swresampleHeader)"
+
+    /** Returns a copy of this value with the given properties replaced. */
+    public fun copy(
+        avutil: String = this.avutil,
+        avcodec: String = this.avcodec,
+        avformat: String = this.avformat,
+        avfilter: String = this.avfilter,
+        swscale: String = this.swscale,
+        swresample: String = this.swresample,
+        avutilHeader: String = this.avutilHeader,
+        avcodecHeader: String = this.avcodecHeader,
+        avformatHeader: String = this.avformatHeader,
+        avfilterHeader: String = this.avfilterHeader,
+        swscaleHeader: String = this.swscaleHeader,
+        swresampleHeader: String = this.swresampleHeader,
+    ): Versions = Versions(avutil, avcodec, avformat, avfilter, swscale, swresample, avutilHeader, avcodecHeader, avformatHeader, avfilterHeader, swscaleHeader, swresampleHeader)
+}
 
 /**
  * The FFmpeg identity report: what this build was compiled against, what it is linked to, and
