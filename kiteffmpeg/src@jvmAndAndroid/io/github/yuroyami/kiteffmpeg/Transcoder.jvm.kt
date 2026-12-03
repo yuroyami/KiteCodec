@@ -22,14 +22,61 @@ public actual object Transcoder {
         startMicros: Long,
         endMicros: Long,
         metadata: Map<String, String>,
+        videoDecoding: VideoDecoding,
         dispatcher: CoroutineDispatcher?,
         onProgress: ((TranscodeProgress) -> Unit)?,
     ): Unit = transcodeEnds(
         inputAt(input, emptyMap()), outputAt(output),
         spec, videoFilter, videoCopy, audioSpec, audioFilter, audioCopy, subtitleCopy, subtitleCodec,
-            startMicros, endMicros, metadata, dispatcher, onProgress,
+            startMicros, endMicros, metadata, videoDecoding, dispatcher, onProgress,
     )
 
+    @Deprecated("Kept for callers compiled before videoDecoding existed.", level = DeprecationLevel.HIDDEN)
+    @Throws(FFmpegException::class, CancellationException::class)
+    public actual suspend fun transcode(
+        input: String,
+        output: String,
+        spec: VideoEncoderSpec?,
+        videoFilter: String?,
+        videoCopy: Boolean,
+        audioSpec: AudioEncoderSpec?,
+        audioFilter: String?,
+        audioCopy: Boolean,
+        subtitleCopy: Boolean,
+        subtitleCodec: CodecId?,
+        startMicros: Long,
+        endMicros: Long,
+        metadata: Map<String, String>,
+        dispatcher: CoroutineDispatcher?,
+        onProgress: ((TranscodeProgress) -> Unit)?,
+    ): Unit = transcode(input = input, output = output, spec = spec, videoFilter = videoFilter, videoCopy = videoCopy, audioSpec = audioSpec, audioFilter = audioFilter, audioCopy = audioCopy, subtitleCopy = subtitleCopy, subtitleCodec = subtitleCodec, startMicros = startMicros, endMicros = endMicros, metadata = metadata, videoDecoding = VideoDecoding.Software, dispatcher = dispatcher, onProgress = onProgress)
+
+    @Throws(FFmpegException::class, CancellationException::class)
+    public actual suspend fun transcode(
+        input: String,
+        inputOptions: Map<String, String>,
+        output: String,
+        spec: VideoEncoderSpec?,
+        videoFilter: String?,
+        videoCopy: Boolean,
+        audioSpec: AudioEncoderSpec?,
+        audioFilter: String?,
+        audioCopy: Boolean,
+        subtitleCopy: Boolean,
+        subtitleCodec: CodecId?,
+        startMicros: Long,
+        endMicros: Long,
+        metadata: Map<String, String>,
+        videoDecoding: VideoDecoding,
+        dispatcher: CoroutineDispatcher?,
+        onProgress: ((TranscodeProgress) -> Unit)?,
+    ): Unit = transcodeEnds(
+        inputAt(input, inputOptions), outputAt(output),
+        spec, videoFilter, videoCopy, audioSpec, audioFilter, audioCopy, subtitleCopy, subtitleCodec,
+            startMicros, endMicros, metadata, videoDecoding, dispatcher, onProgress,
+    )
+
+    @Deprecated("Kept for callers compiled before videoDecoding existed.", level = DeprecationLevel.HIDDEN)
     @Throws(FFmpegException::class, CancellationException::class)
     public actual suspend fun transcode(
         input: String,
@@ -48,12 +95,35 @@ public actual object Transcoder {
         metadata: Map<String, String>,
         dispatcher: CoroutineDispatcher?,
         onProgress: ((TranscodeProgress) -> Unit)?,
+    ): Unit = transcode(input = input, inputOptions = inputOptions, output = output, spec = spec, videoFilter = videoFilter, videoCopy = videoCopy, audioSpec = audioSpec, audioFilter = audioFilter, audioCopy = audioCopy, subtitleCopy = subtitleCopy, subtitleCodec = subtitleCodec, startMicros = startMicros, endMicros = endMicros, metadata = metadata, videoDecoding = VideoDecoding.Software, dispatcher = dispatcher, onProgress = onProgress)
+
+    @Throws(FFmpegException::class, CancellationException::class)
+    public actual suspend fun transcode(
+        input: () -> MediaByteSource,
+        output: MediaByteSink,
+        format: String,
+        outputOptions: Map<String, String>,
+        spec: VideoEncoderSpec?,
+        videoFilter: String?,
+        videoCopy: Boolean,
+        audioSpec: AudioEncoderSpec?,
+        audioFilter: String?,
+        audioCopy: Boolean,
+        subtitleCopy: Boolean,
+        subtitleCodec: CodecId?,
+        startMicros: Long,
+        endMicros: Long,
+        metadata: Map<String, String>,
+        videoDecoding: VideoDecoding,
+        dispatcher: CoroutineDispatcher?,
+        onProgress: ((TranscodeProgress) -> Unit)?,
     ): Unit = transcodeEnds(
-        inputAt(input, inputOptions), outputAt(output),
+        inputFrom(input), outputInto(output, format, outputOptions),
         spec, videoFilter, videoCopy, audioSpec, audioFilter, audioCopy, subtitleCopy, subtitleCodec,
-            startMicros, endMicros, metadata, dispatcher, onProgress,
+            startMicros, endMicros, metadata, videoDecoding, dispatcher, onProgress,
     )
 
+    @Deprecated("Kept for callers compiled before videoDecoding existed.", level = DeprecationLevel.HIDDEN)
     @Throws(FFmpegException::class, CancellationException::class)
     public actual suspend fun transcode(
         input: () -> MediaByteSource,
@@ -73,11 +143,7 @@ public actual object Transcoder {
         metadata: Map<String, String>,
         dispatcher: CoroutineDispatcher?,
         onProgress: ((TranscodeProgress) -> Unit)?,
-    ): Unit = transcodeEnds(
-        inputFrom(input), outputInto(output, format, outputOptions),
-        spec, videoFilter, videoCopy, audioSpec, audioFilter, audioCopy, subtitleCopy, subtitleCodec,
-            startMicros, endMicros, metadata, dispatcher, onProgress,
-    )
+    ): Unit = transcode(input = input, output = output, format = format, outputOptions = outputOptions, spec = spec, videoFilter = videoFilter, videoCopy = videoCopy, audioSpec = audioSpec, audioFilter = audioFilter, audioCopy = audioCopy, subtitleCopy = subtitleCopy, subtitleCodec = subtitleCodec, startMicros = startMicros, endMicros = endMicros, metadata = metadata, videoDecoding = VideoDecoding.Software, dispatcher = dispatcher, onProgress = onProgress)
 
     /** The three overloads, once they have said where the input and the output are. */
     private suspend fun transcodeEnds(
@@ -94,6 +160,7 @@ public actual object Transcoder {
         startMicros: Long,
         endMicros: Long,
         metadata: Map<String, String>,
+        videoDecoding: VideoDecoding,
         dispatcher: CoroutineDispatcher?,
         onProgress: ((TranscodeProgress) -> Unit)?,
     ): Unit = output.owning {
@@ -111,6 +178,7 @@ public actual object Transcoder {
             startMicros,
             endMicros,
             metadata,
+            videoDecoding,
             dispatcher,
             onProgress,
         )
@@ -131,10 +199,14 @@ public actual object Transcoder {
         startMicros: Long,
         endMicros: Long,
         metadata: Map<String, String>,
+        videoDecoding: VideoDecoding,
         dispatcher: CoroutineDispatcher?,
         onProgress: ((TranscodeProgress) -> Unit)?,
     ) {
         Internals.requireCompatible()
+        if (videoDecoding == VideoDecoding.Hardware) {
+            throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "VideoDecoding.Hardware in Transcoder is not wired yet"))
+        }
         require(!(videoCopy && (spec != null || videoFilter != null))) {
             "videoCopy is mutually exclusive with spec/videoFilter"
         }

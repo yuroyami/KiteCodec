@@ -96,6 +96,9 @@ public expect object Transcoder {
      *                  or shorter than the selection, and every frame the filter makes from the
      *                  selection is encoded.
      * @param metadata container tags written into the output header (`title`, `artist`, …)
+     * @param videoDecoding [VideoDecoding.Hardware] decodes the input video on the platform's
+     *                      hardware decoder, where one takes the stream, and falls back to
+     *                      software otherwise. The default decodes on the CPU (#273).
      * @param dispatcher where the blocking work runs. Null runs it on `Dispatchers.IO`, the pool
      *                   for blocking calls. Pass your own to choose the threads, for example
      *                   `Dispatchers.IO.limitedParallelism(2)` to cap how many transcodes run
@@ -109,6 +112,27 @@ public expect object Transcoder {
      *         filter, or a decode, filter, encode or write fails. Swift and Objective-C receive it
      *         as an error.
      */
+    @Throws(FFmpegException::class, CancellationException::class)
+    public suspend fun transcode(
+        input: String,
+        output: String,
+        spec: VideoEncoderSpec? = null,
+        videoFilter: String? = null,
+        videoCopy: Boolean = false,
+        audioSpec: AudioEncoderSpec? = null,
+        audioFilter: String? = null,
+        audioCopy: Boolean = false,
+        subtitleCopy: Boolean = false,
+        subtitleCodec: CodecId? = null,
+        startMicros: Long = 0L,
+        endMicros: Long = Long.MAX_VALUE,
+        metadata: Map<String, String> = emptyMap(),
+        videoDecoding: VideoDecoding = VideoDecoding.Software,
+        dispatcher: CoroutineDispatcher? = null,
+        onProgress: ((TranscodeProgress) -> Unit)? = null,
+    )
+
+    @Deprecated("Kept for callers compiled before videoDecoding existed.", level = DeprecationLevel.HIDDEN)
     @Throws(FFmpegException::class, CancellationException::class)
     public suspend fun transcode(
         input: String,
@@ -154,6 +178,28 @@ public expect object Transcoder {
         startMicros: Long = 0L,
         endMicros: Long = Long.MAX_VALUE,
         metadata: Map<String, String> = emptyMap(),
+        videoDecoding: VideoDecoding = VideoDecoding.Software,
+        dispatcher: CoroutineDispatcher? = null,
+        onProgress: ((TranscodeProgress) -> Unit)? = null,
+    )
+
+    @Deprecated("Kept for callers compiled before videoDecoding existed.", level = DeprecationLevel.HIDDEN)
+    @Throws(FFmpegException::class, CancellationException::class)
+    public suspend fun transcode(
+        input: String,
+        inputOptions: Map<String, String>,
+        output: String,
+        spec: VideoEncoderSpec? = null,
+        videoFilter: String? = null,
+        videoCopy: Boolean = false,
+        audioSpec: AudioEncoderSpec? = null,
+        audioFilter: String? = null,
+        audioCopy: Boolean = false,
+        subtitleCopy: Boolean = false,
+        subtitleCodec: CodecId? = null,
+        startMicros: Long = 0L,
+        endMicros: Long = Long.MAX_VALUE,
+        metadata: Map<String, String> = emptyMap(),
         dispatcher: CoroutineDispatcher? = null,
         onProgress: ((TranscodeProgress) -> Unit)? = null,
     )
@@ -173,6 +219,29 @@ public expect object Transcoder {
      *                      `frag_keyframe+empty_moov`.
      * @throws FFmpegException as the path overload does. Swift and Objective-C receive it as an error.
      */
+    @Throws(FFmpegException::class, CancellationException::class)
+    public suspend fun transcode(
+        input: () -> MediaByteSource,
+        output: MediaByteSink,
+        format: String,
+        outputOptions: Map<String, String> = emptyMap(),
+        spec: VideoEncoderSpec? = null,
+        videoFilter: String? = null,
+        videoCopy: Boolean = false,
+        audioSpec: AudioEncoderSpec? = null,
+        audioFilter: String? = null,
+        audioCopy: Boolean = false,
+        subtitleCopy: Boolean = false,
+        subtitleCodec: CodecId? = null,
+        startMicros: Long = 0L,
+        endMicros: Long = Long.MAX_VALUE,
+        metadata: Map<String, String> = emptyMap(),
+        videoDecoding: VideoDecoding = VideoDecoding.Software,
+        dispatcher: CoroutineDispatcher? = null,
+        onProgress: ((TranscodeProgress) -> Unit)? = null,
+    )
+
+    @Deprecated("Kept for callers compiled before videoDecoding existed.", level = DeprecationLevel.HIDDEN)
     @Throws(FFmpegException::class, CancellationException::class)
     public suspend fun transcode(
         input: () -> MediaByteSource,
