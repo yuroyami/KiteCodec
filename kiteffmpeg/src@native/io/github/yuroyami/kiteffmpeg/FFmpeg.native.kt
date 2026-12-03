@@ -92,12 +92,13 @@ public actual object FFmpeg {
         return addNativeLogListener(level, listener)
     }
 
-    public actual fun nativeObjectCounts(): NativeObjectCounts =
-        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "native object counts are not wired yet"))
+    public actual fun nativeObjectCounts(): NativeObjectCounts = NativeLedger.counts()
 
     public actual var recordAllocationSites: Boolean
-        get() = false
-        set(_) = throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "allocation sites are not wired yet"))
+        get() = NativeLedger.recordSites
+        set(value) {
+            NativeLedger.recordSites = value
+        }
 
     @Throws(FFmpegException::class, kotlin.coroutines.cancellation.CancellationException::class)
     public actual suspend fun createAsyncRuntime(): AsyncMediaRuntime {

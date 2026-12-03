@@ -103,6 +103,10 @@ public actual class Frame internal constructor(
     @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
     private val cleaner = if (ownsPointer) kotlin.native.ref.createCleaner(hold) { it.reap() } else null
 
+    init {
+        if (ownsPointer) hold.track()
+    }
+
     private val closed: Boolean get() = hold.closed
 
     private fun checkOpen() = check(!closed) { "Frame is closed, its native buffers are gone" }

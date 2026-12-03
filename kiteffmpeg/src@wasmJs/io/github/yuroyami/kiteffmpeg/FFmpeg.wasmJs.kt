@@ -95,12 +95,13 @@ public actual object FFmpeg {
     public actual fun addLogListener(level: FFmpegLogLevel, listener: FFmpegLogSink): AutoCloseable =
         WebLog.addListener(level, listener)
 
-    public actual fun nativeObjectCounts(): NativeObjectCounts =
-        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "native object counts are not wired yet"))
+    public actual fun nativeObjectCounts(): NativeObjectCounts = NativeLedger.counts()
 
     public actual var recordAllocationSites: Boolean
-        get() = false
-        set(_) = throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "allocation sites are not wired yet"))
+        get() = NativeLedger.recordSites
+        set(value) {
+            NativeLedger.recordSites = value
+        }
 
     // A runtime on the web is a codec module of its own, and only the page knows where it is.
     public actual suspend fun createAsyncRuntime(): AsyncMediaRuntime = throw FFmpegException(

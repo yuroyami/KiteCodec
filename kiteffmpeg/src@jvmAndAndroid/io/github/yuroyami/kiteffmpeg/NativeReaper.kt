@@ -18,6 +18,12 @@ internal class NativeClaim(
 ) {
     private var watch: NativeReaper.Watch? = null
 
+    /** Where the owner was made, when [FFmpeg.recordAllocationSites] was on then. */
+    private var site: String? = null
+
+    /** True while [NativeLedger] counts this claim's owner as live. */
+    private var counted = false
+
     /** Frees the token if it is still held. Called with this claim's lock held by [close]. */
     internal fun release() {
         val held = token
@@ -26,10 +32,16 @@ internal class NativeClaim(
         watch?.let { NativeReaper.forget(it) }
         watch = null
         free(held)
+        if (counted) {
+            counted = false
+            NativeLedger.closed(kind)
+        }
     }
 
     /** Asks the reaper to free the token when [owner] is collected with it still held. */
     internal fun watch(owner: Any) {
+        site = NativeLedger.opened(kind)
+        counted = true
         watch = NativeReaper.watch(owner, this)
     }
 
@@ -41,14 +53,12 @@ internal class NativeClaim(
             token = 0L
             watch = null
             free(held)
+            counted = false
             true
         }
         if (leaked) {
             NativeReaper.countLeak()
-            FFmpegLog.warn(
-                "kiteffmpeg",
-                "A $kind was collected without close(); its native memory was freed late. Close every $kind you receive.",
-            )
+            NativeLedger.leaked(kind, site)
         }
     }
 }

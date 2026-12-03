@@ -24,11 +24,27 @@ internal class NativeHold<T : CPointed>(
     var closed: Boolean = false
         private set
 
+    /** Where the owner was made, when [FFmpeg.recordAllocationSites] was on then. */
+    private var site: String? = null
+
+    /** True while [NativeLedger] counts this hold's owner as live. */
+    private var counted = false
+
+    /** Counts the owner as live; called once by an owner whose cleaner frees this hold. */
+    fun track() {
+        site = NativeLedger.opened(kind)
+        counted = true
+    }
+
     /** Frees the pointer once. The caller holds this lock, as the owner's close does. */
     fun release() {
         if (closed) return
         closed = true
         free(pointer)
+        if (counted) {
+            counted = false
+            NativeLedger.closed(kind)
+        }
     }
 
     /** The cleaner's half: the owner was collected, so free what it left behind and say so. */
@@ -39,15 +55,13 @@ internal class NativeHold<T : CPointed>(
             } else {
                 closed = true
                 free(pointer)
+                counted = false
                 true
             }
         }
         if (leaked) {
             NativeLeaks.count.incrementAndGet()
-            FFmpegLog.warn(
-                "kiteffmpeg",
-                "A $kind was collected without close(); its native memory was freed late. Close every $kind you receive.",
-            )
+            NativeLedger.leaked(kind, site)
         }
     }
 }

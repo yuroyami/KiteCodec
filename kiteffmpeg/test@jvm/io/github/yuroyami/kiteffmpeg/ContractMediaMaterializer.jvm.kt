@@ -60,3 +60,8 @@ internal actual fun contractPausedInput(bytes: ByteArray, pauseAt: Int): Contrac
         override fun resume() = gate.countDown()
     }
 }
+
+internal actual fun collectGarbageOnce() {
+    System.gc()
+    Thread.sleep(20)
+}

@@ -162,3 +162,9 @@ private fun writeAll(pipe: HANDLE?, bytes: ByteArray, offset: Int, length: Int):
     }
     true
 }
+
+@OptIn(kotlin.native.runtime.NativeRuntimeApi::class)
+internal actual fun collectGarbageOnce() {
+    kotlin.native.runtime.GC.collect()
+    platform.windows.Sleep(20u)
+}

@@ -99,6 +99,10 @@ public actual class Packet internal constructor(
     @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
     private val cleaner = kotlin.native.ref.createCleaner(hold) { it.reap() }
 
+    init {
+        hold.track()
+    }
+
     private val closed: Boolean get() = hold.closed
 
     /**

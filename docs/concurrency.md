@@ -86,6 +86,22 @@ A `FilterGraph` follows the same rule: `feedInput`, `flushInput`, and collecting
 
 Frames emitted by `decodedFrames`, `decodeStreams`, and `FilterGraph.process` are owned by the collector: each stays valid until you `close()` it, so `toList()` and handing a frame to another coroutine are safe. `buffer()`, `flowOn`, `conflate` and `produceIn` are not: a flow canceled part way drops the frames they queued without closing them, so use `bufferFrames()` instead. The obligation is release, not timing. Close every collected frame, or its native buffers leak. Callback-style outputs (`FilterGraph.feedInput`'s `onOutput`) are the exception: those frames are valid only inside the callback, so call `copy()` to keep one. The full ownership contract is in [Decoding, Frame ownership](decoding.md#frame-ownership).
 
+### Find a frame or packet that was never closed
+
+A frame or packet collected without `close()` is freed late by a safety net, which logs one warning for it. To find the code that dropped it, count and record:
+
+```kotlin
+FFmpeg.recordAllocationSites = true          // each warning now names where the object was made
+val before = FFmpeg.nativeObjectCounts()
+runTheWorkYouSuspect()
+val after = FFmpeg.nativeObjectCounts()
+// after.liveFrames > before.liveFrames: frames of that work are still open.
+// after.leakedFrames > before.leakedFrames: the collector found some that were never closed.
+FFmpeg.recordAllocationSites = false
+```
+
+Recording costs a stack trace for every frame, so turn it on only while you hunt a leak. The warnings reach the sink of `FFmpeg.setLogSink` and every listener of `FFmpeg.addLogListener`, with the component `kiteffmpeg`.
+
 ## Cancellation
 
 The pipelines cooperate with structured concurrency: cancellation is honored at suspension points. Canceling the coroutine that runs `Transcoder.transcode`, collects a decode flow, or awaits a `drive` call stops the work at the next suspension and releases the native resources on the way out (decoders, frames, and graphs are freed in `finally` blocks; `use { }` handles the objects you opened yourself).

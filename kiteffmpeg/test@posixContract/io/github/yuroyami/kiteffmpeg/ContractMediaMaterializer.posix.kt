@@ -144,3 +144,9 @@ private fun writeAll(descriptor: Int, bytes: ByteArray, offset: Int, length: Int
     }
     return true
 }
+
+@OptIn(kotlin.native.runtime.NativeRuntimeApi::class)
+internal actual fun collectGarbageOnce() {
+    kotlin.native.runtime.GC.collect()
+    platform.posix.usleep(20_000u)
+}

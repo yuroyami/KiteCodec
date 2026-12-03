@@ -44,9 +44,8 @@ public actual class Packet internal constructor(
     public actual val newPrograms: List<Program>? = null,
 ) : AutoCloseable {
 
-    init {
-        WebReaper.watch(this, moduleInUseOrNull(), pointer, WebReaper.PACKET)
-    }
+    /** True while [NativeLedger] counts this packet as live. */
+    private val counted: Boolean = WebReaper.watch(this, moduleInUseOrNull(), pointer, WebReaper.PACKET)
 
     /** A closed packet throws IllegalStateException, with the message the other backends use. */
     private fun alive(): Int {
@@ -105,7 +104,7 @@ public actual class Packet internal constructor(
         val p = pointer
         if (p != 0) {
             pointer = 0
-            WebReaper.forget(this)
+            WebReaper.forget(this, WebReaper.PACKET, counted)
             val m = requireModule()
             ffkmp_packet_unref(m, p)
             ffkmp_packet_free(m, p)

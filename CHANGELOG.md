@@ -63,6 +63,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   opened a hundred decoders (#261). A target up to 2 s after the last answer is reached without a
   seek, and the decoder skips the unreferenced frames that show before the target. On a 20 s H.264
   clip, 50 thumbnails took 31 ms through an extractor and 182 ms through `extractFrame`.
+- `FFmpeg.nativeObjectCounts()` answers how many frames and packets hold native memory now and how
+  many were collected without `close()`. With `FFmpeg.recordAllocationSites` on, the warning for a
+  leaked frame or packet names where it was made. Before, a leak showed only as one warning per
+  object, with no count and no place, on the JVM, Android, native and the web alike (#242).
 
 ### Changed
 

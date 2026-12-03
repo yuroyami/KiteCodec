@@ -36,3 +36,6 @@ internal expect fun contractPausedInput(bytes: ByteArray, pauseAt: Int): Contrac
 
 /** How long a paused input waits for [ContractPausedInput.resume] before it sends the rest anyway. */
 internal const val PAUSE_LIMIT_MILLIS: Long = 20_000L
+
+/** Runs the garbage collector once and gives the safety net's thread a moment to free what it found. */
+internal expect fun collectGarbageOnce()

@@ -6,7 +6,9 @@ import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_frame_free
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_packet_free
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_packet_unref
 import kotlin.js.JsAny
+import kotlin.js.JsString
 import kotlin.js.toJsReference
+import kotlin.js.toJsString
 
 /**
  * Frees the codec-module memory of a web [Frame] or [Packet] that was collected without `close()` (#242).
@@ -26,21 +28,31 @@ internal object WebReaper {
     /** Null where the engine has no `FinalizationRegistry`; nothing is watched there. */
     private val registry: JsAny? by lazy { if (hasFinalizationRegistry()) newRegistry(::reap) else null }
 
-    /** Frees [pointer] from [module] when [owner] is collected before its `close()`. */
-    fun watch(owner: Any, module: JsAny?, pointer: Int, kind: Int) {
-        if (pointer == 0 || module == null) return
-        val watcher = registry ?: return
-        registryRegister(watcher, owner.toJsReference(), module, pointer, kind)
+    /**
+     * Counts [owner] as live and frees [pointer] from [module] when [owner] is collected before its
+     * `close()`. Answers whether [owner] is counted, which its `close()` hands to [forget].
+     */
+    fun watch(owner: Any, module: JsAny?, pointer: Int, kind: Int): Boolean {
+        if (pointer == 0) return false
+        val site = NativeLedger.opened(nameOf(kind))
+        val watcher = registry
+        if (module != null && watcher != null) {
+            registryRegister(watcher, owner.toJsReference(), module, pointer, kind, site?.toJsString())
+        }
+        return true
     }
 
-    /** Called by `close()`, so the registry never frees a pointer twice. */
-    fun forget(owner: Any) {
+    /** Called by `close()`, so the registry never frees a pointer twice, and the live count drops. */
+    fun forget(owner: Any, kind: Int, counted: Boolean) {
+        if (counted) NativeLedger.closed(nameOf(kind))
         val watcher = registry ?: return
         registryUnregister(watcher, owner.toJsReference())
     }
 
-    private fun reap(module: JsAny, pointer: Int, kind: Int) {
-        val name = if (kind == PACKET) "Packet" else "Frame"
+    private fun nameOf(kind: Int): String = if (kind == PACKET) NativeLedger.PACKET else NativeLedger.FRAME
+
+    private fun reap(module: JsAny, pointer: Int, kind: Int, site: JsString?) {
+        val name = nameOf(kind)
         try {
             if (kind == PACKET) {
                 ffkmp_packet_unref(module, pointer)
@@ -53,10 +65,7 @@ internal object WebReaper {
             return
         }
         leaks++
-        FFmpegLog.warn(
-            "kiteffmpeg",
-            "A $name was collected without close(); its native memory was freed late. Close every $name you receive.",
-        )
+        NativeLedger.leaked(name, site?.toString())
     }
 
     const val FRAME: Int = 0
@@ -66,11 +75,11 @@ internal object WebReaper {
 @JsFun("() => typeof FinalizationRegistry === 'function'")
 private external fun hasFinalizationRegistry(): Boolean
 
-@JsFun("(onCollect) => new FinalizationRegistry((held) => onCollect(held.m, held.p, held.k))")
-private external fun newRegistry(onCollect: (JsAny, Int, Int) -> Unit): JsAny
+@JsFun("(onCollect) => new FinalizationRegistry((held) => onCollect(held.m, held.p, held.k, held.s))")
+private external fun newRegistry(onCollect: (JsAny, Int, Int, JsString?) -> Unit): JsAny
 
-@JsFun("(registry, owner, m, p, k) => { registry.register(owner, { m: m, p: p, k: k }, owner); }")
-private external fun registryRegister(registry: JsAny, owner: JsAny, m: JsAny, p: Int, k: Int)
+@JsFun("(registry, owner, m, p, k, s) => { registry.register(owner, { m: m, p: p, k: k, s: s }, owner); }")
+private external fun registryRegister(registry: JsAny, owner: JsAny, m: JsAny, p: Int, k: Int, s: JsString?)
 
 @JsFun("(registry, owner) => { registry.unregister(owner); }")
 private external fun registryUnregister(registry: JsAny, owner: JsAny)

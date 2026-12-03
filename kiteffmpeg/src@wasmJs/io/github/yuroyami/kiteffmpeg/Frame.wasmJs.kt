@@ -47,9 +47,8 @@ public actual class Frame internal constructor(
     private val timeBase: Rational,
 ) : AutoCloseable {
 
-    init {
-        WebReaper.watch(this, moduleInUseOrNull(), pointer, WebReaper.FRAME)
-    }
+    /** True while [NativeLedger] counts this frame as live. */
+    private val counted: Boolean = WebReaper.watch(this, moduleInUseOrNull(), pointer, WebReaper.FRAME)
 
     /** A closed frame throws IllegalStateException here, as it does on the JVM, Android and native. */
     private fun alive(): Int {
@@ -277,7 +276,7 @@ public actual class Frame internal constructor(
         val p = pointer
         if (p != 0) {
             pointer = 0
-            WebReaper.forget(this)
+            WebReaper.forget(this, WebReaper.FRAME, counted)
             ffkmp_frame_free(requireModule(), p)
         }
     }
