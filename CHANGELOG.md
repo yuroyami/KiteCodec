@@ -113,6 +113,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `AsyncMediaSource.extractFrame` now goes back to the first byte of a stream that cannot seek by
   time, such as raw H.264, and decodes forward, as `MediaSource.extractFrame` does. Before, it
   refused such a stream with `FFmpegError.Unsupported` (#253).
+- `extractFrame` and `FrameExtractor.extract` now fail with `FFmpegError.Unsupported` on a raw
+  stream read from a pipe, which cannot go back to its first byte. Before, FFmpeg's byte seek
+  answered success there while it stayed at the end, so the call failed as "no frame at" with
+  `FFmpegError.Internal` (#253). The web `MediaSource.extractFrame` now follows the same rule as the
+  other backends: it goes back to the first byte when a seek by time is refused, and dates a frame
+  with no time by its place.
 - On the web, a `Frame` or `Packet` that is collected without `close()` now has its codec-module
   memory freed, with one warning to the log sink. Before, that memory stayed allocated until the
   page closed (#242).

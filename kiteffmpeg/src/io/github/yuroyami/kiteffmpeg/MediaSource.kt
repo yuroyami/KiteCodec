@@ -244,7 +244,8 @@ public expect class MediaSource : AutoCloseable {
      * @throws FFmpegException when the seek or decode fails. A stream that cannot seek by time, such
      *   as raw H.264, goes back to its first byte and decodes forward to [atMicros], dating a frame
      *   that carries no time by its place and the stream's frame rate; one that cannot go back
-     *   either, such as a pipe, fails with [FFmpegError.Unsupported] (#253).
+     *   either, such as a pipe, fails with [FFmpegError.Unsupported] (#253). After a seek by
+     *   time, the first frame that carries no time is the answer. Every backend follows this rule.
      */
     @Throws(FFmpegException::class, CancellationException::class)
     public suspend fun extractFrame(atMicros: Long, stream: StreamInfo? = null): Frame

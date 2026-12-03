@@ -6,12 +6,18 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 /**
  * A stream that cannot seek by time, here raw Annex-B H.264 whose frames carry no timestamp, gives
  * extractFrame the frame at its target: it goes back to the first byte and counts frames at the
  * stream's rate (#253). It used to fail at the seek with a bare EPERM. The async runtime follows
  * the same rule through its packet reader; it used to refuse such a stream.
+ *
+ * Read from a pipe, the same stream cannot go back to its first byte either, and every way to
+ * extract a frame refuses it as [FFmpegError.Unsupported]. FFmpeg's byte seek answered 0 there
+ * while its cursor stayed at the end, so the walk found no frame and failed as "no frame at".
  */
 class UnseekableExtractTest {
 
@@ -72,6 +78,84 @@ class UnseekableExtractTest {
             }
         } finally {
             runtime.close()
+        }
+    }
+
+    /** Bytes in order, once: a pipe. */
+    private class Pipe(private val bytes: ByteArray) : MediaByteSource {
+        private var position = 0
+        override val size: Long? = null
+        override val seekable: Boolean = false
+
+        override fun read(into: ByteArray, offset: Int, length: Int): Int {
+            if (position >= bytes.size) return -1
+            val count = minOf(length, bytes.size - position)
+            bytes.copyInto(into, offset, position, position + count)
+            position += count
+            return count
+        }
+
+        override fun seek(position: Long): Unit = error("a pipe never seeks")
+
+        override fun close() {}
+    }
+
+    private class AsyncPipe(private val bytes: ByteArray) : AsyncMediaByteSource {
+        private var position = 0
+        override val seekable: Boolean = false
+
+        override suspend fun size(): Long? = null
+
+        override suspend fun read(into: ByteArray, offset: Int, length: Int): Int {
+            if (position >= bytes.size) return -1
+            val count = minOf(length, bytes.size - position)
+            bytes.copyInto(into, offset, position, position + count)
+            position += count
+            return count
+        }
+
+        override suspend fun seek(position: Long): Unit = error("a pipe never seeks")
+
+        override suspend fun close() {}
+    }
+
+    private fun assertUnseekable(failure: FFmpegException) {
+        assertIs<FFmpegError.Unsupported>(failure.error, "the refusal of a pipe: ${failure.message}")
+    }
+
+    @Test
+    fun aPipeThatCannotGoBackIsRefusedAsUnsupported() = runBlocking {
+        val input = rawStream() ?: return@runBlocking println("unseekable extract degraded: no ffmpeg")
+        val bytes = readContractBytes(input)
+        MediaSource.open(Pipe(bytes)).use { source ->
+            assertUnseekable(assertFailsWith<FFmpegException> { source.extractFrame(2_000_000L) })
+        }
+        MediaSource.open(Pipe(bytes)).use { source ->
+            source.openFrameExtractor().use { extractor ->
+                assertUnseekable(assertFailsWith<FFmpegException> { extractor.extract(2_000_000L) })
+            }
+        }
+        val runtime = FFmpeg.createAsyncRuntime()
+        try {
+            runtime.open(AsyncPipe(bytes)).useAsync { source ->
+                assertUnseekable(assertFailsWith<FFmpegException> { source.extractFrame(2_000_000L) })
+            }
+        } finally {
+            runtime.close()
+        }
+    }
+
+    /** A container that seeks forward by reading still answers from a pipe. */
+    @Test
+    fun aMatroskaPipeStillAnswersAFrameAhead() = runBlocking {
+        val input = contractOutputPath("mkv").also(paths::add)
+        val made = MediaOracle.generate(
+            listOf("-f", "lavfi", "-i", "testsrc=size=160x120:rate=25:duration=4", "-c:v", "libx264", "-g", "25", "-bf", "0"),
+            input,
+        )
+        if (!made) return@runBlocking println("unseekable extract degraded: no ffmpeg")
+        MediaSource.open(Pipe(readContractBytes(input))).use { source ->
+            source.extractFrame(2_000_000L).use { assertEquals(2_000L, it.info.pts, "the frame at 2 s, in milliseconds") }
         }
     }
 }

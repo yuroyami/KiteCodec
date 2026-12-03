@@ -414,6 +414,7 @@ public actual class MediaSource internal constructor(
         openPacketReader(streams).use { it.seek(micros, SeekDirection.Backward, null) }
     }
 
+    @OptIn(KiteFFmpegLowLevelApi::class)
     public actual suspend fun extractFrame(atMicros: Long, stream: StreamInfo?): Frame {
         val target = stream ?: primaryVideo
             ?: throw FFmpegException(FFmpegError.Internal("this media has no video stream to extract from"))
@@ -424,13 +425,14 @@ public actual class MediaSource internal constructor(
         // With only the target on, the C seek checks its landing, so a picture stream aims at the
         // target itself (#252).
         val landing = (atMicros - readerSeekBackoffMicros(target)).coerceAtLeast(0L)
-        // A stream that cannot seek by time is refused with the reason (#253); the web build reads
-        // no raw elementary stream, where the JVM and native go back to the first byte instead.
-        try {
+        // A stream that cannot seek by time goes back to its first byte and decodes forward, as on
+        // the JVM and native (#253).
+        val fromStart = try {
             openPacketReader(listOf(target)).use { it.seek(landing, SeekDirection.Backward, null) }
+            false
         } catch (refused: FFmpegException) {
-            if (refused.error.code == SEEK_REFUSED) throw unseekableExtract(atMicros)
-            throw refused
+            if (refused.error.code != SEEK_REFUSED) throw refused
+            true
         }
         // Both opened INSIDE the try. They used to sit outside it, so a throwing openDecoder left
         // the reader open and readerActive true for ever: that MediaSource could never open another
@@ -439,42 +441,37 @@ public actual class MediaSource internal constructor(
         var decoder: StreamDecoder? = null
         try {
             val liveReader = openPacketReader(listOf(target)).also { reader = it }
+            if (fromStart && liveReader.rewindToFirstByte() < 0) throw unseekableExtract(atMicros)
             val liveDecoder = openDecoder(target).also { decoder = it }
-            // The first frame whose own timestamp reaches the target. An untimed frame cannot be
-            // compared, so it is passed over rather than guessed at.
-            fun Frame.reachesTarget(): Boolean {
-                val pts = info.takeIf { it.hasPts }?.pts ?: return false
-                return rescaleQ(pts, target.timeBase, Rational.Tb_us) - startTimeMicros >= atMicros
-            }
-            while (true) {
-                val packet = liveReader.read() ?: break
-                packet.use { p ->
-                    while (!liveDecoder.send(p)) {
-                        while (true) {
-                            val frame = liveDecoder.receive() ?: break
-                            if (frame.reachesTarget()) return frame
-                            frame.close()
-                        }
-                    }
-                    while (true) {
-                        val frame = liveDecoder.receive() ?: break
-                        if (frame.reachesTarget()) return frame
-                        frame.close()
-                    }
-                }
-            }
-            while (!liveDecoder.send(null)) {
+            var walked = 0
+            // The first frame whose time reaches the target, by the rule of the other backends:
+            // counted from the first byte, an untimed frame's place gives its time, and after a real
+            // seek an untimed frame is taken as it comes.
+            fun next(): Frame? {
                 while (true) {
-                    val frame = liveDecoder.receive() ?: break
-                    if (frame.reachesTarget()) return frame
+                    val frame = liveDecoder.receive() ?: return null
+                    walked += 1
+                    val time = try {
+                        frame.ptsMicros?.let { it - startTimeMicros }
+                            ?: (if (fromStart) untimedFrameMicros(walked - 1, target.video?.frameRate) else null)
+                            ?: Long.MAX_VALUE
+                    } catch (failure: Throwable) {
+                        frame.close()
+                        throw failure
+                    }
+                    if (time >= atMicros) return frame
                     frame.close()
                 }
             }
             while (true) {
-                val frame = liveDecoder.receive() ?: break
-                if (frame.reachesTarget()) return frame
-                frame.close()
+                val packet = liveReader.read() ?: break
+                packet.use { p ->
+                    while (!liveDecoder.send(p)) next()?.let { return it }
+                    next()?.let { return it }
+                }
             }
+            while (!liveDecoder.send(null)) next()?.let { return it }
+            next()?.let { return it }
             throw FFmpegException(
                 FFmpegError.Internal("no frame at ${atMicros}us (beyond the end of the stream?)"),
             )

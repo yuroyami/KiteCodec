@@ -700,6 +700,19 @@ KC_API int ffkmp_fmt_take_tag_changes(AVFormatContext *ctx, int stream_index) {
     return changes;
 }
 
+/* A seek by byte that says when it did not move. FFmpeg's generic byte seek ignores what
+   avio_seek answers and returns 0, so on a pipe a rewind to byte 0 "succeeded" while the cursor
+   stayed at the end, and extractFrame then found no frame at all (#253). On an input that cannot
+   seek, a cursor that stands where it stood and past the target is answered as AVERROR(ESPIPE). */
+static int kc_seek_bytes(AVFormatContext *ctx, int stream_index,
+                         int64_t min_ts, int64_t ts, int64_t max_ts, int flags) {
+    int64_t before = ctx->pb ? avio_tell(ctx->pb) : -1;
+    int rc = avformat_seek_file(ctx, stream_index, min_ts, ts, max_ts, flags);
+    if (rc < 0 || !ctx->pb || (ctx->pb->seekable & AVIO_SEEKABLE_NORMAL)) return rc;
+    if (before > max_ts && avio_tell(ctx->pb) == before) return AVERROR(ESPIPE);
+    return rc;
+}
+
 /* avformat_seek_file, which av_seek_frame cannot express: a bounded window rather than a single
    target. A player uses it to say "land at or before here, but no earlier than there", which is
    what makes a retry ladder cheap instead of a fixed pessimistic backoff. A window that ends at its
@@ -712,6 +725,7 @@ KC_API int ffkmp_fmt_seek_file(AVFormatContext *ctx, int stream_index,
     if (max_ts == ts && min_ts <= ts && !(flags & (AVSEEK_FLAG_BYTE | AVSEEK_FLAG_ANY | AVSEEK_FLAG_FRAME)))
         return kc_seek_keyframe(ctx, stream_index, 1, min_ts, ts, flags);
     kc_held_drop(ctx);
+    if (flags & AVSEEK_FLAG_BYTE) return kc_seek_bytes(ctx, stream_index, min_ts, ts, max_ts, flags);
     return avformat_seek_file(ctx, stream_index, min_ts, ts, max_ts, flags);
 }
 
