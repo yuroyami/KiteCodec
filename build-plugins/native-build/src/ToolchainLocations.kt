@@ -39,12 +39,12 @@ fun findKonanc(kotlinVersion: String): File? {
     fun toolchainFolders() = kotlinToolchainCache().resolve("extract.cache").listFiles().orEmpty()
         .filter { it.isDirectory && "kotlin-native-prebuilt-$kotlinVersion-" in it.name }
     fun toolchainCopy() = toolchainFolders()
-        .filter { File(it.path + ".flag").isFile }
+        .filter { File(it.path + ".flag").isFile && it.resolve(COMPILER_JAR).isFile }
         .map { it.resolve("bin/$executable") }
         .firstOrNull { it.canExecute() }
     val konanCopy = konanDataDir().listFiles().orEmpty()
         .filter { it.isDirectory && it.name.startsWith("kotlin-native-prebuilt-") && it.name.endsWith("-$kotlinVersion") }
-        .filter { it.resolve(COMPLETE_MARK).isFile }
+        .filter { it.resolve(COMPLETE_MARK).isFile && it.resolve(COMPILER_JAR).isFile }
         .map { it.resolve("bin/$executable") }
         .firstOrNull { it.canExecute() }
     toolchainCopy()?.let { return it }
@@ -59,6 +59,28 @@ fun findKonanc(kotlinVersion: String): File? {
 }
 
 private const val UNPACK_WAIT_NANOS = 5L * 60 * 1_000_000_000
+
+/** The jar that holds the Kotlin/Native compiler, relative to its home. */
+private const val COMPILER_JAR = "konan/lib/kotlin-native-compiler-embeddable.jar"
+
+/**
+ * The command that runs the compiler of the Kotlin/Native whose launcher is [konanc] with
+ * [arguments], through `java` and the compiler jar, as the launcher script does, but without it.
+ *
+ * On Windows `run_konan.bat` finds its home through 8.3 short paths, and run from the folder the
+ * Kotlin Toolchain 0.14 unpacks Kotlin/Native into, java failed to load the compiler's main class.
+ * Every Windows CI job then failed at its sysroot warmup. The flags are the script's own.
+ */
+fun konancCommand(konanc: File, arguments: List<String>, javaHome: File, javaFeature: Int): List<String> {
+    val home = konanc.absoluteFile.parentFile.parentFile
+    val windows = konanc.name.endsWith(".bat")
+    val java = javaHome.resolve("bin").resolve(if (windows) "java.exe" else "java")
+    val nativeAccess = if (javaFeature >= 24) listOf("--enable-native-access=ALL-UNNAMED") else emptyList()
+    return listOf(java.path, "-ea", "-Xmx3G", "-XX:TieredStopAtLevel=1", "-Dfile.encoding=UTF-8", "-Dkonan.home=${home.path}") +
+        nativeAccess +
+        listOf("-cp", home.resolve(COMPILER_JAR).path, "org.jetbrains.kotlin.cli.utilities.MainKt", "konanc") +
+        arguments
+}
 
 /** Written into an unpacked Kotlin/Native folder once every file of it is in place. */
 private const val COMPLETE_MARK = ".kiteffmpeg-complete"
@@ -169,12 +191,13 @@ fun ensureKonanSysroot(konanTarget: String, kotlinVersion: String) {
         val work = Files.createTempDirectory("kiteffmpeg-konan-sysroot").toFile()
         try {
             val source = work.resolve("warmup.kt").apply { writeText("fun main() {}\n") }
+            val arguments = listOf(
+                "-target", konanTarget, "-produce", "program",
+                "-o", work.resolve("warmup").absolutePath, source.absolutePath,
+            )
             ExecOperations().exec {
-                commandLine(
-                    konanc.absolutePath, "-target", konanTarget, "-produce", "program",
-                    "-o", work.resolve("warmup").absolutePath, source.absolutePath,
-                )
-                environment("JAVA_HOME", System.getProperty("java.home"))
+                commandLine(konancCommand(konanc, arguments, File(System.getProperty("java.home")), Runtime.version().feature()))
+                environment("LIBCLANG_DISABLE_CRASH_RECOVERY", "1")
             }
         } finally {
             work.deleteRecursively()
