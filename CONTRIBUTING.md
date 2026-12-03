@@ -214,10 +214,42 @@ API-breaking changes must be intentional and called out in `CHANGELOG.md`.
 
 A default parameter added to a public function still breaks compiled callers, because the
 compiled signature changes. When a public function gains a parameter, keep the old signature as a
-bridge marked `@Deprecated(level = DeprecationLevel.HIDDEN)`. A data class that gains a field
-cannot keep its old constructor that way, so the release notes say that the release is not binary
-compatible and name the classes. Diff the ABI dumps between the two release tags before a release,
-and name every removed `fun` line in the notes.
+bridge marked `@Deprecated(level = DeprecationLevel.HIDDEN)`. Diff the ABI dumps between the two
+release tags before a release, and name every removed `fun` line in the notes.
+
+### Value types that grow
+
+A data class cannot grow without a break. Its `copy` and its `componentN` functions are part of
+the binary interface, and Kotlin forbids a second `copy` beside the generated one. So a public type
+that may gain a field is a plain class, not a data class. These types are plain classes:
+
+- What a probe or a decoder reports: `StreamInfo`, `VideoStreamInfo`, `AudioStreamInfo`,
+  `FrameInfo`, `ColorInfo`, `Disposition`, `HdrMetadata`, `Stereo3D`, `MediaProbe`, `MediaInfo`,
+  `Program`, `Chapter`, `Subtitle`, `TranscodeProgress` and `Versions`.
+- What a caller passes in: `DemuxOptions`, `DecoderOptions`, `VideoEncoderSpec`,
+  `AudioEncoderSpec`, `VideoEncoderTuning`, `AudioEncoderTuning`, `VideoInput`, `AudioInput` and
+  `AudioSpec`.
+
+Each of these classes has the following shape:
+
+- A public primary constructor with `public val` parameters, and the same defaults as before.
+- Hand-written `equals`, `hashCode` and `toString`. `toString` prints `Name(field=value, ...)`,
+  as a data class does, so logs keep their format.
+- A hand-written `copy` with one parameter for each property, each defaulting to the current value.
+- No `componentN` functions, so these types do not destructure.
+
+When one of these classes gains a property, follow these steps:
+
+1. Add the property as the last constructor parameter, with a default.
+2. Add the same parameter, with the same default, as the last parameter of `copy`.
+3. Keep the old constructor and the old `copy` as members marked
+   `@Deprecated(level = DeprecationLevel.HIDDEN)`. Each one calls the new member.
+4. Add the property to `equals`, `hashCode` and `toString`.
+
+`./kotlin check abi klibAbi` then reports only added members. Small values that a specification
+fixes stay data classes: `Rational`, the Dolby Vision and Matroska records, the HDR mastering
+records, `SphericalMapping`, `VideoCrop`, `Vp9CodecInfo`, the filter nodes of the filter DSL and the
+small result types such as `FFmpegLogLine`. A new public type follows the same split.
 
 ## Reporting issues
 
