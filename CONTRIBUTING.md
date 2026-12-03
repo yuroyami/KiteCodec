@@ -241,7 +241,7 @@ Each of these classes has the following shape:
 When one of these classes gains a property, follow these steps:
 
 1. Add the property as the last constructor parameter, with a default.
-2. Add the same parameter, with the same default, as the last parameter of `copy`.
+2. Add the same parameter as the last parameter of `copy`, defaulting to the current value.
 3. Keep the old constructor and the old `copy` as members marked
    `@Deprecated(level = DeprecationLevel.HIDDEN)`. Each one calls the new member.
 4. Add the property to `equals`, `hashCode` and `toString`.
@@ -250,10 +250,10 @@ When one of these classes gains a property, follow these steps:
 changes: the old `copy` gains the `synthetic` flag, because Kotlin compiles a hidden member that
 way. Compiled callers still link to a synthetic method, so the change is not a break.
 
-Small values that a specification
-fixes stay data classes: `Rational`, the Dolby Vision and Matroska records, the HDR mastering
-records, `SphericalMapping`, `VideoCrop`, `Vp9CodecInfo`, the filter nodes of the filter DSL and the
-small result types such as `FFmpegLogLine`. A new public type follows the same split.
+Small values that a specification fixes stay data classes: the Dolby Vision and Matroska records,
+the HDR mastering records, `SphericalMapping`, `VideoCrop`, `Vp9CodecInfo`, the filter nodes of the
+filter DSL and the small result types such as `FFmpegLogLine`. A new public type follows the same
+split.
 
 ## Reporting issues
 
