@@ -21,14 +21,18 @@ public value class EncoderId(public val name: String) {
         public val Flac: EncoderId = EncoderId("flac")
         public val PcmS16: EncoderId = EncoderId("pcm_s16le")
 
+        /** libopus, the default Opus encoder. Every build except the web one links it. */
+        public val LibOpus: EncoderId = EncoderId("libopus")
+
+        /** LAME, the only MP3 encoder. Every build except the web one links it. */
+        public val LibMp3Lame: EncoderId = EncoderId("libmp3lame")
+
         /** GPL or external encoders, present only in an FFmpeg built with them. */
         public val Libx264: EncoderId = EncoderId("libx264")
         public val Libx265: EncoderId = EncoderId("libx265")
         public val LibSvtAv1: EncoderId = EncoderId("libsvtav1")
         public val LibVpxVp9: EncoderId = EncoderId("libvpx-vp9")
         public val LibAomAv1: EncoderId = EncoderId("libaom-av1")
-        public val LibOpus: EncoderId = EncoderId("libopus")
-        public val LibMp3Lame: EncoderId = EncoderId("libmp3lame")
 
         /** Hardware encoders. They exist only in builds with the matching platform support. */
         public val H264VideoToolbox: EncoderId = EncoderId("h264_videotoolbox")

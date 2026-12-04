@@ -620,7 +620,7 @@ class PipelineRoundTripTest {
         val path = tmp("codecname.ogg")
         MediaSink.open(path).use { sink ->
             val enc = sink.addAudioEncoder(
-                AudioEncoderSpec(codec = CodecId("libopus"), sampleRate = 48_000, channels = 1)
+                AudioEncoderSpec(codec = CodecId.Opus, sampleRate = 48_000, channels = 1, encoder = EncoderId.LibOpus)
             )
             val samples = enc.frameSize.takeIf { it > 0 } ?: 960
             runBlocking {

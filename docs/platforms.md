@@ -86,13 +86,18 @@ means that the encoder is in the build and has not encoded anything yet.
 | --- | --- | --- | --- | --- | --- | --- |
 | Video, software | `mpeg4`, `h263`, `mjpeg`, `png` | same | same | same | same | `mpeg4` and `mjpeg`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. `h263`, `png`, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
 | Video, hardware | `h264_videotoolbox`, `hevc_videotoolbox` | `h264_videotoolbox`, `hevc_videotoolbox` | none | none | `h264_mediacodec`, `hevc_mediacodec` | `h264_videotoolbox` on macOS: the `macos-arm64` and `vendored-lgpl` jobs. `hevc_videotoolbox`, the iPhone and Apple TV encoders and the MediaCodec encoders: built, not run. |
-| Audio | `aac`, `opus`, `flac`, `alac`, `ac3`, `eac3`, `pcm_s16le`, `pcm_s24le`, `pcm_f32le` | same | same | same | same | `aac`, `flac` and `pcm_s16le`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. The other encoders, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
+| Audio | `aac`, `libopus`, `opus`, `libmp3lame`, `flac`, `alac`, `ac3`, `eac3`, `pcm_s16le`, `pcm_s24le`, `pcm_f32le` | same | same | same | same | `aac`, `flac` and `pcm_s16le`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. `libopus` and `libmp3lame`: an M2 Mac on the JVM and on macOS arm64 (2026-12-04). The other encoders, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
 | Subtitles | `mov_text`, `srt`, `subrip`, `ass`, `webvtt` | same | same | same | same | `mov_text`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. The other encoders, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
 
-No third-party encoder is linked: no `libx264`, `libx265`, `libsvtav1`, `libopus` or `libmp3lame`.
-`mpeg4` is in every build, so code that must encode something without a GPL or hardware encoder
-always has one. `opus` is FFmpeg's own encoder, and FFmpeg marks it experimental. It opens only when
-the encoder options set `strict` to `experimental`.
+Two encoder libraries are linked into every build: libopus (`libopus`) and LAME (`libmp3lame`).
+No video encoder library is linked: no `libx264`, `libx265` or `libsvtav1`. `mpeg4` is in every
+build, so code that must encode something without a GPL or hardware encoder always has one.
+
+- `libopus` is the default Opus encoder: `AudioEncoderSpec(codec = CodecId.Opus)` opens it.
+- `opus` is FFmpeg's own Opus encoder, and FFmpeg marks it experimental. It opens only when you
+  name it with `encoder = EncoderId.Opus` and the encoder options set `strict` to `experimental`.
+- `libmp3lame` is the only MP3 encoder: `AudioEncoderSpec(codec = CodecId.Mp3)` opens it.
+- FFmpeg's own Opus decoder decodes Opus. The libopus decoder is not in the build.
 
 ### Hardware decoding
 
@@ -124,11 +129,12 @@ FFmpeg uses a MediaCodec decoder only when you ask for it by name, for example
 | --- | --- |
 | Muxers | `mp4`, `mov`, `ipod`, `webm`, `matroska`, `matroska_audio`, `mp3`, `wav`, `flac`, `ogg`, `opus`, `mpegts`, `image2`, and the subtitle files `srt`, `ass` and `webvtt` |
 | Protocols | `file`, `fd`, `pipe`, `data`, `http`, `tcp`, `udp`, `rtp`, `rtmp`, `ftp` |
-| Video filters | `scale`, `pad`, `crop`, `transpose`, `hflip`, `vflip`, `fps`, `fade`, `setsar`, `setdar`, `setparams`, `drawbox`, `overlay`, `hue`, `unsharp`, `vignette`, `colorbalance`, `colorlevels`, `curves`, `lut`, `colorchannelmixer`, `gblur`, `avgblur`, `format`, `split`, `null`, `trim`, `setpts`, `loop`, `tpad`, `yadif`, `bwdif` |
+| Video filters | `scale`, `pad`, `crop`, `transpose`, `hflip`, `vflip`, `fps`, `fade`, `setsar`, `setdar`, `setparams`, `drawbox`, `overlay`, `hue`, `unsharp`, `vignette`, `colorbalance`, `colorlevels`, `curves`, `lut`, `colorchannelmixer`, `gblur`, `avgblur`, `format`, `split`, `null`, `trim`, `setpts`, `loop`, `tpad`, `yadif`, `bwdif`, `rotate` |
 | Audio filters | `aresample`, `aformat`, `volume`, `atempo`, `adelay`, `afade`, `amix`, `pan`, `anull`, `atrim`, `asetpts`, `asetrate`, `loudnorm`, `ebur128`, `alimiter` |
 | Bitstream filters | All of them. FFmpeg inserts the right one during a stream copy. |
 
-There is no `drawtext`, `eq` or `boxblur`, because `eq` and `boxblur` are GPL in FFmpeg. Use `hue`
+There is no `drawtext`, `eq` or `boxblur`, because `eq` and `boxblur` are GPL in FFmpeg. For text,
+render it in the app and lay it over the video with `overlay`, as [Recipes](recipes.md) shows. Use `hue`
 (its `b` parameter sets the brightness), `colorlevels` or `curves` where you would use `eq`, and
 `gblur` or `avgblur` where you would use `boxblur`.
 

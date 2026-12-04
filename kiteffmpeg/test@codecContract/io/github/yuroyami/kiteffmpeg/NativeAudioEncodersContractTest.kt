@@ -36,7 +36,8 @@ class NativeAudioEncodersContractTest {
     /** One new encoder and the container that it writes into. */
     private class Case(val codec: String, val extension: String, val options: Map<String, String> = emptyMap())
 
-    // FFmpeg marks its Opus encoder experimental, so it opens only with `strict` set.
+    // FFmpeg marks its Opus encoder experimental, so it opens only with `strict` set. Each case
+    // names its encoder, because libopus is the default Opus encoder since every build links it.
     private val cases = listOf(
         Case("opus", "ogg", mapOf("strict" to "experimental")),
         Case("alac", "m4a"),
@@ -50,6 +51,7 @@ class NativeAudioEncodersContractTest {
         channels = CHANNELS,
         sampleFormat = format,
         options = case.options,
+        encoder = EncoderId(case.codec),
     )
 
     /** Sample [index] of the tone, between -0.5 and 0.5. */

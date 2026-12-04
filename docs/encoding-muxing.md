@@ -162,13 +162,23 @@ audio.drive(audioFrames)         // audioFrames: Flow<Frame>
 
 Six channels are 5.1 with back surrounds or 5.1 with side surrounds, and the count alone cannot say which. `0x60FL` is 5.1 with side surrounds, the layout AC-3 decodes to. A mask whose channel count differs from `channels` is refused.
 
-The audio encoders in every build are FFmpeg's own `aac`, `opus`, `flac`, `alac`, `ac3` and `eac3`, and three PCM formats. There is no MP3 encoder. FFmpeg marks its Opus encoder experimental, so it opens only when `options` sets `strict` to `experimental`:
+The audio encoders in every native build are FFmpeg's own `aac`, `opus`, `flac`, `alac`, `ac3` and `eac3`, three PCM formats, and two encoder libraries: libopus (`libopus`) and LAME (`libmp3lame`). The web build encodes nothing.
+
+- Opus: `codec = CodecId.Opus` opens libopus, because FFmpeg prefers it to its own experimental encoder. Opus takes 48 kHz audio.
+- MP3: `codec = CodecId.Mp3` opens LAME, the only MP3 encoder.
+- FFmpeg's own Opus encoder opens only when you name it and set `strict` to `experimental`.
 
 ```kotlin
-val opus = sink.addAudioEncoder(
+// Each encoder goes into a sink whose container takes it: .opus or .ogg for Opus, .mp3 for MP3.
+val opus = opusSink.addAudioEncoder(AudioEncoderSpec(codec = CodecId.Opus, sampleRate = 48_000))
+val mp3 = mp3Sink.addAudioEncoder(AudioEncoderSpec(codec = CodecId.Mp3, sampleRate = 44_100))
+
+// FFmpeg's own Opus encoder, by name.
+val nativeOpus = opusSink.addAudioEncoder(
     AudioEncoderSpec(
         codec = CodecId.Opus,
-        sampleRate = 48_000,     // the only rate the Opus encoder takes
+        sampleRate = 48_000,
+        encoder = EncoderId.Opus,
         options = mapOf("strict" to "experimental"),
     )
 )

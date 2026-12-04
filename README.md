@@ -294,13 +294,12 @@ player.
 
 ## A few limitations to know about
 
-- No third-party encoder is linked: no `libx264`, `libx265`, `libsvtav1`, `libopus` or
-  `libmp3lame`. The software video encoders are `mpeg4`, `h263`, `mjpeg` and `png`, and the audio
-  ones are `aac`, `opus`, `flac`, `alac`, `ac3`, `eac3` and three PCM formats. There is no MP3
-  encoder. FFmpeg marks its `opus` encoder experimental, so it opens only with the encoder option
-  `strict` set to `experimental`. The hardware encoders are VideoToolbox H.264 and
-  HEVC on macOS, the iPhone and the Apple TV (not the simulators), and MediaCodec H.264 and HEVC
-  on Android.
+- No video encoder library is linked: no `libx264`, `libx265` or `libsvtav1`. The software video
+  encoders are `mpeg4`, `h263`, `mjpeg` and `png`. The audio ones are `aac`, `libopus` (the
+  default for Opus), FFmpeg's own `opus`, `libmp3lame` (LAME, for MP3), `flac`, `alac`, `ac3`,
+  `eac3` and three PCM formats. The web build encodes nothing. The hardware encoders are
+  VideoToolbox H.264 and HEVC on macOS, the iPhone and the Apple TV (not the simulators), and
+  MediaCodec H.264 and HEVC on Android.
   Decoding covers far more formats than encoding.
 - No GPL build is published, because a GPL FFmpeg would make your whole app GPL-3.0, which a
   library should not decide for you. You can still build KiteFFmpeg against a GPL FFmpeg of your
@@ -321,15 +320,16 @@ Missing features and known bugs are [open issues](https://github.com/yuroyami/Ki
 
 ## Licensing
 
-KiteFFmpeg's own code is Apache-2.0. The embedded FFmpeg is LGPL-2.1-or-later, and dav1d is
-BSD-2-Clause. Nothing in the published artifacts is GPL, so your app keeps its own license. An app
-that links LGPL code statically has three duties:
+KiteFFmpeg's own code is Apache-2.0. The embedded FFmpeg is LGPL-2.1-or-later, LAME (the MP3
+encoder) is LGPL-2.0-or-later, dav1d is BSD-2-Clause and libopus is BSD-3-Clause. Nothing in the
+published artifacts is GPL, so your app keeps its own license. An app that links LGPL code
+statically has three duties, for FFmpeg and for LAME:
 
 | Duty | How to meet it |
 | --- | --- |
-| Say that the app uses FFmpeg, under the LGPL | Ship a notice with the license text. The JVM jar carries it at `META-INF/licenses/kiteffmpeg-ffmpeg/`. |
-| Keep the matching FFmpeg source available | Point to the source that each release names. [NOTICE](NOTICE) says where. |
-| Let users relink against a modified FFmpeg | Publish your object files, or give a written offer for them. |
+| Say that the app uses FFmpeg and LAME, under the LGPL | Ship a notice with the license texts. The JVM jar carries them at `META-INF/licenses/kiteffmpeg-ffmpeg/`. |
+| Keep the matching FFmpeg and LAME source available | Point to the source that each release names. [NOTICE](NOTICE) says where. |
+| Let users relink against a modified FFmpeg or LAME | Publish your object files, or give a written offer for them. |
 
 Static linking on the iOS App Store is the hardest case.
 [Licensing](https://yuroyami.github.io/KiteFFmpeg/licensing/) explains why, step by step.
