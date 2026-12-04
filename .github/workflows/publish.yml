@@ -88,7 +88,7 @@ env:
 jobs:
   check-version:
     name: tag matches the publishing version
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
@@ -275,7 +275,7 @@ jobs:
   attest:
     name: signed build attestation of the files to publish
     needs: [check-version, publish-library]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -381,7 +381,7 @@ jobs:
   jni-symbols:
     name: the JNI debug symbols → the GitHub release
     needs: [check-version, upload]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write

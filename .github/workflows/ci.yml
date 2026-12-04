@@ -365,7 +365,7 @@ jobs:
 
   linux-x64:
     name: Linux x64 (prebuilt static FFmpeg, the shipped profile)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -377,7 +377,7 @@ jobs:
           key: kotlin-toolchain-linux-x64-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
           restore-keys: |
             kotlin-toolchain-linux-x64-
-      # NOT apt. Ubuntu 24.04's libav* .so files reference glibc 2.29 and 2.34 symbols, while
+      # NOT apt. Ubuntu's libav* .so files reference glibc 2.29 and newer symbols, while
       # Kotlin/Native links against its own glibc 2.19 sysroot, so ld.lld refuses with
       # `undefined reference: exp@GLIBC_2.29 ... referenced by libswscale.so`.
       #
@@ -556,7 +556,7 @@ jobs:
 
   android:
     name: Android ${{ matrix.abi }} (NDK FFmpeg, LGPL profile)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
