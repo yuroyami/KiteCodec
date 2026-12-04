@@ -10,6 +10,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The desktop JNI libraries of the JVM come in one artifact per platform (#290):
+  `kiteffmpeg-natives-macos-arm64`, `kiteffmpeg-natives-macos-x64`, `kiteffmpeg-natives-linux-x64`,
+  `kiteffmpeg-natives-linux-arm64` and `kiteffmpeg-natives-windows-x64`. Each one carries one
+  library at `kiteffmpeg-native/<platform>/`, where the loader looks on the classpath. The new
+  `kiteffmpeg-desktop-natives` carries nothing and depends on all five, and the JVM variant of
+  `kiteffmpeg` depends on it. So the usual dependency line still brings every library. An app that
+  ships for one platform excludes `kiteffmpeg-desktop-natives` and adds the artifact of that
+  platform, as [Platform support](docs/platforms.md#one-jar-per-platform) shows. The Kotlin
+  Toolchain has no exclusions, so a Toolchain project still gets all five. The `kiteffmpeg-jvm`
+  jar no longer carries a native library, and the 0.6.0 jar was 39,284,753 bytes with four of them.
+
 - The libass chain (libass, FreeType, HarfBuzz and FriBidi) now builds for `iosX64`, `tvosArm64`,
   `tvosSimulatorArm64` and the Intel Mac (#285). `./kotlin do buildAssChainFor<Target>` builds each
   one on an arm64 Mac, and the "Release libass chain" workflow builds all four. The chain release

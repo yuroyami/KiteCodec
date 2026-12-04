@@ -17,7 +17,7 @@ that the page loads.
 | `tvosArm64`, `tvosSimulatorArm64` | FFmpeg inside the klib |
 | `macosArm64` | FFmpeg inside the klib. Kotlin 2.5.0 removed `macosX64`, so Intel Macs use the JVM jar. |
 | `linuxX64`, `linuxArm64`, `mingwX64` | FFmpeg inside the klib |
-| `jvm` | FFmpeg and the JNI library for macOS arm64, macOS x64, Linux x64, Linux arm64 and Windows x64, in one jar for Java 11 or later |
+| `jvm` | The API, for Java 11 or later. FFmpeg and the JNI library come in one jar per platform: macOS arm64, macOS x64, Linux x64, Linux arm64 and Windows x64 ([The JVM](#the-jvm)). |
 | `wasmJs` | The API only. The page serves the FFmpeg module ([Getting started](getting-started.md#set-up-the-web)). |
 | `js` | A placeholder. It compiles, and every media call throws `FFmpegError.Unsupported`. |
 
@@ -34,14 +34,46 @@ The JVM looks for the JNI library in this order:
 
 1. The path in the system property `kiteffmpeg.jni.path`.
 2. `java.library.path`, which is how a packager such as `jpackage` supplies its own copy.
-3. The copy inside the jar for this operating system and processor, extracted once to a temporary
-   directory.
+3. The copy on the classpath for this operating system and processor, at
+   `kiteffmpeg-native/<os>-<arch>/`, extracted once to a temporary directory.
 
 On a platform that the jar does not carry, and with neither property set, the first call throws
 `UnsatisfiedLinkError`, naming `os.name` and `os.arch` and the two properties. Only `amd64` or
 `x86_64` and `aarch64` or `arm64` on macOS, Linux and Windows name a bundle; any other processor,
 such as 32-bit ARM, RISC-V or 32-bit x86, gets that error rather than a library built for another
 one.
+
+#### One jar per platform
+
+Each desktop platform has its own artifact, and each one carries one JNI library:
+
+| Artifact | Library |
+| --- | --- |
+| `io.github.yuroyami:kiteffmpeg-natives-macos-arm64` | `kiteffmpeg-native/macos-arm64/libkitecodec_jni.dylib` |
+| `io.github.yuroyami:kiteffmpeg-natives-macos-x64` | `kiteffmpeg-native/macos-x64/libkitecodec_jni.dylib` |
+| `io.github.yuroyami:kiteffmpeg-natives-linux-x64` | `kiteffmpeg-native/linux-x64/libkitecodec_jni.so` |
+| `io.github.yuroyami:kiteffmpeg-natives-linux-arm64` | `kiteffmpeg-native/linux-arm64/libkitecodec_jni.so` |
+| `io.github.yuroyami:kiteffmpeg-natives-windows-x64` | `kiteffmpeg-native/windows-x64/kitecodec_jni.dll` |
+
+The artifact `io.github.yuroyami:kiteffmpeg-desktop-natives` carries nothing. It depends on the
+five artifacts above, and the JVM variant of `kiteffmpeg` depends on it. So the usual dependency
+line still brings all five libraries, and you change nothing.
+
+An app that ships for one platform can leave the other four out. Exclude
+`kiteffmpeg-desktop-natives`, then add the artifact of that platform. In Gradle:
+
+```kotlin
+dependencies {
+    implementation("io.github.yuroyami:kiteffmpeg:<version>") {
+        exclude(group = "io.github.yuroyami", module = "kiteffmpeg-desktop-natives")
+    }
+    implementation("io.github.yuroyami:kiteffmpeg-natives-macos-arm64:<version>")
+}
+```
+
+In Maven, put the same module in an `<exclusion>`. The Kotlin Toolchain has no exclusions, so a
+Toolchain project gets all five libraries. A JVM without the library of its platform fails the
+first call with `UnsatisfiedLinkError`, which names the artifact to add.
 
 ### The web
 

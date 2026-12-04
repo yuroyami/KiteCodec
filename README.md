@@ -282,8 +282,9 @@ player.
 | Desktop | `jvm` (Java 11 or later), `linuxX64`, `linuxArm64`, `mingwX64` |
 | Web | `wasmJs` with the [web module](#web-setup), and `js` as a placeholder |
 
-- The JVM jar carries FFmpeg for macOS (Apple silicon and Intel), Linux (x64 and arm64) and
-  Windows (x64).
+- The JVM gets FFmpeg for macOS (Apple silicon and Intel), Linux (x64 and arm64) and Windows
+  (x64), one jar per platform. An app that ships for one platform can depend on that jar alone
+  ([one jar per platform](docs/platforms.md#one-jar-per-platform)).
   On any other platform, the first call throws `UnsatisfiedLinkError`, unless
   `-Dkiteffmpeg.jni.path` or `java.library.path` names a native library that you built.
 - `wasmJs` reads, decodes and seeks. It cannot write a file, so `Transcoder`, `Remuxer`,
@@ -333,7 +334,7 @@ statically has three duties, for FFmpeg and for LAME:
 
 | Duty | How to meet it |
 | --- | --- |
-| Say that the app uses FFmpeg and LAME, under the LGPL | Ship a notice with the license texts. The JVM jar carries them at `META-INF/licenses/kiteffmpeg-ffmpeg/`. |
+| Say that the app uses FFmpeg and LAME, under the LGPL | Ship a notice with the license texts. Each JVM jar of a platform carries them at `META-INF/licenses/kiteffmpeg-natives-<platform>/`. |
 | Keep the matching FFmpeg and LAME source available | Point to the source that each release names. [NOTICE](NOTICE) says where. |
 | Let users relink against a modified FFmpeg or LAME | Publish your object files, or give a written offer for them. |
 
