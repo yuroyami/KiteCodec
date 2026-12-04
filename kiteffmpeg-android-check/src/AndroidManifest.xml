@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="KiteFFmpeg check">
+    <application android:label="KiteFFmpeg check" android:theme="@style/CheckTheme">
         <activity android:name=".CheckActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# Builds kiteffmpeg-android-check, installs it on one emulator, and checks its result.
+# Builds kiteffmpeg-android-check, installs it on one emulator or phone, and checks its result.
 #
 # The app loads libkitecodec_jni.so from the kiteffmpeg-android-natives jar and checks the FFmpeg identity.
+# Then it runs one transcode of a bundled one-second clip (#293): a hardware decode, an encode with
+# h264_mediacodec, and a decode of the output with h264_mediacodec. Each step must give 30 frames.
 # Start the emulator first. Use an arm64-v8a or x86_64 image; a 16 KB page image also checks the page alignment.
 # The script uses the one running emulator. To use another device, set ANDROID_SERIAL to its serial.
+# KITEFFMPEG_CHECK_ENCODER names another encoder. An encoder that does not exist must make the check fail.
 #
 #   ./scripts/android-device-check.sh
+#   ANDROID_SERIAL=<phone serial> ./scripts/android-device-check.sh
+#   KITEFFMPEG_CHECK_ENCODER=no_such_encoder ./scripts/android-device-check.sh   # must exit 1
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -34,8 +39,9 @@ adb_device() { "$ADB" -s "$SERIAL" "$@"; }
 echo "== $SERIAL abi=$(adb_device shell getprop ro.product.cpu.abi | tr -d '\r') page_size=$(adb_device shell getconf PAGE_SIZE | tr -d '\r')"
 adb_device logcat -c
 adb_device install -r "$APK" > /dev/null
-adb_device shell am start -W -n "$PACKAGE/.CheckActivity" > /dev/null
-for _ in $(seq 1 30); do
+adb_device shell am start -W -n "$PACKAGE/.CheckActivity" -e encoder "${KITEFFMPEG_CHECK_ENCODER:-h264_mediacodec}" > /dev/null
+# The transcode takes a few seconds on a slow phone.
+for _ in $(seq 1 60); do
     line="$(adb_device logcat -d -s KITEFFMPEG_CHECK:I | grep -E 'PASS|FAIL' | tail -1 || true)"
     [ -n "$line" ] && break
     sleep 1

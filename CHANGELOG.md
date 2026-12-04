@@ -289,6 +289,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The Android device check now runs one transcode on the device (#293). The check app copies a
+  bundled one-second H.264 clip, decodes it in hardware and encodes it with `h264_mediacodec`.
+  Then it decodes the output with `h264_mediacodec` and checks that 30 frames come out at each
+  step. `KITEFFMPEG_CHECK_ENCODER` names another encoder, and an unknown name must make the check
+  fail. The check app turns off the forced dark mode of Android 10 and later. Not run on a device
+  yet.
 - Every Android build of CI and of a release now uses NDK 31.0.16996043, named in
   `.github/android-ndk-version.txt` (#295). The jobs of the two release workflows that run on
   Linux move to `ubuntu-26.04`. The corpus replay job stays on `ubuntu-24.04`, because it builds

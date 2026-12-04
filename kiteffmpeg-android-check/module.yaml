@@ -5,6 +5,7 @@ product: android/app
 
 dependencies:
   - //kiteffmpeg
+  - $libs.kotlinx.coroutines.core
 
 settings:
   kotlin:

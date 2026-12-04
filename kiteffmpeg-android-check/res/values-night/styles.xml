@@ -1,0 +1,6 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="CheckTheme" parent="android:style/Theme.Material.NoActionBar">
+        <!-- MIUI and other forced dark modes would recolor the app without this. -->
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
+    </style>
+</resources>

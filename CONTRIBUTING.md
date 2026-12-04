@@ -91,8 +91,10 @@ scripts/e2e.sh "$(find build/tasks -name 'kiteffmpeg-sample-macos.kexe' -type f 
 # The tests of the build plugins:
 ./kotlin test -m native-build
 
-# The JNI library on the one running emulator (start it first). ANDROID_SERIAL picks another device:
+# The JNI library on the one running emulator (start it first). ANDROID_SERIAL picks another device.
+# It also transcodes a bundled clip with MediaCodec on the device and decodes the output back:
 ./scripts/android-device-check.sh
+KITEFFMPEG_CHECK_ENCODER=no_such_encoder ./scripts/android-device-check.sh   # must fail
 ```
 
 Pure-logic tests (`Rational`, `FrameInfo`) live in `kiteffmpeg/test`, and `kiteffmpeg/test@native` runs against the linked FFmpeg. CI runs all of this on macOS, Ubuntu and Windows on every push. A green local `./kotlin test -m kiteffmpeg -p macosArm64` and `e2e.sh` is the bar before you open a PR.
