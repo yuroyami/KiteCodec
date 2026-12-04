@@ -10,6 +10,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Every native build can now write Opus with libopus and MP3 with LAME (#220). libopus 1.6.1 and
+  LAME 3.100 build from their release tarballs, which the build tasks pin by SHA-256, and every
+  tree links them, as it links dav1d. `AudioEncoderSpec(codec = CodecId.Opus)` now opens libopus,
+  because FFmpeg prefers it to its own experimental Opus encoder. `CodecId.Mp3` opens LAME, the
+  only MP3 encoder. FFmpeg's own Opus decoder stays the Opus decoder, because the build turns the
+  libopus decoder off. The web build encodes nothing and is unchanged. libopus is BSD-3-Clause.
+  LAME is LGPL-2.0-or-later, so the LGPL duties that FFmpeg sets apply to LAME too, and each
+  FFmpeg release attaches the LAME tarball beside the FFmpeg source.
+  [Licensing](docs/licensing.md) has the details.
+
+  The JNI libraries grow by 3 to 4.5 percent, stripped as they ship:
+
+  | Library | Before | After | Change | gzip -6 after |
+  | --- | --- | --- | --- | --- |
+  | Android `armeabi-v7a` | 16,283,664 bytes | 16,836,120 bytes | +552,456 bytes | 8,644,806 bytes |
+  | Android `arm64-v8a` | 17,688,912 bytes | 18,307,560 bytes | +618,648 bytes | 9,022,368 bytes |
+  | Android `x86_64` | 22,748,144 bytes | 23,486,160 bytes | +738,016 bytes | 10,025,713 bytes |
+  | JVM `linux-arm64` | 17,580,848 bytes | 18,198,664 bytes | +617,816 bytes | 8,940,386 bytes |
+  | JVM `linux-x64` | 23,058,592 bytes | 23,802,576 bytes | +743,984 bytes | 10,168,732 bytes |
+  | JVM `macos-arm64` | 17,426,496 bytes | 18,199,520 bytes | +773,024 bytes | 8,834,949 bytes |
+  | JVM `macos-x64` | 21,933,136 bytes | 22,801,824 bytes | +868,688 bytes | 10,125,228 bytes |
+  | JVM `windows-x64` | 23,984,128 bytes | 24,720,896 bytes | +736,768 bytes | 10,899,300 bytes |
+
+  The sizes include the `rotate` filter below.
+
+- The `rotate` filter turns a picture by any angle, in every native build (#222). `transpose` turns
+  it by quarter turns only.
+
+- [Recipes](docs/recipes.md) shows how to convert HDR video to SDR with `scale`, and how to lay
+  text and subtitles over video (#222). `scale` converts PQ and HLG to BT.709 by itself, so the
+  builds need no `tonemap` filter: `HdrToSdrScaleContractTest` checks greys of 0 to 4000 nits
+  within two 8-bit codes. For text, the app renders an RGBA picture and `overlay` blends it by its
+  alpha channel.
+
 - An AV1 stream opened with a `HardwareAccel` now reaches the hardware. Before, the decoder opened by
   codec id, which answers `libdav1d`, so the device did nothing and the frames came from software.
   `Transcoder` with `VideoDecoding.Hardware` did the same with no warning (#288). The open now uses
@@ -196,6 +230,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Each FFmpeg release zip now carries `COPYING.dav1d` at its root. `package-ffmpeg.sh` copied
+  dav1d's licence into its staging folder but never added it to the zip, so the zips that it
+  packaged lack the file. The script now checks the finished zip for every licence text.
 - A cue of an HLS WebVTT segment now shows at the time that the segment's `X-TIMESTAMP-MAP` gives
   it on the clock of the video. Before, FFmpeg ignored the map, so with the common
   `MPEGTS:900000,LOCAL:00:00:00.000` every cue came 10 s early, and on a live stream the error had
