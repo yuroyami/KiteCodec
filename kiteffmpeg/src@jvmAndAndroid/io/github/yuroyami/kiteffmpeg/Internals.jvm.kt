@@ -221,6 +221,7 @@ internal object Internals {
     private external fun nativeCodecCtxUseD3d11va(context: Long): Int
     private external fun nativeCodecCtxUseHwDevice(context: Long, type: String): Int
     private external fun nativeCodecCtxUseVideoToolboxFrames(context: Long, swFormat: Int): Int
+    private external fun nativeCodecCtxUseHwFrames(context: Long, like: Long): Int
     private external fun nativeCodecCtxAddFallback(context: Long, fallback: Long): Int
     private external fun nativeCodecCtxRouteState(context: Long): Int
     private external fun nativeCodecCtxSendPacket(context: Long, packet: Long): Int
@@ -294,6 +295,7 @@ internal object Internals {
     private external fun nativeFrameHwDownload(source: Long, destination: Long): Int
     private external fun nativeFrameHwVideoToolbox(destination: Long, swFormat: Int, width: Int, height: Int): Int
     private external fun nativeFrameHwUpload(like: Long, source: Long, destination: Long): Int
+    private external fun nativeFrameHwPool(destination: Long, type: String, swFormat: Int, width: Int, height: Int): Int
     private external fun nativeFrameDoviMetadata(token: Long): IntArray?
     private external fun nativeFrameDoviRpu(token: Long): IntArray?
     private external fun nativeFrameDoviComposePrepare(source: Long, destination: Long): Int
@@ -644,6 +646,7 @@ internal object Internals {
     internal fun codecCtxUseD3d11va(context: Long) = checked { nativeCodecCtxUseD3d11va(context) }
     internal fun codecCtxUseHwDevice(context: Long, type: String) = checked { nativeCodecCtxUseHwDevice(context, type) }
     internal fun codecCtxUseVideoToolboxFrames(context: Long, swFormat: Int) = checked { nativeCodecCtxUseVideoToolboxFrames(context, swFormat) }
+    internal fun codecCtxUseHwFrames(context: Long, like: Long) = checked { nativeCodecCtxUseHwFrames(context, like) }
     internal fun codecCtxAddFallback(context: Long, fallback: Long) = checked { nativeCodecCtxAddFallback(context, fallback) }
     internal fun codecCtxRouteState(context: Long) = checked { nativeCodecCtxRouteState(context) }
     internal fun codecCtxSendPacket(context: Long, packet: Long) = checked { nativeCodecCtxSendPacket(context, packet) }
@@ -724,6 +727,8 @@ internal object Internals {
     internal fun frameHwDownload(source: Long, destination: Long) = checked { nativeFrameHwDownload(source, destination) }
     internal fun frameHwVideoToolbox(destination: Long, swFormat: Int, width: Int, height: Int) = checked { nativeFrameHwVideoToolbox(destination, swFormat, width, height) }
     internal fun frameHwUpload(like: Long, source: Long, destination: Long) = checked { nativeFrameHwUpload(like, source, destination) }
+    internal fun frameHwPool(destination: Long, type: String, swFormat: Int, width: Int, height: Int) =
+        checked { nativeFrameHwPool(destination, type, swFormat, width, height) }
     internal fun frameDolbyVision(token: Long): DolbyVisionMetadata? =
         checked { nativeFrameDoviMetadata(token) }?.let(::dolbyVisionMetadataOf)
     internal fun frameDolbyVisionRpu(token: Long): DolbyVisionRpu? = checked { nativeFrameDoviRpu(token) }?.let(::dolbyVisionRpuOf)

@@ -335,6 +335,21 @@ JNIEXPORT jint JNICALL kj_frame_hw_videotoolbox(JNIEnv *env, jclass cls, jlong d
     return (jint)ffkmp_frame_hw_videotoolbox(dst, sw_format, width, height);
 }
 
+/* Fills the blank frame dst from a new hardware frame pool of the named device type (#218). */
+JNIEXPORT jint JNICALL kj_frame_hw_pool(JNIEnv *env, jclass cls, jlong dst_token, jstring type, jint sw_format, jint width, jint height)
+{
+    kc_frame *dst = (kc_frame *)kj_handle_get(env, dst_token, KJ_KIND_FRAME);
+    char *name;
+    int rc;
+    (void)cls;
+    if (dst == NULL) return -1;
+    name = kj_string_dup(env, type);
+    if (name == NULL) { kj_throw_handle(env, "frame_hw_pool refused: NULL device type"); return -1; }
+    rc = ffkmp_frame_hw_pool(dst, name, sw_format, width, height);
+    free(name);
+    return (jint)rc;
+}
+
 /* Uploads the software frame src into the blank frame dst, from the pool of like (#273). */
 JNIEXPORT jint JNICALL kj_frame_hw_upload(JNIEnv *env, jclass cls, jlong like_token, jlong src_token, jlong dst_token)
 {

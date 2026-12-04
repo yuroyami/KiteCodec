@@ -3,9 +3,9 @@ package io.github.yuroyami.kiteffmpeg
 import kotlinx.atomicfu.atomic
 
 /**
- * The hardware frames of one transcode whose pictures stay on the device (#273). The JVM and the
- * native backends each make one over their own frames. It owns a VideoToolbox frame pool, so close
- * it when the transcode ends.
+ * A pool of hardware frames: the frames of a transcode whose pictures stay on the device (#273), or
+ * the frames that a VA-API encoder takes (#218). The JVM and the native backends each make one over
+ * their own frames. It owns the pool, so close it when the transcode or the encoder ends.
  */
 internal interface DeviceFrames : AutoCloseable {
     /** The pixel format inside the hardware frames, which the encoder declares as its own. */

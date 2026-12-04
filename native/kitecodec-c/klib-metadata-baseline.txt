@@ -1597,6 +1597,19 @@ library {
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_frame_hw_upload(like: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?, src: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?, dst: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?): kotlin/Int
 
+      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_frame_hw_pool")
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final external fun ffkmp_frame_hw_pool(dst: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?, @kotlinx/cinterop/internal/CCall.CString type: kotlin/String?, sw_pix_fmt: kotlin/Int, width: kotlin/Int, height: kotlin/Int): kotlin/Int
+
+      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_frame_hw_pool")
+      @kotlin/internal/LowPriorityInOverloadResolution
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final external fun ffkmp_frame_hw_pool(dst: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?, type: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/ByteVarOf<kotlin/Byte> /* = kotlinx/cinterop/ByteVar^ */>?, sw_pix_fmt: kotlin/Int, width: kotlin/Int, height: kotlin/Int): kotlin/Int
+
+      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_codecctx_use_hw_frames")
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final external fun ffkmp_codecctx_use_hw_frames(c: kotlinx/cinterop/CValuesRef<cnames/structs/AVCodecContext /* = ffmpeg/kc_codec_ctx^ */>?, like: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?): kotlin/Int
+
       @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_codecctx_add_fallback")
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_codecctx_add_fallback(c: kotlinx/cinterop/CValuesRef<cnames/structs/AVCodecContext /* = ffmpeg/kc_codec_ctx^ */>?, fallback: kotlinx/cinterop/CValuesRef<cnames/structs/AVCodecContext /* = ffmpeg/kc_codec_ctx^ */>?): kotlin/Int
@@ -1630,7 +1643,7 @@ library {
         public final get
 
       @kotlinx/cinterop/ExperimentalForeignApi
-      public final const val KITECODEC_C_ABI_MINOR: kotlin/Int /* = 6 */
+      public final const val KITECODEC_C_ABI_MINOR: kotlin/Int /* = 7 */
         public final get
 
       @kotlinx/cinterop/ExperimentalForeignApi
@@ -1836,6 +1849,13 @@ library {
       @kotlinx/cinterop/ExperimentalForeignApi
       public final const val KC_VERDICT_MAJOR_MISMATCH: kotlin/UInt /* = ffmpeg/kc_verdict^ */ /* = 1u */
         public final get
+    }
+  }
+
+  library fragment {
+    // package name: ffmpeg
+
+    package {
 
       @kotlinx/cinterop/ExperimentalForeignApi
       public final const val KC_VERDICT_RUNTIME_OLDER: kotlin/UInt /* = ffmpeg/kc_verdict^ */ /* = 2u */
@@ -1848,13 +1868,6 @@ library {
       @kotlinx/cinterop/ExperimentalForeignApi
       public final const val KC_VERDICT_CONFIGURATION_DISAGREES: kotlin/UInt /* = ffmpeg/kc_verdict^ */ /* = 4u */
         public final get
-    }
-  }
-
-  library fragment {
-    // package name: ffmpeg
-
-    package {
 
       @kotlinx/cinterop/ExperimentalForeignApi
       public final const val KC_JVM_OK: kotlin/Int /* = ffmpeg/kc_jvm_status^ */ /* = 0 */

@@ -95,19 +95,26 @@ internal fun CodecLookups.encoderFor(codec: CodecId, encoder: EncoderId?): Strin
 private val ENCODER_PLATFORMS: Map<String, String> = run {
     val desktop = "the desktop builds only: the JVM and Kotlin/Native on macOS, Linux and Windows"
     val android = "the Android builds only, on a device that has that hardware encoder"
+    // The Linux and Windows hardware encoders (#218).
+    val nvenc = "the Linux and Windows builds only, on a machine with an NVIDIA GPU and its driver"
+    val vaapi = "the Linux builds only, on a machine with a VA-API driver"
+    val amf = "the Windows builds only, on a machine with an AMD GPU and its driver"
+    val mf = "the Windows builds only, on a Windows edition with Media Foundation"
     mapOf(
         EncoderId.LibVpxVp9.name to desktop,
         EncoderId.Vp8MediaCodec.name to android,
         EncoderId.Vp9MediaCodec.name to android,
         EncoderId.Av1MediaCodec.name to android,
-    )
+    ) + listOf("h264", "hevc", "av1").flatMap { codec ->
+        listOf("${codec}_nvenc" to nvenc, "${codec}_vaapi" to vaapi, "${codec}_amf" to amf, "${codec}_mf" to mf)
+    }
 }
 
 /** The encoders of [ENCODER_PLATFORMS] for each format they write. */
 private val FORMAT_ENCODERS: Map<String, List<EncoderId>> = mapOf(
     "vp8" to listOf(EncoderId.Vp8MediaCodec),
     "vp9" to listOf(EncoderId.LibVpxVp9, EncoderId.Vp9MediaCodec),
-    "av1" to listOf(EncoderId.Av1MediaCodec),
+    "av1" to listOf(EncoderId.Av1MediaCodec, EncoderId.Av1Nvenc, EncoderId.Av1Vaapi, EncoderId.Av1Amf, EncoderId.Av1Mf),
 )
 
 /** A sentence that names the builds carrying encoder [name], or an empty string when all or none do. */

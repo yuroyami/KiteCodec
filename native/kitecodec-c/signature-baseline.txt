@@ -1,11 +1,11 @@
 # The normalized public C declaration baseline of KiteFFmpeg.
 #
-# abi-version 6.6
+# abi-version 6.7
 #
-# Exact scope: 293 helper KC_API prototypes, eleven opaque handle typedefs, seven
+# Exact scope: 296 helper KC_API prototypes, eleven opaque handle typedefs, seven
 # ABI KC_API prototypes, three ABI enum definitions and the full kc_ffmpeg_report
 # typedef. Comments and preprocessor lines are absent; whitespace is normalized;
-# records are sorted without deduplication. There must be exactly 316 records.
+# records are sorted without deduplication. There must be exactly 319 records.
 #
 # THE MOVE, and this file is the only place it is written down: change the public
 # declaration deliberately, run ./scripts/symbol-audit.sh
@@ -62,6 +62,7 @@ KC_API int ffkmp_codecctx_set_opt(kc_codec_ctx *c, const char *key, const char *
 KC_API int ffkmp_codecctx_set_sample_aspect_ratio(kc_codec_ctx *c, int num, int den);
 KC_API int ffkmp_codecctx_use_d3d11va(kc_codec_ctx *c);
 KC_API int ffkmp_codecctx_use_hw_device(kc_codec_ctx *c, const char *type);
+KC_API int ffkmp_codecctx_use_hw_frames(kc_codec_ctx *c, const kc_frame *like);
 KC_API int ffkmp_codecctx_use_videotoolbox(kc_codec_ctx *c);
 KC_API int ffkmp_codecctx_use_videotoolbox_frames(kc_codec_ctx *c, int sw_pix_fmt);
 KC_API int ffkmp_codecctx_width(kc_codec_ctx *c);
@@ -154,6 +155,7 @@ KC_API int ffkmp_frame_format(kc_frame *f);
 KC_API int ffkmp_frame_get_buffer(kc_frame *f, int align);
 KC_API int ffkmp_frame_height(kc_frame *f);
 KC_API int ffkmp_frame_hw_download(kc_frame *src, kc_frame *dst);
+KC_API int ffkmp_frame_hw_pool(kc_frame *dst, const char *type, int sw_pix_fmt, int width, int height);
 KC_API int ffkmp_frame_hw_upload(const kc_frame *like, const kc_frame *src, kc_frame *dst);
 KC_API int ffkmp_frame_hw_videotoolbox(kc_frame *dst, int sw_pix_fmt, int width, int height);
 KC_API int ffkmp_frame_is_hardware(kc_frame *f);

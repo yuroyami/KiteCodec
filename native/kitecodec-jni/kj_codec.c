@@ -182,6 +182,18 @@ JNIEXPORT jint JNICALL kj_codecctx_use_videotoolbox_frames(JNIEnv *env, jclass c
     return (jint)ffkmp_codecctx_use_videotoolbox_frames(ctx, sw_format);
 }
 
+/* Makes the unopened encoder take the hardware frames of the pool of like (#218). */
+JNIEXPORT jint JNICALL kj_codecctx_use_hw_frames(JNIEnv *env, jclass cls, jlong token, jlong like_token)
+{
+    kc_codec_ctx *ctx = (kc_codec_ctx *)kj_handle_get(env, token, KJ_KIND_CODEC_CTX);
+    kc_frame *like;
+    (void)cls;
+    if (ctx == NULL) return -1;
+    like = (kc_frame *)kj_handle_get(env, like_token, KJ_KIND_FRAME);
+    if (like == NULL) return -1;
+    return (jint)ffkmp_codecctx_use_hw_frames(ctx, like);
+}
+
 /* Gives the opened context the unopened fallback (#288). On success the fallback belongs to the
    context, so its token leaves the table without a free; on failure both tokens stay the caller's. */
 JNIEXPORT jint JNICALL kj_codecctx_add_fallback(JNIEnv *env, jclass cls, jlong ctx_token, jlong fallback_token)

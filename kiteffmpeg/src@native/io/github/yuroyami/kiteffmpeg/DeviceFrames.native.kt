@@ -1,27 +1,38 @@
 package io.github.yuroyami.kiteffmpeg
 
+import ffmpeg.ffkmp_codecctx_use_hw_frames
 import ffmpeg.ffkmp_frame_alloc
 import ffmpeg.ffkmp_frame_free
+import ffmpeg.ffkmp_frame_hw_pool
 import ffmpeg.ffkmp_frame_hw_upload
-import ffmpeg.ffkmp_frame_hw_videotoolbox
 import ffmpeg.ffkmp_graph_build_video_hw
+import ffmpeg.kc_codec_ctx
 import ffmpeg.kc_filter_ctx
 import ffmpeg.kc_filter_graph
 import kotlinx.cinterop.Arena
+import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.allocPointerTo
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
 
 /**
- * The VideoToolbox frames of a device transcode on Kotlin/Native (#273). [pool] is one hardware
+ * The hardware frames of one device type on Kotlin/Native: the VideoToolbox frames of a device
+ * transcode (#273), or the VA-API frames that a VA-API encoder takes (#218). [pool] is one hardware
  * frame that keeps a frame pool of the stream's size alive. An upload of another size makes a new
  * pool first.
  */
 @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 internal class NativeDeviceFrames private constructor(
+    private val type: String,
     override val softwareFormat: PixelFormat,
     private var pool: Frame,
 ) : DeviceFrames {
+
+    /** Makes the unopened encoder [codecContext] take the frames of this pool. */
+    fun attachTo(codecContext: CPointer<kc_codec_ctx>) {
+        val rc = pool.withNative { like -> ffkmp_codecctx_use_hw_frames(codecContext, like) }
+        if (rc < 0) throw FFmpegException(avError(rc))
+    }
 
     override fun upload(frame: Frame): Frame {
         val info = frame.info
@@ -63,7 +74,7 @@ internal class NativeDeviceFrames private constructor(
     private fun poolFor(width: Int, height: Int): Frame {
         val info = pool.info
         if (info.width != width || info.height != height) {
-            val next = newPool(softwareFormat, width, height)
+            val next = newPool(type, softwareFormat, width, height)
             pool.close()
             pool = next
         }
@@ -83,18 +94,23 @@ internal class NativeDeviceFrames private constructor(
                 kotlin.native.OsFamily.MACOSX, kotlin.native.OsFamily.IOS, kotlin.native.OsFamily.TVOS -> Unit
                 else -> return null
             }
-            val pool = try {
-                newPool(softwareFormat, width, height)
+            return try {
+                open(VIDEOTOOLBOX, softwareFormat, width, height)
             } catch (_: FFmpegException) {
-                return null
+                null
             }
-            return NativeDeviceFrames(softwareFormat, pool)
         }
 
-        private fun newPool(softwareFormat: PixelFormat, width: Int, height: Int): Frame {
+        /** A pool of the device type that FFmpeg names [type]. Fails typed when the device does not open. */
+        fun open(type: String, softwareFormat: PixelFormat, width: Int, height: Int): NativeDeviceFrames =
+            NativeDeviceFrames(type, softwareFormat, newPool(type, softwareFormat, width, height))
+
+        private const val VIDEOTOOLBOX = "videotoolbox"
+
+        private fun newPool(type: String, softwareFormat: PixelFormat, width: Int, height: Int): Frame {
             val frame = ffkmp_frame_alloc()
                 ?: throw FFmpegException(FFmpegError.Internal("av_frame_alloc returned NULL"))
-            val rc = ffkmp_frame_hw_videotoolbox(frame, pixelFormatToAv(softwareFormat), width, height)
+            val rc = ffkmp_frame_hw_pool(frame, type, pixelFormatToAv(softwareFormat), width, height)
             if (rc < 0) {
                 ffkmp_frame_free(frame)
                 throw FFmpegException(avError(rc))

@@ -122,6 +122,13 @@ public expect object Transcoder {
      *             is copied, never a guess. To read that frame the transcode opens [input] a
      *             second time and decodes until the frame comes out; a spec that sets all three
      *             skips that.
+     *             On Linux and Windows, an H.264, HEVC or AV1 spec with no
+     *             [VideoEncoderSpec.encoder] tries the hardware encoders of the system in a fixed
+     *             order and keeps the first that opens: NVENC, AMF, Media Foundation on the GPU and
+     *             Media Foundation in software on Windows, NVENC and VA-API on Linux. When none
+     *             opens, or when a named encoder does not open, the transcode fails with
+     *             [FFmpegError.EncoderUnavailable]. [TranscodeProgress.videoEncoder] reports the
+     *             encoder that opened.
      * @param videoFilter filter graph description applied to the video stream. Null passes
      *                    decoded frames straight into the encoder. Requires [spec].
      * @param videoCopy stream-copy the video instead of re-encoding (`-c:v copy`): bit-exact

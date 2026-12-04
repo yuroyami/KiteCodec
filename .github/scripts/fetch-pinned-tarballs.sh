@@ -42,3 +42,4 @@ fetch BuildLameTask lame
 fetch BuildVpxTask libvpx
 fetch NvCodecHeaders nv-codec-headers
 fetch LibvaHeaders libva
+fetch AmfHeaders amf

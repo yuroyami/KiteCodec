@@ -149,44 +149,60 @@ public actual class MediaSink internal constructor(
         val encoderName = codecLookups.encoderFor(spec.codec, spec.encoder)
         // An Android encoder must list what a 10-bit spec needs (#274).
         DeviceEncoders.requireProfile(encoderName, spec)
-        val context = newEncoderContext(encoderName) { _, codecContext ->
-            Internals.codecCtxSetVideo(
-                codecContext,
-                spec.width,
-                spec.height,
-                pixelFormatToAv(spec.pixelFormat),
-                spec.frameRate,
-                spec.frameRate.inverse,
-                spec.bitrateBps,
-                spec.keyframeIntervalFrames,
-            )
-            spec.color?.encoderValues()?.let { (primaries, transfer, matrix, range, chroma) ->
-                check0(Internals.codecCtxSetColor(codecContext, primaries, transfer, matrix, range, chroma), "encoder colour")
-            }
-            spec.sampleAspectRatio?.let { sar ->
-                check0(Internals.codecCtxSetSar(codecContext, sar), "encoder sample aspect ratio")
-            }
-            spec.hdr?.let { hdr ->
-                hdr.masteringDisplay?.toInts()?.let { (values, flags) ->
-                    check0(Internals.codecCtxAddMastering(codecContext, values, flags), "mastering display side data")
+        // The pool of a VA-API encoder, which takes hardware frames only (#218).
+        var frames: JvmDeviceFrames? = null
+        val context = try {
+            newEncoderContext(encoderName) { _, codecContext ->
+                Internals.codecCtxSetVideo(
+                    codecContext,
+                    spec.width,
+                    spec.height,
+                    pixelFormatToAv(spec.pixelFormat),
+                    spec.frameRate,
+                    spec.frameRate.inverse,
+                    spec.bitrateBps,
+                    spec.keyframeIntervalFrames,
+                )
+                spec.color?.encoderValues()?.let { (primaries, transfer, matrix, range, chroma) ->
+                    check0(Internals.codecCtxSetColor(codecContext, primaries, transfer, matrix, range, chroma), "encoder colour")
                 }
-                hdr.contentLight?.let { light ->
-                    check0(Internals.codecCtxAddLight(codecContext, light.maxCll, light.maxFall), "content light side data")
+                spec.sampleAspectRatio?.let { sar ->
+                    check0(Internals.codecCtxSetSar(codecContext, sar), "encoder sample aspect ratio")
+                }
+                spec.hdr?.let { hdr ->
+                    hdr.masteringDisplay?.toInts()?.let { (values, flags) ->
+                        check0(Internals.codecCtxAddMastering(codecContext, values, flags), "mastering display side data")
+                    }
+                    hdr.contentLight?.let { light ->
+                        check0(Internals.codecCtxAddLight(codecContext, light.maxCll, light.maxFall), "content light side data")
+                    }
+                }
+                // A 10-bit HEVC spec asks for Main10 (#274).
+                impliedProfileOption(spec)?.let { (key, value) ->
+                    check0(Internals.codecCtxSetOpt(codecContext, key, value), "encoder profile")
+                }
+                spec.options.forEach { (key, value) ->
+                    check0(Internals.codecCtxSetOpt(codecContext, key, value), "av_opt_set ('$key')")
+                }
+                deviceFormat?.let { format ->
+                    check0(Internals.codecCtxUseVideoToolboxFrames(codecContext, pixelFormatToAv(format)), "encoder hardware frames")
+                }
+                hardwareFramesType(encoderName)?.let { type ->
+                    val format = hardwareFramesFormat(spec.pixelFormat) ?: throw noHardwareFramesFormat(encoderName, spec.pixelFormat)
+                    frames = JvmDeviceFrames.open(type, format, spec.width, spec.height).also { it.attachTo(codecContext) }
                 }
             }
-            // A 10-bit HEVC spec asks for Main10 (#274).
-            impliedProfileOption(spec)?.let { (key, value) ->
-                check0(Internals.codecCtxSetOpt(codecContext, key, value), "encoder profile")
-            }
-            spec.options.forEach { (key, value) ->
-                check0(Internals.codecCtxSetOpt(codecContext, key, value), "av_opt_set ('$key')")
-            }
-            deviceFormat?.let { format ->
-                check0(Internals.codecCtxUseVideoToolboxFrames(codecContext, pixelFormatToAv(format)), "encoder hardware frames")
-            }
+        } catch (failure: Throwable) {
+            frames?.close()
+            throw failure
         }
-        val stream = newStreamFor(context, spec.sampleAspectRatio, spec.frameRate)
-        val core = EncoderCore(this, context, stream, Internals.codecCtxTimeBase(context), false)
+        val stream = try {
+            newStreamFor(context, spec.sampleAspectRatio, spec.frameRate)
+        } catch (failure: Throwable) {
+            frames?.close()
+            throw failure
+        }
+        val core = EncoderCore(this, context, stream, Internals.codecCtxTimeBase(context), false, frames)
         encoderCores += core
         // Its first frame decides the origin with the copied streams, so they wait for it.
         origin.addLane(awaited = true)
@@ -663,6 +679,8 @@ internal class EncoderCore(
     private var streamToken: Long,
     private val codecTimeBase: Rational,
     private val audio: Boolean,
+    /** The pool that a VA-API encoder takes its pictures from. The encoder uploads each software frame to it (#218). */
+    private val device: DeviceFrames? = null,
 ) {
     /** The output stream this encoder writes, for a setting that must reach it before the header. */
     internal val outputStream: Long get() = streamToken
@@ -764,6 +782,18 @@ internal class EncoderCore(
             }
             frame.locked { source ->
                 restampPts(frame, source)
+                val uploaded = device?.takeIf { !frame.info.isHardware }?.let { pool ->
+                    requireEncoderSize(source)
+                    pool.upload(frame)
+                }
+                if (uploaded != null) {
+                    try {
+                        uploaded.locked { sendAndDrain(packet, it) }
+                    } finally {
+                        uploaded.close()
+                    }
+                    return@locked
+                }
                 val converted = if (audio) 0L else conversionFor(source)
                 if (converted != 0L) {
                     try {
@@ -782,6 +812,17 @@ internal class EncoderCore(
     }
 
     private fun conversionFor(frame: Long): Long {
+        requireEncoderSize(frame)
+        val wanted = Internals.codecCtxPixelFormat(codecContext)
+        val actual = Internals.frameFormat(frame)
+        if (wanted < 0 || actual < 0 || wanted == actual) return 0L
+        // Made with the matrix and in the range the encoder declares, which a frame from RGBA
+        // bytes otherwise took from its height and its own range (#195).
+        return Internals.frameConvertForEncoder(frame, codecContext)
+    }
+
+    /** Refuses a frame of another size than the encoder's. */
+    private fun requireEncoderSize(frame: Long) {
         val frameWidth = Internals.frameWidth(frame)
         val frameHeight = Internals.frameHeight(frame)
         val encoderWidth = Internals.codecCtxWidth(codecContext)
@@ -797,12 +838,6 @@ internal class EncoderCore(
                 ),
             )
         }
-        val wanted = Internals.codecCtxPixelFormat(codecContext)
-        val actual = Internals.frameFormat(frame)
-        if (wanted < 0 || actual < 0 || wanted == actual) return 0L
-        // Made with the matrix and in the range the encoder declares, which a frame from RGBA
-        // bytes otherwise took from its height and its own range (#195).
-        return Internals.frameConvertForEncoder(frame, codecContext)
     }
 
     fun finish(packet: Long): Unit = synchronized(lock) {
@@ -890,6 +925,7 @@ internal class EncoderCore(
             if (context == 0L) return
             codecContext = 0L
             Internals.codecCtxFree(context)
+            device?.close()
             val stream = streamToken
             streamToken = 0L
             if (stream != 0L) Internals.borrowedRelease(stream, Internals.KIND_STREAM)

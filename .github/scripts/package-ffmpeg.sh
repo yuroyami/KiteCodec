@@ -26,7 +26,10 @@
 #   - on the desktop trees, COPYING.libvpx and PATENTS.libvpx (libvpx: BSD-3-Clause and its
 #     patent grant), copied the same way,
 #   - on the Linux trees, COPYING.nv-codec-headers and COPYING.libva, the MIT notices of the
-#     headers that FFmpeg's NVDEC and VAAPI code compiles against (#217), copied the same way,
+#     headers that FFmpeg's NVDEC, NVENC and VAAPI code compiles against (#217, #218), copied the
+#     same way,
+#   - on the Windows tree, COPYING.nv-codec-headers and COPYING.amf-headers, the MIT notices of the
+#     headers that FFmpeg's NVENC and AMF encoders compile against (#218), copied the same way,
 #   - a generated BUILD-INFO.txt (tag, commit, configure line, the libraries outside FFmpeg
 #     that configure enabled, build date, target, license profile, source-code URL).
 # The FFmpeg source tree defaults to vendor/ffmpeg, where the release workflow clones it.
@@ -129,6 +132,15 @@ if [ "${linux}" = 1 ]; then
   nv_release="$(bundled_release nv-codec-headers)"
   libva_release="$(bundled_release libva)"
 fi
+# The Windows tree compiles NVENC and AMF against pinned headers (#218).
+case "${triple}" in
+  mingw-x64) windows=1 ;;
+  *) windows=0 ;;
+esac
+if [ "${windows}" = 1 ]; then
+  nv_release="$(bundled_release nv-codec-headers)"
+  amf_release="$(bundled_release amf-headers)"
+fi
 
 # --- stage the license texts + build info ---------------------------------------------------
 if [ ! -d "${ffmpeg_src}" ]; then
@@ -163,6 +175,9 @@ fi
 if [ "${linux}" = 1 ]; then
   bundled_legal+=(COPYING.nv-codec-headers COPYING.libva)
 fi
+if [ "${windows}" = 1 ]; then
+  bundled_legal+=(COPYING.nv-codec-headers COPYING.amf-headers)
+fi
 for bundled in "${bundled_legal[@]}"; do
   if [ ! -f "${src}/lib/kiteffmpeg/${bundled}" ]; then
     echo "::error::${src}/lib/kiteffmpeg/${bundled} missing, cannot ship a compliant zip (bake the tree again)" >&2
@@ -195,6 +210,9 @@ fi)
 $(if [ "${linux}" = 1 ]; then
   echo "nv-codec-headers: ${nv_release%@*} (nv-codec-headers-${nv_release%@*}.tar.gz, SHA-256 ${nv_release#*@})"
   echo "libva headers:    ${libva_release%@*} (libva-${libva_release%@*}.tar.bz2, SHA-256 ${libva_release#*@})"
+fi)$(if [ "${windows}" = 1 ]; then
+  echo "nv-codec-headers: ${nv_release%@*} (nv-codec-headers-${nv_release%@*}.tar.gz, SHA-256 ${nv_release#*@})"
+  echo "AMF headers:      ${amf_release%@*} (AMF-headers-v${amf_release%@*}.tar.gz, SHA-256 ${amf_release#*@})"
 fi)
 
 FFmpeg is licensed under the LGPL v2.1 or later; builds with --enable-gpl are covered by the
@@ -229,10 +247,20 @@ fi
 if [ "${linux}" = 1 ]; then
   cat >> "${stage}/BUILD-INFO.txt" <<EOF
 
-NVDEC and VAAPI compile against the nv-codec-headers and libva headers named above, both MIT
-(COPYING.nv-codec-headers and COPYING.libva). No NVIDIA library and no libva is linked.
-FFmpeg opens libcuda and libnvcuvid at run time, and lib/libkiteffmpeg_va.a opens libva.so.2 and
-libva-drm.so.2 at run time. Its source is native/vaapi-shim of the KiteFFmpeg repository.
+NVDEC, NVENC and VAAPI compile against the nv-codec-headers and libva headers named above, both
+MIT (COPYING.nv-codec-headers and COPYING.libva). No NVIDIA library and no libva is linked.
+FFmpeg opens libcuda, libnvcuvid and libnvidia-encode at run time, and lib/libkiteffmpeg_va.a
+opens libva.so.2 and libva-drm.so.2 at run time. Its source is native/vaapi-shim of the
+KiteFFmpeg repository.
+EOF
+fi
+
+if [ "${windows}" = 1 ]; then
+  cat >> "${stage}/BUILD-INFO.txt" <<EOF
+
+NVENC and AMF compile against the nv-codec-headers and AMF headers named above, both MIT
+(COPYING.nv-codec-headers and COPYING.amf-headers). No NVIDIA, AMD or Media Foundation library
+is linked. FFmpeg opens nvEncodeAPI64.dll, amfrt64.dll and mfplat.dll at run time.
 EOF
 fi
 

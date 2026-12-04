@@ -510,7 +510,8 @@ jobs:
           ./kotlin test -m kiteffmpeg -p jvm --include-classes='*LinuxHardwareFallbackTest'
       # The desktop cross links run on macOS and Linux hosts only, so the Windows JNI library the
       # jar ships is linked here, from the same prebuilt mingw-x64 tree, and the Windows job loads
-      # it in a JVM (#203).
+      # it in a JVM (#203). The DLL must load on a machine without an NVIDIA or AMD driver, and on
+      # a Windows N edition without Media Foundation, so it may not import their DLLs (#218).
       - name: Link the Windows JNI library
         run: |
           set -euo pipefail
@@ -522,7 +523,9 @@ jobs:
           unzip -q "${asset}" -d native-libs/lgpl/mingw-x64
           rm -f "${asset}"
           ./kotlin task ':kiteffmpeg:jniWindowsX64@kiteffmpeg-native'
-          test -f 'build/tasks/_kiteffmpeg_jniWindowsX64@kiteffmpeg-native/resources/kiteffmpeg-native/windows-x64/kitecodec_jni.dll'
+          dll='build/tasks/_kiteffmpeg_jniWindowsX64@kiteffmpeg-native/resources/kiteffmpeg-native/windows-x64/kitecodec_jni.dll'
+          test -f "${dll}"
+          scripts/check-runtime-loaded-libraries.sh "${dll}"
       - uses: actions/upload-artifact@v7
         with:
           name: windows-x64-jni
@@ -1011,6 +1014,15 @@ jobs:
               throw "$($exe.Name) imports $dll, which Windows does not have and kiteffmpeg does not ship"
             }
           }
+      # FFmpeg opens the NVENC, AMF and Media Foundation DLLs at run time, so their names are in the
+      # binary as text. The import table is read instead, with the LLVM that the runner image has (#218).
+      - name: Check the sample and the JNI library load the encoder DLLs only at run time
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe="$(find build/tasks -name 'kiteffmpeg-sample-windows.exe' -type f | head -1)"
+          OBJDUMP="$(command -v llvm-objdump || echo 'C:/Program Files/LLVM/bin/llvm-objdump.exe')" \
+            scripts/check-runtime-loaded-libraries.sh "${exe}" windows-x64-jni/kitecodec_jni.dll
       - name: Upload build reports
         if: failure()
         uses: actions/upload-artifact@v7

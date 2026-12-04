@@ -86,7 +86,7 @@ means that the encoder is in the build and has not encoded anything yet.
 | --- | --- | --- | --- | --- | --- | --- |
 | Video, software | `mpeg4`, `h263`, `mjpeg`, `png` | same | same | same | same | `mpeg4` and `mjpeg`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. `h263`, `png`, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
 | Video, software libraries | `libvpx-vp9` | none | none | `libvpx-vp9` | none | `libvpx-vp9`: an M2 Mac on the JVM and on macOS arm64 (2026-12-04). macOS x64, Linux and Windows: built, not run. |
-| Video, hardware | `h264_videotoolbox`, `hevc_videotoolbox` | `h264_videotoolbox`, `hevc_videotoolbox` | none | none | `h264_mediacodec`, `hevc_mediacodec`, `vp8_mediacodec`, `vp9_mediacodec`, `av1_mediacodec` | `h264_videotoolbox` on macOS: the `macos-arm64` and `vendored-lgpl` jobs. `hevc_videotoolbox`, the iPhone and Apple TV encoders and the MediaCodec encoders: built, not run. |
+| Video, hardware | `h264_videotoolbox`, `hevc_videotoolbox` | `h264_videotoolbox`, `hevc_videotoolbox` | none | Linux: `h264_nvenc`, `hevc_nvenc`, `av1_nvenc`, `h264_vaapi`, `hevc_vaapi`, `av1_vaapi`. Windows: the three NVENC encoders, `h264_amf`, `hevc_amf`, `av1_amf`, `h264_mf`, `hevc_mf`, `av1_mf` | `h264_mediacodec`, `hevc_mediacodec`, `vp8_mediacodec`, `vp9_mediacodec`, `av1_mediacodec` | `h264_videotoolbox` on macOS: the `macos-arm64` and `vendored-lgpl` jobs. `hevc_videotoolbox`, the iPhone and Apple TV encoders, the Linux and Windows encoders and the MediaCodec encoders: built, not run. |
 | Audio | `aac`, `libopus`, `opus`, `libmp3lame`, `flac`, `alac`, `ac3`, `eac3`, `pcm_s16le`, `pcm_s24le`, `pcm_f32le` | same | same | same | same | `aac`, `flac` and `pcm_s16le`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. `libopus` and `libmp3lame`: an M2 Mac on the JVM and on macOS arm64 (2026-12-04). The other encoders, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
 | Subtitles | `mov_text`, `srt`, `subrip`, `ass`, `webvtt` | same | same | same | same | `mov_text`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. The other encoders, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
 
@@ -113,7 +113,17 @@ hardware encoder always has one.
   `FFmpegError.EncoderProfileUnsupported` before it writes anything. Built, not run.
 - No software H.264 or HEVC encoder is linked. x264 and x265 are GPL. OpenH264 is BSD, but Cisco
   pays the H.264 patent royalties only for the binary that Cisco itself distributes. H.264 and HEVC
-  encoding come from VideoToolbox and MediaCodec.
+  encoding come from VideoToolbox, MediaCodec, NVENC, AMF, Media Foundation and VA-API.
+- Linux and Windows encode H.264, HEVC and AV1 in hardware. No Linux or Windows library
+  links a GPU library. FFmpeg opens the NVENC library, `amfrt64.dll` and `mfplat.dll` when an
+  encoder opens, and the libva loader of `native/vaapi-shim` opens libva. So the libraries load on
+  a machine without a GPU driver, and an encoder there fails typed when it opens. A VA-API encoder
+  takes hardware frames only, so it uploads each picture to the GPU before it encodes it.
+- Windows N editions have no Media Foundation, so the `_mf` encoders do not open there. The
+  libraries still load, because they open `mfplat.dll` only when an `_mf` encoder opens.
+- Windows has no 10-bit encoder for Intel graphics. FFmpeg reaches Intel's encoders through QSV,
+  which needs the libvpl library, and no build carries it. NVENC and AMF encode 10-bit HEVC and
+  AV1 on their own hardware. The Media Foundation encoders take 8-bit pictures only.
 - FFmpeg's own Opus decoder decodes Opus. The libopus decoder is not in the build.
 
 ### Hardware decoding
@@ -193,7 +203,7 @@ Builds differ, so ask rather than assume. `FFmpeg.hasEncoder(...)` is cheap, and
 on a user's machine into a clear branch in your code:
 
 ```kotlin
-FFmpeg.encodersFor(CodecId.H264)   // [h264_videotoolbox] on macOS, empty on Linux
+FFmpeg.encodersFor(CodecId.H264)   // [h264_videotoolbox] on macOS, the NVENC and VA-API encoders on Linux
 FFmpeg.encodersFor(CodecId.Mpeg4)  // [mpeg4] in every build
 ```
 

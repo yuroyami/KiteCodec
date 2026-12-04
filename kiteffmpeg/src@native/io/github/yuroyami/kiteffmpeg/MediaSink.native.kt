@@ -245,31 +245,48 @@ public actual class MediaSink internal constructor(
         requireNoTypedVideoOptionCollision(spec)
         check(!closeBegun) { "MediaSink is closed" }
         checkUsable()
-        val codecCtx = newEncoderContext(codecLookups.encoderFor(spec.codec, spec.encoder)) { codec, cc ->
-            ffkmp_codecctx_set_video(
-                cc,
-                spec.width, spec.height,
-                pixelFormatToAv(spec.pixelFormat),
-                spec.frameRate.num, spec.frameRate.den,
-                spec.frameRate.den, spec.frameRate.num,  // time_base = inverse of frame rate
-                spec.bitrateBps,
-                spec.keyframeIntervalFrames,
-            )
-            spec.color?.encoderValues()?.let { (primaries, transfer, matrix, range, chroma) ->
-                check0(ffkmp_codecctx_set_color(cc, primaries, transfer, matrix, range, chroma), "encoder colour")
+        val encoderName = codecLookups.encoderFor(spec.codec, spec.encoder)
+        // The pool of a VA-API encoder, which takes hardware frames only (#218).
+        var frames: NativeDeviceFrames? = null
+        val codecCtx = try {
+            newEncoderContext(encoderName) { codec, cc ->
+                ffkmp_codecctx_set_video(
+                    cc,
+                    spec.width, spec.height,
+                    pixelFormatToAv(spec.pixelFormat),
+                    spec.frameRate.num, spec.frameRate.den,
+                    spec.frameRate.den, spec.frameRate.num,  // time_base = inverse of frame rate
+                    spec.bitrateBps,
+                    spec.keyframeIntervalFrames,
+                )
+                spec.color?.encoderValues()?.let { (primaries, transfer, matrix, range, chroma) ->
+                    check0(ffkmp_codecctx_set_color(cc, primaries, transfer, matrix, range, chroma), "encoder colour")
+                }
+                spec.sampleAspectRatio?.let { sar ->
+                    check0(ffkmp_codecctx_set_sample_aspect_ratio(cc, sar.num, sar.den), "encoder sample aspect ratio")
+                }
+                spec.hdr?.let { hdr -> applyHdr(cc, hdr) }
+                // A 10-bit HEVC spec asks for Main10 (#274).
+                impliedProfileOption(spec)?.let { (k, v) -> check0(ffkmp_codecctx_set_opt(cc, k, v), "encoder profile") }
+                spec.options.forEach { (k, v) -> check0(ffkmp_codecctx_set_opt(cc, k, v), "av_opt_set ('$k')") }
+                deviceFormat?.let { format ->
+                    check0(ffkmp_codecctx_use_videotoolbox_frames(cc, pixelFormatToAv(format)), "encoder hardware frames")
+                }
+                hardwareFramesType(encoderName)?.let { type ->
+                    val format = hardwareFramesFormat(spec.pixelFormat) ?: throw noHardwareFramesFormat(encoderName, spec.pixelFormat)
+                    frames = NativeDeviceFrames.open(type, format, spec.width, spec.height).also { it.attachTo(cc) }
+                }
             }
-            spec.sampleAspectRatio?.let { sar ->
-                check0(ffkmp_codecctx_set_sample_aspect_ratio(cc, sar.num, sar.den), "encoder sample aspect ratio")
-            }
-            spec.hdr?.let { hdr -> applyHdr(cc, hdr) }
-            // A 10-bit HEVC spec asks for Main10 (#274).
-            impliedProfileOption(spec)?.let { (k, v) -> check0(ffkmp_codecctx_set_opt(cc, k, v), "encoder profile") }
-            spec.options.forEach { (k, v) -> check0(ffkmp_codecctx_set_opt(cc, k, v), "av_opt_set ('$k')") }
-            deviceFormat?.let { format ->
-                check0(ffkmp_codecctx_use_videotoolbox_frames(cc, pixelFormatToAv(format)), "encoder hardware frames")
-            }
+        } catch (failure: Throwable) {
+            frames?.close()
+            throw failure
         }
-        val stream = newStreamFor(codecCtx, spec.sampleAspectRatio, spec.frameRate)
+        val stream = try {
+            newStreamFor(codecCtx, spec.sampleAspectRatio, spec.frameRate)
+        } catch (failure: Throwable) {
+            frames?.close()
+            throw failure
+        }
         val core = EncoderCore(
             sink = this,
             codecCtx = codecCtx,
@@ -280,6 +297,7 @@ public actual class MediaSink internal constructor(
             // properly, told the muxer the real one.
             codecTimeBase = codecCtxTimeBase(codecCtx),
             isAudio = false,
+            device = frames,
         )
         encoderCores += core
         // Its first frame decides the origin with the copied streams, so they wait for it.
@@ -801,6 +819,8 @@ internal class EncoderCore(
     private val stream: CPointer<kc_stream>,
     private val codecTimeBase: Rational,
     private val isAudio: Boolean,
+    /** The pool that a VA-API encoder takes its pictures from. The encoder uploads each software frame to it (#218). */
+    private val device: DeviceFrames? = null,
 ) {
     /** The output stream this encoder writes, for a setting that must reach it before the header. */
     internal val outputStream: CPointer<kc_stream> get() = stream
@@ -917,6 +937,18 @@ internal class EncoderCore(
             // writes; nothing takes them the other way round.
             frame.withNative { native ->
                 restampPts(frame)
+                val uploaded = device?.takeIf { !frame.info.isHardware }?.let { pool ->
+                    requireEncoderSize(native)
+                    pool.upload(frame)
+                }
+                if (uploaded != null) {
+                    try {
+                        uploaded.withNative { sendAndDrain(packet, it) }
+                    } finally {
+                        uploaded.close()
+                    }
+                    return@withNative
+                }
                 val converted = if (isAudio) null else conversionFor(native)
                 if (converted != null) {
                     try {
@@ -945,6 +977,23 @@ internal class EncoderCore(
      * Geometry mismatches are NOT silently rescaled; that is a caller error worth a clear message.
      */
     private fun conversionFor(native: CPointer<kc_frame>): CPointer<kc_frame>? {
+        requireEncoderSize(native)
+        val want = ffkmp_codecctx_pix_fmt(codecCtx)
+        val have = ffkmp_frame_format(native)
+        if (want < 0 || have < 0 || want == have) return null
+        // Made with the matrix and in the range the encoder declares, which a frame from RGBA
+        // bytes otherwise took from its height and its own range (#195).
+        return ffkmp_frame_convert_for_encoder(native, codecCtx)
+            ?: throw FFmpegException(
+                FFmpegError.Internal(
+                    "Could not convert frame from ${pixelFormatFromAv(have).name} to " +
+                        "${pixelFormatFromAv(want).name} for the encoder",
+                ),
+            )
+    }
+
+    /** Refuses a frame of another size than the encoder's. */
+    private fun requireEncoderSize(native: CPointer<kc_frame>) {
         // Geometry is checked FIRST and unconditionally. Folding it into the pixel-format branch
         // would skip it whenever the formats already agree, and several encoders (mpeg4 among
         // them) happily accept a wrong-sized frame and produce a corrupt stream rather than
@@ -964,19 +1013,6 @@ internal class EncoderCore(
                 ),
             )
         }
-
-        val want = ffkmp_codecctx_pix_fmt(codecCtx)
-        val have = ffkmp_frame_format(native)
-        if (want < 0 || have < 0 || want == have) return null
-        // Made with the matrix and in the range the encoder declares, which a frame from RGBA
-        // bytes otherwise took from its height and its own range (#195).
-        return ffkmp_frame_convert_for_encoder(native, codecCtx)
-            ?: throw FFmpegException(
-                FFmpegError.Internal(
-                    "Could not convert frame from ${pixelFormatFromAv(have).name} to " +
-                        "${pixelFormatFromAv(want).name} for the encoder",
-                ),
-            )
     }
 
     /** Signal EOF to the encoder and write out everything it still buffers. */
@@ -1108,6 +1144,7 @@ internal class EncoderCore(
         if (closed) return
         closed = true
         ffkmp_codecctx_free(codecCtx)
+        device?.close()
     }
 }
 

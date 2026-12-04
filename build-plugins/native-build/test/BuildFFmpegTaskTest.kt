@@ -406,10 +406,13 @@ class BuildFFmpegTaskTest {
 
         // Linux carries --enable-zlib (its konan sysroot has it) and a gcc runtime dir beside the
         // sysroot, so the --cc line grows the extra -B/-L pair. Autodetect is off (#223), so iconv
-        // and V4L2 M2M are named, and so are NVDEC and VAAPI with their pinned hwaccels (#217).
+        // and V4L2 M2M are named, and so are NVDEC and VAAPI with their pinned hwaccels (#217), and
+        // the NVENC and VAAPI encoders (#218).
         val linuxHardwareDecode = listOf(
             "--enable-ffnvcodec", "--enable-cuda", "--enable-nvdec", "--enable-vaapi",
             "--enable-hwaccel=h264_nvdec,h264_vaapi,hevc_nvdec,hevc_vaapi,vp9_nvdec,vp9_vaapi,av1_nvdec,av1_vaapi",
+            "--enable-nvenc",
+            "--enable-encoder=h264_nvenc,hevc_nvenc,av1_nvenc,h264_vaapi,hevc_vaapi,av1_vaapi",
         )
         assertEquals(
             expectedSharedCoreArguments() + expectedKonanCrossArguments(
@@ -444,7 +447,7 @@ class BuildFFmpegTaskTest {
         // The fake has no runtime dir, which also pins the branch with no -B/-L pair. Windows also
         // requests Direct3D 11 decoding, so a build that lost it fails at configure, and pins the
         // six d3d11va2 hwaccels HardwareAccel.D3d11va reaches. DXVA2 and iconv are named because
-        // autodetect is off (#223).
+        // autodetect is off (#223). The NVENC, AMF and Media Foundation encoders follow (#218).
         assertEquals(
             expectedSharedCoreArguments() + expectedKonanCrossArguments(
                 leading = listOf(
@@ -454,6 +457,8 @@ class BuildFFmpegTaskTest {
                     "--enable-d3d11va",
                     "--enable-dxva2",
                     "--enable-hwaccel=h264_d3d11va2,hevc_d3d11va2,vp9_d3d11va2,av1_d3d11va2,mpeg2_d3d11va2,vc1_d3d11va2,wmv3_d3d11va2",
+                    "--enable-ffnvcodec", "--enable-nvenc", "--enable-amf", "--enable-mediafoundation",
+                    "--enable-encoder=h264_nvenc,hevc_nvenc,av1_nvenc,h264_amf,hevc_amf,av1_amf,h264_mf,hevc_mf,av1_mf",
                 ),
                 arch = "x86_64",
                 targetOs = "mingw32",

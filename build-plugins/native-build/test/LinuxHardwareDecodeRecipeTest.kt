@@ -82,7 +82,7 @@ class LinuxHardwareDecodeRecipeTest {
     @Test
     fun theLinuxBakesRequireEveryPinnedHwaccelAfterConfigure() {
         val expected = pinned.map { "CONFIG_${it.uppercase()}_HWACCEL" }.toSet()
-        linux.forEach { assertEquals(expected, BuildFFmpegTask.requiredComponents(it)) }
+        linux.forEach { assertTrue(BuildFFmpegTask.requiredComponents(it).containsAll(expected)) }
         assertTrue(BuildFFmpegTask.requiredComponents(TargetTriple.MacosArm64).isEmpty())
     }
 

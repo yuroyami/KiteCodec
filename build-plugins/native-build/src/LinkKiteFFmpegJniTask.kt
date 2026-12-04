@@ -435,7 +435,8 @@ open class LinkKiteFFmpegJniTask(
          * `-Bstatic` takes every library below from its static archive: the MinGW sysroot also
          * ships DLL import libraries for zlib, iconv and winpthreads, and a DLL that imports them
          * does not load on a machine without MSYS2. The Windows system libraries are import stubs
-         * either way. The link task strips the symbol tables and the DWARF sections after the
+         * either way. `mfuuid` and `strmiids` hold only the GUIDs of the Media Foundation encoders,
+         * which open `mfplat.dll` at run time (#218). The link task strips the symbol tables and the DWARF sections after the
          * link ([JniStrip.Linker]), and keeps an unstripped copy for crash addresses (#192).
          * `--build-id` keeps both copies on one layout. lld always adds a `.buildid` section to the
          * copy with debug sections, and without the flag the stripped copy has none, which moves
@@ -448,7 +449,7 @@ open class LinkKiteFFmpegJniTask(
             return if (recipe.isWindows) {
                 toolchainFlags + "-Wl,-Bstatic" + ffmpeg + listOf(
                     "-liconv", "-lz", "-lm", "-lpthread",
-                    "-lole32", "-luser32", "-lws2_32", "-lbcrypt",
+                    "-lole32", "-luser32", "-lws2_32", "-lbcrypt", "-lmfuuid", "-lstrmiids",
                     "-static-libgcc", "-Wl,--no-insert-timestamp", "-Wl,--build-id",
                 )
             } else {

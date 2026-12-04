@@ -113,6 +113,9 @@ open class BuildFFmpegTask : BuildStep() {
     /** The source of the libva loader of the Linux targets, [VaapiShim.SOURCE_PATH]. */
     val vaapiShimSource = RegularFileProperty()
 
+    /** The pinned AMF headers tarball of the Windows target, for the AMF encoders of #218. */
+    val amfHeaders = RegularFileProperty()
+
     val outputDir = DirectoryProperty()
 
     init {
@@ -167,6 +170,7 @@ open class BuildFFmpegTask : BuildStep() {
                 dav1dRoot = deps.getValue("dav1d"),
                 lameRoot = deps.getValue("lame"),
                 compatInclude = compatInclude,
+                hardwareIncludes = hardware.includes,
             )
             val env = configureEnv(deps, hardware.pkgConfigDirs)
             val configureOutput = mutableListOf<String>()
@@ -276,6 +280,7 @@ open class BuildFFmpegTask : BuildStep() {
         lameRoot: File,
         konanBin: (TargetTriple) -> KonanTools = ::konanCrossTools,
         compatInclude: File? = null,
+        hardwareIncludes: List<File> = emptyList(),
     ): List<String> {
         require(license != FFmpegLicense.GPL) {
             if (target.isMobileApple) IOS_GPL_REFUSAL else LGPL_ONLY_REFUSAL
@@ -293,7 +298,7 @@ open class BuildFFmpegTask : BuildStep() {
         // The decoder pin makes the intent survive class policy changes like the hwaccel pins do.
         val dav1dArgs = listOf("--enable-libdav1d", "--enable-decoder=libdav1d", "--pkg-config=pkg-config")
         // configure adds every --extra-cflags it gets, so this one joins the profile's own.
-        val compatArgs = listOfNotNull(compatInclude?.let { "--extra-cflags=-I${it.absolutePath}" })
+        val compatArgs = (listOfNotNull(compatInclude) + hardwareIncludes).map { "--extra-cflags=-I${it.absolutePath}" }
         return sharedCoreArgs() + profileArgs + compatArgs + dav1dArgs + encoderLibraryArgs(lameRoot) + videoEncoderLibraryArgs(target) +
             listOf("--prefix=$installPrefix")
     }
@@ -431,8 +436,16 @@ open class BuildFFmpegTask : BuildStep() {
             .joinToString(File.pathSeparator) { it.absolutePath },
     )
 
-    /** What [stageHardware] made: pkg-config folders for configure, and the files that go into the tree. */
-    private class HardwareStage(val pkgConfigDirs: List<File>, val archives: List<File>, val licenses: List<File>) {
+    /**
+     * What [stageHardware] made: pkg-config folders and include folders for configure, and the
+     * files that go into the tree.
+     */
+    private class HardwareStage(
+        val pkgConfigDirs: List<File>,
+        val includes: List<File>,
+        val archives: List<File>,
+        val licenses: List<File>,
+    ) {
         fun install(install: Path) {
             val lib = install.resolve("lib").toFile().also { it.mkdirs() }
             archives.forEach { it.copyTo(lib.resolve(it.name), overwrite = true) }
@@ -443,10 +456,12 @@ open class BuildFFmpegTask : BuildStep() {
 
     /**
      * Unpacks the pinned hardware headers into [into] and, on Linux, builds the libva loader of
-     * [VaapiShim] with the FFmpeg compiler. Each one reaches configure through a pkg-config file.
+     * [VaapiShim] with the FFmpeg compiler. Each one reaches configure through a pkg-config file,
+     * except the AMF headers, which configure finds on the include path.
      */
     private fun stageHardware(target: TargetTriple, into: File): HardwareStage {
         val pkgConfigDirs = mutableListOf<File>()
+        val includes = mutableListOf<File>()
         val archives = mutableListOf<File>()
         val licenses = mutableListOf<File>()
         nvCodecHeaders.orNull?.asFile?.let { tarball ->
@@ -475,7 +490,14 @@ open class BuildFFmpegTask : BuildStep() {
             archives += archive
             licenses += root.resolve(LibvaHeaders.LICENSE_FILE)
         }
-        return HardwareStage(pkgConfigDirs, archives, licenses)
+        amfHeaders.orNull?.asFile?.let { tarball ->
+            VendoredTarball.requirePinned(tarball, AmfHeaders.SOURCE)
+            val root = into.resolve("amf")
+            AmfHeaders.stage(tarball, root)
+            includes += root.resolve("include")
+            licenses += root.resolve(AmfHeaders.LICENSE_FILE)
+        }
+        return HardwareStage(pkgConfigDirs, includes, archives, licenses)
     }
 
     /** The codec/filter core both profiles share. */
@@ -830,7 +852,11 @@ open class BuildFFmpegTask : BuildStep() {
      */
     private fun portableDesktopArgs(target: TargetTriple): List<String> =
         listOf("--disable-autodetect", "--enable-zlib", "--enable-iconv") +
-            if (target == TargetTriple.MingwX64) windowsHwaccelDecodeArgs() else listOf("--enable-v4l2-m2m") + LINUX_HWACCEL_DECODE_ARGS
+            if (target == TargetTriple.MingwX64) {
+                windowsHwaccelDecodeArgs() + WINDOWS_HW_ENCODE_ARGS
+            } else {
+                listOf("--enable-v4l2-m2m") + LINUX_HWACCEL_DECODE_ARGS + LINUX_HW_ENCODE_ARGS
+            }
 
     /**
      * Direct3D 11 hardware DECODE on Windows, which `HardwareAccel.D3d11va` attaches.
@@ -1201,10 +1227,38 @@ open class BuildFFmpegTask : BuildStep() {
          * `config_components.h` before make.
          */
         fun requiredComponents(target: TargetTriple): Set<String> = when (target) {
-            TargetTriple.MingwX64 -> setOf("CONFIG_AV1_D3D11VA2_HWACCEL")
-            TargetTriple.LinuxX64, TargetTriple.LinuxArm64 -> LINUX_HWACCELS.map { "CONFIG_${it.uppercase()}_HWACCEL" }.toSet()
+            TargetTriple.MingwX64 -> setOf("CONFIG_AV1_D3D11VA2_HWACCEL") + WINDOWS_HW_ENCODERS.map { "CONFIG_${it.uppercase()}_ENCODER" }
+            TargetTriple.LinuxX64, TargetTriple.LinuxArm64 ->
+                (LINUX_HWACCELS.map { "CONFIG_${it.uppercase()}_HWACCEL" } + LINUX_HW_ENCODERS.map { "CONFIG_${it.uppercase()}_ENCODER" }).toSet()
             else -> emptySet()
         }
+
+        /** The hardware encoders of the Windows tree (#218): NVENC, AMF and Media Foundation, each for H.264, HEVC and AV1. */
+        val WINDOWS_HW_ENCODERS: List<String> = listOf("nvenc", "amf", "mf").flatMap { api -> listOf("h264", "hevc", "av1").map { "${it}_$api" } }
+
+        /** The hardware encoders of both Linux trees (#218): NVENC and VAAPI, each for H.264, HEVC and AV1. */
+        val LINUX_HW_ENCODERS: List<String> = listOf("nvenc", "vaapi").flatMap { api -> listOf("h264", "hevc", "av1").map { "${it}_$api" } }
+
+        /**
+         * Hardware encode on Windows (#218). FFmpeg opens `nvEncodeAPI64.dll`, `amfrt64.dll` and
+         * `mfplat.dll` with LoadLibrary, so the DLL still loads on a machine without the GPU
+         * driver, and on a Windows N edition without Media Foundation. The NVIDIA and AMD
+         * headers come from [NvCodecHeaders] and [AmfHeaders]. The encoder class needs every
+         * name in `--enable-encoder=`, and [requiredComponents] checks that each one is on.
+         */
+        val WINDOWS_HW_ENCODE_ARGS: List<String> = listOf(
+            "--enable-ffnvcodec", "--enable-nvenc", "--enable-amf", "--enable-mediafoundation",
+            "--enable-encoder=${WINDOWS_HW_ENCODERS.joinToString(",")}",
+        )
+
+        /**
+         * Hardware encode on Linux (#218): NVENC, which FFmpeg loads at run time, and VAAPI through
+         * the loader of [VaapiShim]. [LINUX_HWACCEL_DECODE_ARGS] already enables ffnvcodec and vaapi.
+         */
+        val LINUX_HW_ENCODE_ARGS: List<String> = listOf(
+            "--enable-nvenc",
+            "--enable-encoder=${LINUX_HW_ENCODERS.joinToString(",")}",
+        )
 
         /** The NVDEC and VAAPI hwaccels that both Linux trees must carry (#217). */
         val LINUX_HWACCELS: List<String> = listOf("h264", "hevc", "vp9", "av1").flatMap { listOf("${it}_nvdec", "${it}_vaapi") }

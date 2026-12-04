@@ -230,7 +230,23 @@ An encoder that writes another format than `codec` is refused with `FFmpegError.
 
 - In every published build: the `mpeg4`, `h263`, `mjpeg` and `png` encoders. `mpeg4` is the software video encoder that every build carries.
 - Software H.264 and HEVC encoders: `EncoderId.Libx264` and `EncoderId.Libx265`. Both are GPL, and no published build has them.
-- Hardware video encoders: `EncoderId.H264VideoToolbox` and `EncoderId.HevcVideoToolbox` on macOS and the iPhone, and `EncoderId.H264MediaCodec` and `EncoderId.HevcMediaCodec` on Android. No Android hardware encoder has run on a device yet.
+- Hardware video encoders: `EncoderId.H264VideoToolbox` and `EncoderId.HevcVideoToolbox` on macOS and the iPhone, and `EncoderId.H264MediaCodec` and `EncoderId.HevcMediaCodec` on Android. On Linux, the NVENC and VA-API encoders for H.264, HEVC and AV1. On Windows, the NVENC, AMF and Media Foundation encoders for H.264, HEVC and AV1. No Android, Linux or Windows hardware encoder has run on a device yet.
+
+#### The encoder of a transcode on Linux and Windows
+
+On Linux and Windows, a transcode to H.264, HEVC or AV1 with `encoder = null` tries a fixed list of encoders, first to last, and keeps the first one that opens:
+
+| System | Encoders, first to last |
+| --- | --- |
+| Windows | NVENC, AMF, Media Foundation on the GPU (`hw_encoding=1`), Media Foundation in software |
+| Linux | NVENC, VA-API |
+
+- When no encoder of the list opens, the transcode fails with `FFmpegError.EncoderUnavailable`. Its `encoders` property lists each encoder it tried, in order, and its message gives the reason of each one.
+- A spec that names its encoder opens only that encoder. When it does not open, the transcode fails with `FFmpegError.EncoderUnavailable`, which names it.
+- `TranscodeProgress.videoEncoder` reports the encoder that opened.
+- Other systems and other formats keep the encoder that FFmpeg picks for the format.
+
+Built, not run.
 
 !!! tip "Probe before you encode"
     Whether a given encoder is present depends on how FFmpeg was built. Ask the build rather than hard-coding a name. `FFmpeg.encodersFor` lists what it has for a format, FFmpeg's default first, and `FFmpeg.codecOf` gives the format an encoder writes:

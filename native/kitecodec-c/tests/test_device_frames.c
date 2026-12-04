@@ -153,6 +153,55 @@ static void case_scale_vt_scales_hardware_frames(void)
     av_frame_free(&out);
 }
 
+/* The pool and the encoder switch of any device type (#218), which the VAAPI encoders need. */
+static void case_a_pool_of_any_device_type(void)
+{
+    AVFrame *soft = software_picture(64, 48);
+    AVFrame *pool = av_frame_alloc();
+    AVCodecContext *c = avcodec_alloc_context3(NULL);
+    int rc;
+
+    kc_case("the generic pool refuses a NULL frame, a NULL or unknown type and a bad size");
+    KC_NOT_NULL(pool);
+    KC_NOT_NULL(c);
+    KC_EQ_INT(ffkmp_frame_hw_pool(NULL, "videotoolbox", AV_PIX_FMT_NV12, 64, 48), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_frame_hw_pool(pool, NULL, AV_PIX_FMT_NV12, 64, 48), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_frame_hw_pool(pool, "no-such-device", AV_PIX_FMT_NV12, 64, 48), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_frame_hw_pool(pool, "videotoolbox", AV_PIX_FMT_NV12, 64, 0), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_frame_hw_pool(pool, "videotoolbox", -5, 64, 48), AVERROR(EINVAL));
+    KC_NULL(pool->buf[0]);
+
+    kc_case("the encoder switch refuses a NULL context and a frame with no pool");
+    KC_EQ_INT(ffkmp_codecctx_use_hw_frames(NULL, soft), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_codecctx_use_hw_frames(c, NULL), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_codecctx_use_hw_frames(c, soft), AVERROR(EINVAL));
+    KC_NULL(c->hw_frames_ctx);
+
+    kc_case("a type this build does not carry answers ENOSYS");
+    if (!videotoolbox_built()) {
+        KC_EQ_INT(ffkmp_frame_hw_pool(pool, "videotoolbox", AV_PIX_FMT_NV12, 64, 48), AVERROR(ENOSYS));
+        kc_note("this FFmpeg has no VideoToolbox, so the pool itself is not checked");
+    } else {
+        KC_EQ_INT(ffkmp_frame_hw_pool(pool, "vaapi", AV_PIX_FMT_NV12, 64, 48), AVERROR(ENOSYS));
+
+        kc_case("a videotoolbox pool through the generic call serves the encoder switch");
+        rc = ffkmp_frame_hw_pool(pool, "videotoolbox", AV_PIX_FMT_NV12, 64, 48);
+        KC_EQ_INT(rc, 0);
+        KC_EQ_INT(pool->format, AV_PIX_FMT_VIDEOTOOLBOX);
+        KC_EQ_INT(ffkmp_codecctx_use_hw_frames(c, pool), 0);
+        KC_EQ_INT(c->pix_fmt, AV_PIX_FMT_VIDEOTOOLBOX);
+        KC_EQ_INT(c->sw_pix_fmt, AV_PIX_FMT_NV12);
+        KC_NOT_NULL(c->hw_frames_ctx);
+        /* The context holds its own reference, so the pool outlives the frame. */
+        av_frame_unref(pool);
+        KC_NOT_NULL(c->hw_frames_ctx);
+        KC_EQ_INT(((AVHWFramesContext *)c->hw_frames_ctx->data)->width, 64);
+    }
+    avcodec_free_context(&c);
+    av_frame_free(&soft);
+    av_frame_free(&pool);
+}
+
 int main(void)
 {
     kc_suite_begin("test_device_frames");
@@ -160,6 +209,7 @@ int main(void)
     case_refusals();
     case_an_upload_comes_back_byte_for_byte();
     case_scale_vt_scales_hardware_frames();
+    case_a_pool_of_any_device_type();
 
     return kc_suite_end();
 }

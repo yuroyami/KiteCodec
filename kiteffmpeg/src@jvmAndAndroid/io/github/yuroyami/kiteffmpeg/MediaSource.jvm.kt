@@ -1012,12 +1012,17 @@ private fun readMetadata(dictionary: Long): Map<String, String> {
  */
 private fun platformVideoRoutes(stream: StreamInfo): List<HardwareVideoRoute> {
     if (JniLibrary.isAndroid) return listOfNotNull(mediaCodecDecoderForTranscode(stream)?.let(HardwareVideoRoute::Named))
+    return hardwareDecodeOrder(jvmHardwareHost()).map(HardwareVideoRoute::Accel)
+}
+
+/** The desktop system this JVM runs on, or [HardwareHost.Other] on Android, whose hardware is MediaCodec. */
+internal fun jvmHardwareHost(): HardwareHost {
+    if (JniLibrary.isAndroid) return HardwareHost.Other
     val name = System.getProperty("os.name").orEmpty().lowercase()
-    val host = when {
+    return when {
         "mac" in name || "darwin" in name -> HardwareHost.Apple
         "win" in name -> HardwareHost.Windows
         "linux" in name -> HardwareHost.Linux
         else -> HardwareHost.Other
     }
-    return hardwareDecodeOrder(host).map(HardwareVideoRoute::Accel)
 }

@@ -21,7 +21,7 @@ if [ -z "$objdump" ]; then
 fi
 [ -n "$objdump" ] || { echo "check-runtime-loaded-libraries.sh: no objdump found; set OBJDUMP" >&2; exit 2; }
 
-# The names in lower case. Each one is loaded at run time, never at load time.
+# Each name is loaded at run time, never at load time. The match ignores case, as Windows does.
 forbidden='^(libva\.so.*|libva-drm\.so.*|libcuda\.so.*|libnvcuvid\.so.*|libnvidia-encode\.so.*|mfplat\.dll|mfreadwrite\.dll|nvcuda\.dll|nvcuvid\.dll|nvencodeapi64\.dll|amfrt64\.dll)$'
 
 status=0
@@ -34,7 +34,7 @@ for library in "$@"; do
         echo "check-runtime-loaded-libraries.sh: $library names no dependency, so objdump did not read it" >&2
         exit 2
     fi
-    found=$(tr 'A-Z' 'a-z' <<<"$dependencies" | { grep -E "$forbidden" || true; })
+    found=$(grep -iE "$forbidden" <<<"$dependencies" || true)
     if [ -n "$found" ]; then
         echo "::error::$library loads $(paste -sd' ' - <<<"$found") at load time; KiteFFmpeg must open it at run time" >&2
         status=1

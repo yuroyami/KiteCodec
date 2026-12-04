@@ -6,8 +6,9 @@
 # Every published artifact that runs native code embeds FFmpeg, the dav1d AV1 decoder, the libopus
 # encoder and the LAME MP3 encoder, linked statically: the per-target klibs, the native library in
 # the JVM jar and the JNI libraries in the Android AAR. The desktop ones (macOS, Linux and Windows)
-# also embed the libvpx VP9 encoder. The Linux ones compile NVDEC and VAAPI against the
-# nv-codec-headers and libva headers, and embed KiteFFmpeg's libva loader. All of them come from the prebuilt
+# also embed the libvpx VP9 encoder. The Linux ones compile NVDEC, NVENC and VAAPI against the
+# nv-codec-headers and libva headers, and embed KiteFFmpeg's libva loader. The Windows one compiles
+# NVENC and AMF against the nv-codec-headers and AMF headers. All of them come from the prebuilt
 # archives on this repository's FFmpeg release, one archive for each target. For each archive the document
 # records its download location and its SHA-256 digest. For each library it records the version,
 # the source (a repository and tag, or a release tarball and its digest) and the licence. For FFmpeg it also records each patch that the archives say was applied. For each
@@ -36,6 +37,8 @@
 #   - a Linux archive whose nv-codec-headers or libva headers are not the tarballs that
 #     NvCodecHeaders or LibvaHeaders pins, or that holds no libva loader, and an archive of another
 #     target that holds the loader,
+#   - a Windows archive whose nv-codec-headers or AMF headers are not the tarballs that
+#     NvCodecHeaders or AmfHeaders pins,
 #   - archives that disagree on the FFmpeg commit, the dav1d, libopus or LAME version or the patches,
 #   - a patch that native/patches/ffmpeg does not hold at the same digest, because NOTICE promises
 #     every patch in this repository,
@@ -101,6 +104,7 @@ read -r lame_version lame_url lame_sha <<<"$(pinned_tarball BuildLameTask)"
 read -r vpx_version vpx_url vpx_sha <<<"$(pinned_tarball BuildVpxTask)"
 read -r nv_version nv_url nv_sha <<<"$(pinned_tarball NvCodecHeaders)"
 read -r libva_version libva_url libva_sha <<<"$(pinned_tarball LibvaHeaders)"
+read -r amf_version amf_url amf_sha <<<"$(pinned_tarball AmfHeaders)"
 # The dirName of each TargetTriple entry, for example MacosArm64("macos-arm64", "MacosArm64").
 triples=$(awk '/^enum class TargetTriple/ { inside = 1; next }
     inside && /^    ;/ { exit }
@@ -232,14 +236,28 @@ for triple in $triples; do
             fi
             ;;
     esac
-    # The Linux hardware decoders (#217): the archives that ExternalLibraries.EXPECTED gives vaapi.
+    # The NVIDIA headers (#217, #218): the archives that ExternalLibraries.EXPECTED gives ffnvcodec.
     nv=""
-    libva=""
     case " $hardware " in
-        *" vaapi "*)
+        *" ffnvcodec "*)
             nv=$(field "nv-codec-headers" <<<"$info")
             [ "$nv" = "$nv_version (${nv_url##*/}, SHA-256 $nv_sha)" ] ||
                 refuse "$asset names nv-codec-headers '${nv:-nothing}', but NvCodecHeaders pins $nv_version at $nv_sha"
+            ;;
+    esac
+    # The AMD headers of the Windows encoders (#218): the archives that ExternalLibraries.EXPECTED gives amf.
+    amf=""
+    case " $hardware " in
+        *" amf "*)
+            amf=$(field "AMF headers" <<<"$info")
+            [ "$amf" = "$amf_version (${amf_url##*/}, SHA-256 $amf_sha)" ] ||
+                refuse "$asset names AMF headers '${amf:-nothing}', but AmfHeaders pins $amf_version at $amf_sha"
+            ;;
+    esac
+    # The Linux hardware decoders (#217): the archives that ExternalLibraries.EXPECTED gives vaapi.
+    libva=""
+    case " $hardware " in
+        *" vaapi "*)
             libva=$(field "libva headers" <<<"$info")
             [ "$libva" = "$libva_version (${libva_url##*/}, SHA-256 $libva_sha)" ] ||
                 refuse "$asset names libva headers '${libva:-nothing}', but LibvaHeaders pins $libva_version at $libva_sha"
@@ -257,10 +275,11 @@ for triple in $triples; do
 
     jq -cn --arg asset "$asset" --arg triple "$triple" --arg url "$url" --arg digest "$digest" \
         --arg commit "$commit" --arg dav1d "$dav1d" --arg patches "$patches" \
-        --arg opus "$opus" --arg lame "$lame" --arg vpx "$vpx" --arg nv "$nv" --arg libva "$libva" \
+        --arg opus "$opus" --arg lame "$lame" --arg vpx "$vpx" --arg nv "$nv" --arg libva "$libva" --arg amf "$amf" \
         --arg libraries "$libraries" --arg hardware "$hardware" \
         '{asset: $asset, triple: $triple, url: $url, digest: $digest, libraries: $libraries, hardware: $hardware,
-          desktop: ($vpx != ""), linux: ($libva != ""), video: {vpx: $vpx}, headers: {nv: $nv, libva: $libva},
+          desktop: ($vpx != ""), linux: ($libva != ""), nvidia: ($nv != ""), amd: ($amf != ""), video: {vpx: $vpx},
+          headers: {nv: $nv, libva: $libva, amf: $amf},
           built: {commit: $commit, dav1d: $dav1d, opus: $opus, lame: $lame, patches: $patches}}' >> "$records"
 done
 
@@ -277,6 +296,12 @@ fi
 if [ "$(jq -c 'select(.linux) | .headers' "$records" | sort -u | wc -l | tr -d ' ')" != 1 ]; then
     echo "native-sbom.sh: the Linux archives disagree on the hardware headers, or none carries them:" >&2
     jq -r 'select(.linux) | "  \(.triple): \(.headers)"' "$records" >&2
+    exit 1
+fi
+if [ "$(jq -c 'select(.nvidia) | .headers.nv' "$records" | sort -u | wc -l | tr -d ' ')" != 1 ] ||
+    [ "$(jq -c 'select(.amd) | .headers.amf' "$records" | sort -u | wc -l | tr -d ' ')" != 1 ]; then
+    echo "native-sbom.sh: the archives disagree on the NVIDIA or AMD headers, or none carries them:" >&2
+    jq -r 'select(.nvidia or .amd) | "  \(.triple): \(.headers)"' "$records" >&2
     exit 1
 fi
 commit=$(head -1 "$records" | jq -r '.built.commit')
@@ -335,6 +360,7 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
     --arg vpx_version "$vpx_version" --arg vpx_url "$vpx_url" --arg vpx_sha "$vpx_sha" \
     --arg nv_version "$nv_version" --arg nv_url "$nv_url" --arg nv_sha "$nv_sha" \
     --arg libva_version "$libva_version" --arg libva_url "$libva_url" --arg libva_sha "$libva_sha" \
+    --arg amf_version "$amf_version" --arg amf_url "$amf_url" --arg amf_sha "$amf_sha" \
     --arg namespace "${namespace_id:-$(date -u +%Y%m%d%H%M%S)}" \
     --arg created "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
     def plain: sub("^n"; "");
@@ -364,10 +390,14 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
          homepage: "https://www.webmproject.org",
          licence: "BSD-3-Clause", cpe: "cpe:2.3:a:webmproject:libvpx:\($vpx_version):*:*:*:*:*:*:*",
          sourceInfo: "Built unchanged from the release tarball \($vpx_url) (SHA-256 \($vpx_sha)), with the VP9 encoder only: no VP8 and no decoder. Only the desktop archives carry it."},
-        {id: "nv-codec-headers", name: "nv-codec-headers", version: $nv_version, download: $nv_url, sha256: $nv_sha, linuxOnly: true,
+        {id: "nv-codec-headers", name: "nv-codec-headers", version: $nv_version, download: $nv_url, sha256: $nv_sha, nvidiaOnly: true,
          homepage: "https://github.com/FFmpeg/nv-codec-headers",
          licence: "MIT", cpe: "cpe:2.3:a:ffmpeg:nv-codec-headers:\($nv_version):*:*:*:*:*:*:*",
-         sourceInfo: "Headers only, unchanged from the release tarball \($nv_url) (SHA-256 \($nv_sha)). FFmpeg compiles NVDEC against them and opens the NVIDIA libraries at run time. Only the Linux archives carry code from them."},
+         sourceInfo: "Headers only, unchanged from the release tarball \($nv_url) (SHA-256 \($nv_sha)). FFmpeg compiles NVDEC and NVENC against them and opens the NVIDIA libraries at run time. Only the Linux and Windows archives carry code from them."},
+        {id: "amf-headers", name: "AMF headers", version: $amf_version, download: $amf_url, sha256: $amf_sha, amdOnly: true,
+         homepage: "https://github.com/GPUOpen-LibrariesAndSDKs/AMF",
+         licence: "MIT", cpe: "cpe:2.3:a:amd:amf:\($amf_version):*:*:*:*:*:*:*",
+         sourceInfo: "Headers only, unchanged from the release tarball \($amf_url) (SHA-256 \($amf_sha)). FFmpeg compiles its AMF encoders against them and opens amfrt64.dll at run time. Only the Windows archive carries code from them."},
         {id: "libva", name: "libva headers", version: $libva_version, download: $libva_url, sha256: $libva_sha, linuxOnly: true,
          homepage: "https://github.com/intel/libva",
          licence: "MIT", cpe: "cpe:2.3:a:intel:libva:\($libva_version):*:*:*:*:*:*:*",
@@ -448,7 +478,8 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
               relatedSpdxElement: "SPDXRef-kiteffmpeg"}]
             + [libraries[] | {spdxElementId: "SPDXRef-kiteffmpeg",
                 relationshipType: "STATIC_LINK", relatedSpdxElement: "SPDXRef-\(.id)"}]
-            + [$archives[] as $archive | libraries[] | select((($archive.desktop) or (.desktopOnly | not)) and (($archive.linux) or (.linuxOnly | not))) |
+            + [$archives[] as $archive | libraries[] | select((($archive.desktop) or (.desktopOnly | not)) and (($archive.linux) or (.linuxOnly | not))
+                    and (($archive.nvidia) or (.nvidiaOnly | not)) and (($archive.amd) or (.amdOnly | not))) |
                 {spdxElementId: "SPDXRef-archive-\($archive.triple)",
                 relationshipType: "CONTAINS", relatedSpdxElement: "SPDXRef-\(.id)"}]
             + [$archives[] | {spdxElementId: "SPDXRef-archive-\(.triple)",

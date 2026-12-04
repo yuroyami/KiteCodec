@@ -40,8 +40,11 @@ object Bakes {
             sourceCommit.set(BuildFFmpegTask.DEFAULT_SOURCE_COMMIT)
             sourcePatches.from(patches(repoRoot, "ffmpeg"))
             compatHeaders.from(compatHeaders(repoRoot, target))
-            if (NvCodecHeaders.usedBy(target) && target != TargetTriple.MingwX64) {
+            if (NvCodecHeaders.usedBy(target)) {
                 nvCodecHeaders.set(repoRoot.resolve("vendor/nv-codec-headers/${NvCodecHeaders.SOURCE.fileName}"))
+            }
+            if (AmfHeaders.usedBy(target)) {
+                amfHeaders.set(repoRoot.resolve("vendor/amf/${AmfHeaders.SOURCE.fileName}"))
             }
             if (VaapiShim.usedBy(target)) {
                 libvaHeaders.set(repoRoot.resolve("vendor/libva/${LibvaHeaders.SOURCE.fileName}"))
@@ -64,10 +67,12 @@ object Bakes {
 
     /** The pins of the hardware headers that the tree of [target] compiles against. */
     fun hardwareStampValues(target: TargetTriple): List<String> =
-        (if (NvCodecHeaders.usedBy(target) && target != TargetTriple.MingwX64) listOf(NvCodecHeaders.SOURCE) else emptyList())
+        (if (NvCodecHeaders.usedBy(target)) listOf(NvCodecHeaders.SOURCE) else emptyList())
             .plus(if (VaapiShim.usedBy(target)) listOf(LibvaHeaders.SOURCE) else emptyList())
+            .plus(if (AmfHeaders.usedBy(target)) listOf(AmfHeaders.SOURCE) else emptyList())
             .map { "${it.name}=${it.version}@${it.sha256}" }
             .let { pins -> if (pins.isEmpty()) pins else pins + NvCodecHeaders.NOTICE_RULE }
+            .let { values -> if (AmfHeaders.usedBy(target)) values + AmfHeaders.NOTICE_RULE else values }
 
     /** The Kotlin/Native version whose konan sysroots the Linux and Windows bakes compile against. */
     const val KOTLIN_VERSION: String = "2.5.0"

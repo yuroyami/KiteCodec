@@ -135,8 +135,14 @@ carry FFmpeg alone.
                   FFmpeg release attaches it in ffmpeg-<version>-patches.tar.gz)
   nv-codec-headers  MIT               https://github.com/FFmpeg/nv-codec-headers
                   (13.1.15.0, headers only, compiled into the FFmpeg of the Linux
-                  artifacts for NVDEC. No NVIDIA library is bundled or linked:
-                  FFmpeg opens libcuda and libnvcuvid at run time)
+                  artifacts for NVDEC and NVENC, and of the Windows artifacts for
+                  NVENC. No NVIDIA library is bundled or linked: FFmpeg opens
+                  libcuda, libnvcuvid, libnvidia-encode and nvEncodeAPI64.dll at
+                  run time)
+  AMF headers     MIT                 https://github.com/GPUOpen-LibrariesAndSDKs/AMF
+                  (1.5.3, headers only, compiled into the FFmpeg of the Windows
+                  artifacts for the AMD encoders. No AMD library is bundled or
+                  linked: FFmpeg opens amfrt64.dll at run time)
   libva headers   MIT                 https://github.com/intel/libva
                   (2.24.1, headers only, compiled into the FFmpeg of the Linux
                   artifacts for VA-API and into the loader of native/vaapi-shim.

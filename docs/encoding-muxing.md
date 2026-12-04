@@ -94,8 +94,8 @@ val vp9 = webmSink.addVideoEncoder(VideoEncoderSpec(codec = CodecId.Vp9, width =
 ```
 
 - On Android, VP8, VP9 and AV1 encode only in hardware. Pass `encoder = EncoderId.Vp8MediaCodec`, `Vp9MediaCodec` or `Av1MediaCodec`, and ask `FFmpeg.encodersFor` first, because not every device has the encoder.
-- The iPhone, Apple TV and web builds have no VP9 or AV1 encoder. The desktop builds have no AV1 encoder: SVT-AV1 would add about 7 MB to a desktop library (measured on Linux x64).
-- H.264 and HEVC encode only in hardware: VideoToolbox on Apple platforms and MediaCodec on Android. x264 is GPL, and OpenH264's patent cover is only for the binary that Cisco itself distributes, so no software H.264 encoder is linked.
+- The iPhone, Apple TV and web builds have no VP9 or AV1 encoder. No build has a software AV1 encoder: SVT-AV1 would add about 7 MB to a desktop library (measured on Linux x64). Linux and Windows encode AV1 in hardware.
+- H.264 and HEVC encode only in hardware: VideoToolbox on Apple platforms, MediaCodec on Android, NVENC and VA-API on Linux, and NVENC, AMF and Media Foundation on Windows. x264 is GPL, and OpenH264's patent cover is only for the binary that Cisco itself distributes, so no software H.264 encoder is linked.
 
 A spec for an encoder that the build lacks throws `FFmpegException` with `FFmpegError.EncoderNotFound`. For these encoders the message names the builds that carry them.
 
@@ -312,6 +312,38 @@ A hardware encoder is selected with the spec's `encoder`, an `EncoderId`, the sa
     ```
 
     `h264_mediacodec` targets the device's hardware encoder. See [Platform support](platforms.md) for the current Android status.
+
+=== "Linux (NVENC, VA-API)"
+
+    ```kotlin
+    val spec = VideoEncoderSpec(
+        codec = CodecId.Hevc,
+        encoder = EncoderId.HevcVaapi, // or HevcNvenc
+        width = 1920, height = 1080,
+        frameRate = Rational(30, 1),
+        bitrateBps = 8_000_000,
+    )
+    val encoder = sink.addVideoEncoder(spec)
+    ```
+
+    A VA-API encoder takes hardware frames only. The encoder uploads each picture you give it to the GPU first, as NV12 for an 8-bit spec and P010 for a 10-bit spec. Built, not run.
+
+=== "Windows (NVENC, AMF, Media Foundation)"
+
+    ```kotlin
+    val spec = VideoEncoderSpec(
+        codec = CodecId.H264,
+        encoder = EncoderId.H264Amf, // or H264Nvenc, H264Mf
+        width = 1920, height = 1080,
+        frameRate = Rational(30, 1),
+        bitrateBps = 8_000_000,
+    )
+    val encoder = sink.addVideoEncoder(spec)
+    ```
+
+    `h264_mf` encodes in software unless its option `hw_encoding` is `1`. A Windows N edition has no Media Foundation, so the `_mf` encoders do not open there. Built, not run.
+
+On a machine without the GPU or its driver, `addVideoEncoder` fails with the `FFmpegException` that FFmpeg gives. The library itself still loads there, because FFmpeg opens the GPU libraries only when an encoder opens. A [transcode](transcoding.md) gives `FFmpegError.EncoderUnavailable` instead, which names the encoder.
 
 ### `allow_sw` for VMs and headless machines
 

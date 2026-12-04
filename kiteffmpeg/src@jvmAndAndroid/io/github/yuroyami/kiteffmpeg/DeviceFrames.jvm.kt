@@ -1,14 +1,22 @@
 package io.github.yuroyami.kiteffmpeg
 
 /**
- * The VideoToolbox frames of a device transcode on the JVM (#273). [pool] is one hardware frame
+ * The hardware frames of one device type on the JVM: the VideoToolbox frames of a device transcode
+ * (#273), or the VA-API frames that a VA-API encoder takes (#218). [pool] is one hardware frame
  * that keeps a frame pool of the stream's size alive. An upload of another size makes a new pool
  * first.
  */
 internal class JvmDeviceFrames private constructor(
+    private val type: String,
     override val softwareFormat: PixelFormat,
     private var pool: Frame,
 ) : DeviceFrames {
+
+    /** Makes the unopened encoder [codecContext] take the frames of this pool. */
+    fun attachTo(codecContext: Long) {
+        val rc = pool.locked { like -> Internals.codecCtxUseHwFrames(codecContext, like) }
+        if (rc < 0) throw FFmpegException(avError(rc))
+    }
 
     override fun upload(frame: Frame): Frame {
         val info = frame.info
@@ -35,7 +43,7 @@ internal class JvmDeviceFrames private constructor(
     private fun poolFor(width: Int, height: Int): Frame {
         val info = pool.info
         if (info.width != width || info.height != height) {
-            val next = newPool(softwareFormat, width, height)
+            val next = newPool(type, softwareFormat, width, height)
             pool.close()
             pool = next
         }
@@ -53,17 +61,22 @@ internal class JvmDeviceFrames private constructor(
             if (JniLibrary.isAndroid) return null
             val os = System.getProperty("os.name").orEmpty().lowercase()
             if ("mac" !in os && "darwin" !in os) return null
-            val pool = try {
-                newPool(softwareFormat, width, height)
+            return try {
+                open(VIDEOTOOLBOX, softwareFormat, width, height)
             } catch (_: FFmpegException) {
-                return null
+                null
             }
-            return JvmDeviceFrames(softwareFormat, pool)
         }
 
-        private fun newPool(softwareFormat: PixelFormat, width: Int, height: Int): Frame {
+        /** A pool of the device type that FFmpeg names [type]. Fails typed when the device does not open. */
+        fun open(type: String, softwareFormat: PixelFormat, width: Int, height: Int): JvmDeviceFrames =
+            JvmDeviceFrames(type, softwareFormat, newPool(type, softwareFormat, width, height))
+
+        private const val VIDEOTOOLBOX = "videotoolbox"
+
+        private fun newPool(type: String, softwareFormat: PixelFormat, width: Int, height: Int): Frame {
             val token = Internals.frameAlloc()
-            val rc = Internals.frameHwVideoToolbox(token, pixelFormatToAv(softwareFormat), width, height)
+            val rc = Internals.frameHwPool(token, type, pixelFormatToAv(softwareFormat), width, height)
             if (rc < 0) {
                 Internals.frameFree(token)
                 throw FFmpegException(avError(rc))

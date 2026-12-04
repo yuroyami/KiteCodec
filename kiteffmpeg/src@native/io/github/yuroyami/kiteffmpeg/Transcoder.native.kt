@@ -320,10 +320,15 @@ public actual object Transcoder {
                     if (metadata.isNotEmpty()) sink.setMetadata(metadata)
                     // Placed when the header is written, against the origin the copied or encoded media takes.
                     sink.setSourceChapters(SourceChapters.of(source, startMicros, endMicros))
+                    // The encoder that opened, which the progress reports (#218).
+                    var openedEncoder: EncoderId? = null
                     val venc = when {
                         videoSpec == null -> null
-                        device != null -> sink.addDeviceVideoEncoder(videoSpec, device.softwareFormat)
-                        else -> sink.addVideoEncoder(videoSpec)
+                        device != null -> sink.addDeviceVideoEncoder(videoSpec, device.softwareFormat).also {
+                            openedEncoder = EncoderId(codecLookups.encoderFor(videoSpec.codec, videoSpec.encoder))
+                        }
+                        else -> openTranscodeVideoEncoder(videoSpec, platformHardwareHost()) { sink.addVideoEncoder(it) }
+                            .let { (encoder, id) -> openedEncoder = id; encoder }
                     }
                     if (venc != null && videoStream != null && keepsSourceOrientation(videoFilter)) {
                         sink.inheritOrientation(venc, source, videoStream)
@@ -405,6 +410,7 @@ public actual object Transcoder {
                                                 (outMicros.toDouble() / it).coerceIn(0.0, 1.0)
                                             },
                                             videoFramePath = framePath,
+                                            videoEncoder = openedEncoder,
                                         )
                                     )
                                 }

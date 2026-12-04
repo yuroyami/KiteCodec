@@ -144,24 +144,36 @@ KC_API int ffkmp_codecctx_use_videotoolbox_frames(AVCodecContext *c, int sw_pix_
     return 0;
 }
 
-/* One frame from a new pool. The device and the pool live as long as a frame refers to them. */
-KC_API int ffkmp_frame_hw_videotoolbox(AVFrame *dst, int sw_pix_fmt, int width, int height) {
+/* The hardware frame format of each device type that this file attaches, or NONE for another. */
+static enum AVPixelFormat ffkmp_hw_format_(enum AVHWDeviceType type) {
+    switch (type) {
+    case AV_HWDEVICE_TYPE_CUDA: return AV_PIX_FMT_CUDA;
+    case AV_HWDEVICE_TYPE_VAAPI: return AV_PIX_FMT_VAAPI;
+    case AV_HWDEVICE_TYPE_VIDEOTOOLBOX: return AV_PIX_FMT_VIDEOTOOLBOX;
+    case AV_HWDEVICE_TYPE_D3D11VA: return AV_PIX_FMT_D3D11;
+    default: return AV_PIX_FMT_NONE;
+    }
+}
+
+/* One frame from a new pool of [type]. The device and the pool live as long as a frame refers to them. */
+static int ffkmp_frame_hw_pool_(AVFrame *dst, enum AVHWDeviceType type, int sw_pix_fmt, int width, int height) {
     AVBufferRef *device = NULL;
     AVBufferRef *frames;
     AVHWFramesContext *pool;
+    enum AVPixelFormat format = ffkmp_hw_format_(type);
     int rc;
-    if (!KC_GATE_OPEN()) return AVERROR_EXTERNAL;
-    if (!dst || width <= 0 || height <= 0 || !av_pix_fmt_desc_get((enum AVPixelFormat)sw_pix_fmt)) {
+    if (!dst || width <= 0 || height <= 0 || format == AV_PIX_FMT_NONE ||
+        !av_pix_fmt_desc_get((enum AVPixelFormat)sw_pix_fmt)) {
         return AVERROR(EINVAL);
     }
-    if (!ffkmp_device_type_built_(AV_HWDEVICE_TYPE_VIDEOTOOLBOX)) return AVERROR(ENOSYS);
-    rc = av_hwdevice_ctx_create(&device, AV_HWDEVICE_TYPE_VIDEOTOOLBOX, NULL, NULL, 0);
+    if (!ffkmp_device_type_built_(type)) return AVERROR(ENOSYS);
+    rc = av_hwdevice_ctx_create(&device, type, NULL, NULL, 0);
     if (rc < 0) return rc;
     frames = av_hwframe_ctx_alloc(device);
     av_buffer_unref(&device);
     if (!frames) return AVERROR(ENOMEM);
     pool = (AVHWFramesContext *)frames->data;
-    pool->format = AV_PIX_FMT_VIDEOTOOLBOX;
+    pool->format = format;
     pool->sw_format = (enum AVPixelFormat)sw_pix_fmt;
     pool->width = width;
     pool->height = height;
@@ -170,6 +182,32 @@ KC_API int ffkmp_frame_hw_videotoolbox(AVFrame *dst, int sw_pix_fmt, int width, 
     av_buffer_unref(&frames);
     if (rc < 0) av_frame_unref(dst);
     return rc;
+}
+
+KC_API int ffkmp_frame_hw_videotoolbox(AVFrame *dst, int sw_pix_fmt, int width, int height) {
+    if (!KC_GATE_OPEN()) return AVERROR_EXTERNAL;
+    return ffkmp_frame_hw_pool_(dst, AV_HWDEVICE_TYPE_VIDEOTOOLBOX, sw_pix_fmt, width, height);
+}
+
+KC_API int ffkmp_frame_hw_pool(AVFrame *dst, const char *type, int sw_pix_fmt, int width, int height) {
+    if (!KC_GATE_OPEN()) return AVERROR_EXTERNAL;
+    if (!type) return AVERROR(EINVAL);
+    return ffkmp_frame_hw_pool_(dst, av_hwdevice_find_type_by_name(type), sw_pix_fmt, width, height);
+}
+
+/* The encoder keeps its own reference, so the pool outlives the frame `like`. */
+KC_API int ffkmp_codecctx_use_hw_frames(AVCodecContext *c, const AVFrame *like) {
+    const AVHWFramesContext *pool;
+    AVBufferRef *frames;
+    if (!c || !like || !like->hw_frames_ctx) return AVERROR(EINVAL);
+    pool = (const AVHWFramesContext *)like->hw_frames_ctx->data;
+    frames = av_buffer_ref(like->hw_frames_ctx);
+    if (!frames) return AVERROR(ENOMEM);
+    av_buffer_unref(&c->hw_frames_ctx);
+    c->hw_frames_ctx = frames;
+    c->pix_fmt = pool->format;
+    c->sw_pix_fmt = pool->sw_format;
+    return 0;
 }
 
 /* The way back for a frame that a decoder made in software in the middle of a hardware stream. */

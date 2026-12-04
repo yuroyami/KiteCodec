@@ -1445,6 +1445,19 @@ KC_API int ffkmp_codecctx_use_videotoolbox_frames(kc_codec_ctx *c, int sw_pix_fm
 KC_API int ffkmp_frame_hw_videotoolbox(kc_frame *dst, int sw_pix_fmt, int width, int height);
 KC_API int ffkmp_frame_hw_upload(const kc_frame *like, const kc_frame *src, kc_frame *dst);
 
+/* The same pool for any device type that ffkmp_codecctx_use_hw_device attaches (#218).
+ *
+ * ffkmp_frame_hw_pool is ffkmp_frame_hw_videotoolbox for the device type that FFmpeg names type:
+ * "cuda", "vaapi", "videotoolbox" or "d3d11va". A NULL or unknown type answers AVERROR(EINVAL), a
+ * build without the type AVERROR(ENOSYS), and a machine without the device the device error.
+ *
+ * ffkmp_codecctx_use_hw_frames makes an allocated, not yet opened encoder take the hardware frames
+ * of the pool of `like`. The context takes its own reference to the pool, and its pix_fmt and
+ * sw_pix_fmt become the pool's. The VAAPI encoders need it. A NULL context, a NULL `like` or a
+ * `like` without a pool is refused with AVERROR(EINVAL). */
+KC_API int ffkmp_frame_hw_pool(kc_frame *dst, const char *type, int sw_pix_fmt, int width, int height);
+KC_API int ffkmp_codecctx_use_hw_frames(kc_codec_ctx *c, const kc_frame *like);
+
 /* The fallback route of a hardware decoder (#288). FFmpeg's native av1 decoder decodes only
  * through a hwaccel, so an AV1 stream that the hardware refuses gives no picture at all.
  *

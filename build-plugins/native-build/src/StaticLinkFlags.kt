@@ -103,7 +103,7 @@ object StaticLinkFlags {
             // sockets, media and time APIs FFmpeg's network and mpegts code reaches for.
             target == TargetTriple.MingwX64 -> listOf(
                 "-lz", "-liconv",
-                "-lws2_32", "-lbcrypt", "-lsecur32", "-lmfplat", "-lole32", "-lstrmiids", "-luuid",
+                "-lws2_32", "-lbcrypt", "-lsecur32", "-lmfplat", "-lole32", "-lstrmiids", "-lmfuuid", "-luuid",
             )
             target == TargetTriple.LinuxX64 || target == TargetTriple.LinuxArm64 -> listOf(
                 "-lz", "-lm", "-ldl", "-lpthread",

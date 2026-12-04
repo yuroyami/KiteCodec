@@ -10,6 +10,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The Linux and Windows builds encode H.264, HEVC and AV1 in hardware (#218). Linux has NVENC
+  (`h264_nvenc`, `hevc_nvenc`, `av1_nvenc`) and VA-API (`h264_vaapi`, `hevc_vaapi`,
+  `av1_vaapi`). Windows has NVENC, AMF (`h264_amf`, `hevc_amf`, `av1_amf`) and Media Foundation
+  (`h264_mf`, `hevc_mf`, `av1_mf`). `EncoderId` names each one. No library links a GPU or Media
+  Foundation library: FFmpeg opens the NVENC library, `amfrt64.dll` and `mfplat.dll` when an
+  encoder opens, and the libva loader of #217 opens libva. So the libraries load on a machine
+  without a GPU driver and on a Windows N edition, and an encoder there fails typed at open. A
+  VA-API encoder takes hardware frames only, so the encoder uploads each picture to a VA-API frame
+  pool first, as NV12 or P010.
+  On Linux and Windows, a `Transcoder` with an H.264, HEVC or AV1 spec and no encoder named tries a
+  fixed list: NVENC, AMF, Media Foundation with `hw_encoding=1` and Media Foundation in software on
+  Windows, NVENC and VA-API on Linux. It fails with the new `FFmpegError.EncoderUnavailable` when
+  none opens, and a named encoder that does not open fails the same way with that encoder.
+  `TranscodeProgress.videoEncoder` reports the encoder that opened. The Windows bake compiles
+  against nv-codec-headers 13.1.15.0 and the AMF 1.5.3 headers, both MIT and pinned by SHA-256, and
+  the Windows release zip and the JVM jar carry both notices. The C layer moves to ABI 6.7 with
+  `ffkmp_frame_hw_pool`, a frame pool of any device type, and `ffkmp_codecctx_use_hw_frames`, which
+  gives an encoder the frames of a pool. `scripts/check-runtime-loaded-libraries.sh` also reads
+  the Windows DLL and the Windows sample, and refuses `mfplat.dll`, `nvEncodeAPI64.dll` and
+  `amfrt64.dll` at load time. The stripped JNI library grows from 26,292,736 to 26,565,632 bytes on
+  Windows, from 25,507,288 to 25,710,680 bytes on Linux x64 and from 19,546,912 to 19,736,152 bytes
+  on Linux arm64. Built, not run: no machine with these encoders has tried them. Windows has no
+  10-bit encoder for Intel graphics, because FFmpeg reaches it through QSV, which needs libvpl.
+
 - The Linux builds decode in hardware through NVDEC and VA-API (#217). The builds are the
   `linuxX64` and `linuxArm64` klibs and the Linux libraries of the JVM jar. `HardwareAccel.Cuda`
   attaches NVIDIA's decoder through CUDA, and `HardwareAccel.Vaapi` attaches VA-API, the decoder of

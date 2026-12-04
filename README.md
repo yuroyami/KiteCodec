@@ -302,18 +302,19 @@ player.
   The audio encoders are `aac`, `libopus` (the default for Opus), FFmpeg's own `opus`,
   `libmp3lame` (LAME, for MP3), `flac`, `alac`, `ac3`, `eac3` and three PCM formats. The web build
   encodes nothing. The hardware encoders are VideoToolbox H.264 and HEVC on macOS, the iPhone and
-  the Apple TV (not the simulators), and MediaCodec H.264, HEVC, VP8, VP9 and AV1 on Android, where
-  the device has them.
+  the Apple TV (not the simulators), MediaCodec H.264, HEVC, VP8, VP9 and AV1 on Android, NVENC and
+  VA-API H.264, HEVC and AV1 on Linux, and NVENC, AMF and Media Foundation H.264, HEVC and AV1 on
+  Windows, where the machine has them. The Linux and Windows encoders have not run on real hardware.
   Decoding covers far more formats than encoding.
 - No GPL build is published, because a GPL FFmpeg would make your whole app GPL-3.0, which a
   library should not decide for you. You can still build KiteFFmpeg against a GPL FFmpeg of your
   own ([Licensing](docs/licensing.md)).
 - FFmpeg has no TLS here. Fetch `https` bytes with your own HTTP client and open them through a
   `MediaByteSource`, with a `MediaByteOpener` for HLS.
-- Hardware decoding uses VideoToolbox on Apple platforms, MediaCodec on Android and Direct3D 11 on
-  Windows. On Linux, you ask for the V4L2 M2M decoders by name, and they need a board whose kernel
-  has a V4L2 memory-to-memory decoder. Other Linux machines decode in software. Neither the V4L2 M2M
-  decoders nor the Direct3D 11 path has run on real hardware.
+- Hardware decoding uses VideoToolbox on Apple platforms, MediaCodec on Android, Direct3D 11 on
+  Windows, and NVDEC or VA-API on Linux. On Linux, you can also ask for the V4L2 M2M decoders by
+  name, and they need a board whose kernel has a V4L2 memory-to-memory decoder. Neither the V4L2
+  M2M decoders, nor NVDEC and VA-API, nor the Direct3D 11 path has run on real hardware.
 - You cannot pick a bitstream filter by hand. FFmpeg applies the right one during a stream copy.
 - Some targets build but have not played media yet: `iosX64`, `tvosArm64`, `tvosSimulatorArm64`,
   the Android `armeabi-v7a` and `x86_64` libraries, the Linux arm64 JNI library of the desktop JVM,
