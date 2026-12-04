@@ -385,8 +385,8 @@ public expect class MediaSource : AutoCloseable {
 
     /**
      * True when [cancelRead] leaves this source able to read again after a seek. It is fixed at
-     * open: true only for a seekable input whose demuxer KiteFFmpeg has tested for it, and false
-     * for every other input, a pipe and a live stream that cannot seek among them.
+     * open: true only for a seekable input of known length whose demuxer KiteFFmpeg has tested for
+     * it, and false for every other input, a pipe and a live stream among them.
      */
     public val recoversFromCancel: Boolean
 
@@ -410,6 +410,9 @@ public expect class MediaSource : AutoCloseable {
      * has one thread, so nothing waits while this runs: the call only marks the next read.
      */
     public fun cancelRead()
+
+    /** The cut of [cancelRead] whatever the demuxer, for the test that decides which demuxers recover (#284). */
+    internal fun cutRead()
 
     /** Runs [release] once, after [close] has freed the container context. */
     internal fun releaseAtClose(release: () -> Unit)

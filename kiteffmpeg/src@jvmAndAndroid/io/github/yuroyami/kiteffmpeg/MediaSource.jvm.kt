@@ -541,13 +541,27 @@ public actual class MediaSource internal constructor(
         }
     }
 
-    // The shape of #284. The next commit reads the state from the C cell.
-    public actual val readState: ReadState get() = ReadState.Ready
+    public actual val readState: ReadState
+        get() = synchronized(interruptLock) {
+            if (interruptToken == 0L) ReadState.Stopped else readStateOf(Internals.fmtReadState(interruptToken))
+        }
 
-    public actual val recoversFromCancel: Boolean get() = false
+    public actual val recoversFromCancel: Boolean = recoversFromCancel(formatName, isSeekable, durationMicros)
 
     public actual fun cancelRead() {
-        interrupt()
+        if (recoversFromCancel) cutRead() else {
+            interrupt()
+            jniIo?.cancelRead()
+        }
+    }
+
+    /* The cut, whatever the demuxer (#284). The cell moves first, so the read the byte source
+       then lets go finds it cut. */
+    internal actual fun cutRead() {
+        synchronized(interruptLock) {
+            if (interruptToken != 0L) Internals.fmtCut(interruptToken)
+        }
+        jniIo?.cancelRead()
     }
 
     /** What [releaseAtClose] registered, run after [close] frees the context. */

@@ -416,10 +416,10 @@ public class AsyncMediaSource internal constructor(
 
     /** Whether reads can go on. See [MediaSource.readState]. Safe from any thread. */
     public val readState: ReadState
-        get() = if (input.isStopped) ReadState.Stopped else ReadState.Ready
+        get() = if (input.isStopped || input.closed) ReadState.Stopped else lane.engine.readState(input)
 
     /** True when [cancelRead] leaves this source able to read after a seek. See [MediaSource.recoversFromCancel]. */
-    public val recoversFromCancel: Boolean get() = false
+    public val recoversFromCancel: Boolean get() = input.recovers
 
     /**
      * Cuts the read or seek in flight short, as [MediaSource.cancelRead] does. Safe from any
@@ -428,7 +428,8 @@ public class AsyncMediaSource internal constructor(
      * waits for bytes first, so it never queues behind it.
      */
     public fun cancelRead() {
-        interrupt()
+        if (input.closed) return
+        lane.cut(input)
     }
 
     /**

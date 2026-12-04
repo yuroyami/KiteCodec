@@ -43,6 +43,8 @@ import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_find_decoder_by_name
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_fmt_close_input_io
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_fmt_nested_io_available
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_fmt_interrupt
+import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_fmt_cut
+import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_fmt_read_state
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_fmt_duration
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_fmt_duration_origin
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_fmt_find_stream_info
@@ -661,13 +663,22 @@ public actual class MediaSource internal constructor(
         ffkmp_fmt_interrupt(requireModule(), context)
     }
 
-    // The shape of #284. The next commit reads the state from the C cell.
-    public actual val readState: ReadState get() = ReadState.Ready
+    public actual val readState: ReadState
+        get() = if (closed) ReadState.Stopped else readStateOf(ffkmp_fmt_read_state(requireModule(), context))
 
-    public actual val recoversFromCancel: Boolean get() = false
+    // Read at first use. An asynchronous runtime reads it in its lane, while the module is free (#284).
+    public actual val recoversFromCancel: Boolean by lazy {
+        recoversFromCancel(formatName, ffkmp_fmt_is_seekable(requireModule(), context) != 0, durationMicros)
+    }
 
     public actual fun cancelRead() {
-        interrupt()
+        if (recoversFromCancel) cutRead() else interrupt()
+    }
+
+    /* Single-threaded runtime: nothing reads while this runs, so the cut only marks the next read. */
+    internal actual fun cutRead() {
+        if (closed) return
+        ffkmp_fmt_cut(requireModule(), context)
     }
 
     /** What [releaseAtClose] registered, run after [close] frees the context. */

@@ -28,10 +28,13 @@ public interface AsyncCloseable {
  * [AsyncMediaRuntime.open], and calls [close] exactly once. One source object serves one open: the
  * runtime refuses an object that it already holds.
  *
- * A cancelled operation cancels the call in flight and calls [close] while that call may still be
- * finishing. [close] must therefore stop the transport, and a call that returns after its
- * cancellation must not write into the array it was given. Honor coroutine cancellation and put a
- * limit on every wait: the runtime waits for a call to finish before it runs other work.
+ * A cancelled operation cancels the call in flight. A call that returns after its cancellation must
+ * not write into the array it was given. On a source that does not recover from a cancel (see
+ * [AsyncMediaSource.recoversFromCancel]), the runtime also calls [close] while that call may still
+ * be finishing, so [close] must stop the transport. On a source that recovers, the source stays
+ * open, and the next call is a [seek] that comes after the cancelled call has returned (#284).
+ * Honor coroutine cancellation and put a limit on every wait: the runtime waits for a call to
+ * finish before it runs other work.
  *
  * A source must not call the runtime that is reading it, from any of its methods.
  */

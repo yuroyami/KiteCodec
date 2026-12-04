@@ -45,7 +45,9 @@ public class AsyncPacketReader internal constructor(
         notEarlierThan: Long? = null,
     ) {
         handle.requireOpen()
-        lane.demux(owner.input) {
+        // A read that waits for bytes is cut first, so the seek does not queue behind it (#284).
+        if (owner.input.recovers && lane.busyWith(owner.input)) lane.cut(owner.input)
+        lane.demux(owner.input, seeking = true) {
             lane.engine.seek(reader, micros, direction, notEarlierThan)
             lane.engine.immediate { owner.refresh() }
         }
@@ -54,7 +56,7 @@ public class AsyncPacketReader internal constructor(
     /** Moves the read position back to the first byte (#253): FFmpeg's answer, negative when it cannot. */
     internal suspend fun rewindToFirstByte(): Int {
         handle.requireOpen()
-        return lane.demux(owner.input) {
+        return lane.demux(owner.input, seeking = true) {
             val rc = lane.engine.rewindToFirstByte(reader)
             lane.engine.immediate { owner.refresh() }
             rc

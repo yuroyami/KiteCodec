@@ -133,7 +133,7 @@ internal class WebAsyncEngine(private val module: JsAny) : AsyncEngine {
                 if (cell == 0) throw outOfCodecMemory("an interrupt cell")
                 opened.engineData = cell
                 // A stop that came before the cell existed had nothing to raise.
-                if (opened.isStopped) writeInt32(m, cell, 1)
+                if (opened.isStopped) writeInt32(m, cell, CELL_STOP)
                 val flags = (if (root.source.seekable) FLAG_SEEKABLE else 0) or FLAG_TAGS or
                     (if (opened.opener != null) FLAG_NESTED else 0)
                 // What FFmpeg logged while it refused rides on the exception (#170).
@@ -233,7 +233,26 @@ internal class WebAsyncEngine(private val module: JsAny) : AsyncEngine {
     override fun abort(input: AsyncInput) {
         // Memory only. A call of this input may be parked, and a parked module takes no export call.
         val cell = input.engineData as? Int ?: return
-        writeInt32(module, cell, 1)
+        writeInt32(module, cell, CELL_STOP)
+    }
+
+    // Memory only, as abort. One thread, so the read and the write cannot be split (#284).
+    override fun cut(input: AsyncInput): Boolean {
+        val cell = input.engineData as? Int ?: return false
+        return when (readInt32(module, cell)) {
+            CELL_READY -> {
+                writeInt32(module, cell, CELL_CUT)
+                true
+            }
+            CELL_CUT -> true
+            else -> false
+        }
+    }
+
+    // Read with the lane held. The copies that follow read memory only.
+    override fun readState(input: AsyncInput): ReadState {
+        val cell = input.engineData as? Int ?: return if (input.isStopped || input.closed) ReadState.Stopped else ReadState.Ready
+        return readStateOf(readInt32(module, cell))
     }
 
     override suspend fun close() {
@@ -259,12 +278,7 @@ internal class WebAsyncEngine(private val module: JsAny) : AsyncEngine {
                     0
                 }
             },
-            sleep = { micros, done ->
-                answer(done) {
-                    lane.providerSleep(micros.toLong())
-                    0
-                }
-            },
+            sleep = { micros, done -> answer(done) { lane.providerSleep(micros.toLong()) } },
             tags = ::tags,
             location = ::location,
         )
@@ -370,6 +384,11 @@ internal class WebAsyncEngine(private val module: JsAny) : AsyncEngine {
     }
 
     private companion object {
+        /** The states of the read cell, as kitecodec_helpers.h numbers them. */
+        const val CELL_READY = 0
+        const val CELL_CUT = 1
+        const val CELL_STOP = 2
+
         /** The flags of `ffkmp_async_open_input`. */
         const val FLAG_SEEKABLE = 1
         const val FLAG_TAGS = 2

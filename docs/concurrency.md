@@ -20,6 +20,7 @@ It is not fine to share one object between concurrently running coroutines.
 Two members exist to be called from another thread while the work they stop is blocked.
 
 - `MediaSource.interrupt()` is the one member of a source callable while a read, seek or decode is blocked on it. The blocked call returns with `FFmpegError.Interrupted` at FFmpeg's next check, and every later call on the source fails the same way. It is one-way, and it must never run concurrently with, or after, `close`, which stays required.
+- `MediaSource.cancelRead()` cuts a read or seek short without ending the source, so a player can seek during a slow network read. [Cancelling a read](read-cancel.md) has the contract.
 - `OpenInterrupt` reaches an open that has not returned a source yet, for example on a server that accepts the connection and then sends nothing. Create one before the open, pass it to `MediaSource.open`, and call its `interrupt()` from any thread. The source the open returns keeps the same request, so a later interrupt stops its reads too.
 
 FFmpeg looks for either request inside its network protocols and during stream discovery, and this library looks between the reads of a `MediaByteSource`. A wait inside a caller's own `MediaByteSource.read` finishes before the request is seen. On the web nothing runs while an open runs, so the request is seen only before and after it.

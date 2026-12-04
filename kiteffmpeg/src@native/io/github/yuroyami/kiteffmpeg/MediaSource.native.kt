@@ -80,6 +80,8 @@ import ffmpeg.ffkmp_fmt_metadata
 import ffmpeg.ffkmp_fmt_nb_streams
 import ffmpeg.ffkmp_fmt_open_input
 import ffmpeg.ffkmp_fmt_interrupt
+import ffmpeg.ffkmp_fmt_cut
+import ffmpeg.ffkmp_fmt_read_state
 import ffmpeg.ffkmp_fmt_read_frame
 import ffmpeg.ffkmp_fmt_seek_file
 import ffmpeg.ffkmp_fmt_take_tag_changes
@@ -797,13 +799,27 @@ public actual class MediaSource internal constructor(
         }
     }
 
-    // The shape of #284. The next commit reads the state from the C cell.
-    public actual val readState: ReadState get() = ReadState.Ready
+    public actual val readState: ReadState
+        get() = synchronized(interruptLock) {
+            if (contextLive) readStateOf(ffkmp_fmt_read_state(ctx)) else ReadState.Stopped
+        }
 
-    public actual val recoversFromCancel: Boolean get() = false
+    public actual val recoversFromCancel: Boolean = recoversFromCancel(formatName, isSeekable, durationMicros)
 
     public actual fun cancelRead() {
-        interrupt()
+        if (recoversFromCancel) cutRead() else {
+            interrupt()
+            ioState?.cancelRead()
+        }
+    }
+
+    /* The cut, whatever the demuxer (#284). The cell moves first, so the read the byte source
+       then lets go finds it cut. */
+    internal actual fun cutRead() {
+        synchronized(interruptLock) {
+            if (contextLive) ffkmp_fmt_cut(ctx)
+        }
+        ioState?.cancelRead()
     }
 
     /** What [releaseAtClose] registered, run after [close] frees the context. */
@@ -1108,6 +1124,12 @@ internal class ByteSourceState(
 
     /** The parked exception, once; when this source parked none, the nested opener's. */
     fun takeFailure(): Throwable? = failure?.also { failure = null } ?: nested?.takeFailure()
+
+    /** Lets a read that waits return: this source's, and every nested source's open now (#284). */
+    fun cancelRead() {
+        io.cancelReadQuietly()
+        nested?.live?.cancelReads()
+    }
 }
 
 /**
@@ -1123,6 +1145,9 @@ internal class NestedOpenerState(val opener: MediaByteOpener) {
     val closeFailures = mutableListOf<Throwable>()
 
     fun takeFailure(): Throwable? = failure.also { failure = null }
+
+    /** The sources the opener returned that FFmpeg has not closed yet. */
+    val live = OpenByteSources()
 }
 
 /* The C-callable trampolines. Non-capturing by staticCFunction's rule: all state arrives
@@ -1240,6 +1265,7 @@ private inline fun answerNested(
         // resolving its playlist against the address it was asked for would be wrong.
         val location = io.openedLocation()?.encodeToByteArray()
         source!!.pointed.value = StableRef.create(ByteSourceState(io, location = location)).asCPointer()
+        nested.live.add(io)
         size!!.pointed.value = total
         seekable!!.pointed.value = if (canSeek) 1 else 0
         0
@@ -1268,6 +1294,7 @@ private val nestedClose = staticCFunction { opaque: COpaquePointer?, source: COp
     val ref = source!!.asStableRef<ByteSourceState>()
     val state = ref.get()
     ref.dispose()
+    nested.live.remove(state.io)
     state.failure?.let { nested.failure = it }
     try {
         state.io.close()

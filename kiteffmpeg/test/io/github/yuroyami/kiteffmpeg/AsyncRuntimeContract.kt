@@ -5,6 +5,7 @@ package io.github.yuroyami.kiteffmpeg
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -34,6 +35,7 @@ internal class AsyncBytes(
     private val bytes: ByteArray,
     private val waitMillis: Long = 1,
     private val chunk: Int = Int.MAX_VALUE,
+    override val seekable: Boolean = true,
 ) : AsyncMediaByteSource {
     private var position = 0
     var reads = 0
@@ -50,9 +52,7 @@ internal class AsyncBytes(
     /** Runs at the end of each read that was cancelled, with the array it was handed. */
     var afterCancel: ((ByteArray) -> Unit)? = null
 
-    override val seekable: Boolean = true
-
-    override suspend fun size(): Long? = bytes.size.toLong()
+    override suspend fun size(): Long? = if (seekable) bytes.size.toLong() else null
 
     override suspend fun read(into: ByteArray, offset: Int, length: Int): Int {
         reads++
@@ -280,10 +280,11 @@ abstract class AsyncRuntimeContract {
     }
 
     @Test
-    fun aCancelDuringAReadEndsTheSourceAndClosesTheByteSourceOnce() = eachRuntime { name, runtime ->
-        val bytes = AsyncBytes(clip, chunk = 256)
+    fun aCancelDuringAReadOfASourceThatCannotSeekEndsItAndClosesTheByteSourceOnce() = eachRuntime { name, runtime ->
+        val bytes = AsyncBytes(clip, chunk = 256, seekable = false)
         val source = runtime.open(bytes)
         try {
+            assertTrue(!source.recoversFromCancel, "$name: a source that cannot seek cannot recover")
             val reader = source.openPacketReader(source.info.streams)
             val waiting = CompletableDeferred<Unit>()
             var written: ByteArray? = null
@@ -322,6 +323,110 @@ abstract class AsyncRuntimeContract {
         // The runtime still works.
         val again = runtime.open(AsyncBytes(clip)).useAsync { it.packetFacts() }
         assertEquals(syncPacketFacts(clip), again, "$name: packets of a new source after the cancel")
+    }
+
+    /** Parks the next read of [bytes] until its call is cancelled, and completes [waiting] when it parks. */
+    private fun parkNextRead(bytes: AsyncBytes, waiting: CompletableDeferred<Unit>) {
+        bytes.beforeRead = {
+            waiting.complete(Unit)
+            awaitCancellation()
+        }
+    }
+
+    /** Reads until the reader fails, and answers the failure. */
+    private suspend fun AsyncPacketReader.readUntilFailure(): FFmpegError? = try {
+        while (true) read()?.close() ?: break
+        null
+    } catch (failure: FFmpegException) {
+        failure.error
+    }
+
+    @Test
+    fun aCancelledReadKeepsARecoverableSourceAndASeekRecovers() = eachRuntime { name, runtime ->
+        val bytes = AsyncBytes(clip, chunk = 256)
+        val expected = syncPacketFacts(clip, seekMicros = 0)
+        runtime.open(bytes).useAsync { source ->
+            assertTrue(source.recoversFromCancel, "$name: a seekable MP4 recovers")
+            val reader = source.openPacketReader(source.info.streams)
+            reader.read()?.close()
+            val waiting = CompletableDeferred<Unit>()
+            var written: ByteArray? = null
+            parkNextRead(bytes, waiting)
+            bytes.afterCancel = { array ->
+                array.fill(0x55)
+                written = array
+            }
+            val reads = launch { while (true) reader.read()?.close() ?: break }
+            withTimeout(10_000) { waiting.await() }
+            withTimeout(10_000) { reads.cancelAndJoin() }
+            bytes.beforeRead = null
+
+            assertEquals(ReadState.NeedsSeek, source.readState, "$name: the state after the cancel")
+            assertEquals(0, bytes.closes, "$name: the byte source of a source that recovers stays open")
+            assertNotNull(written, "$name: the read call in flight was not cancelled")
+            val refused = assertFailsWith<FFmpegException>("$name: a read before the seek") { reader.read() }
+            assertIs<FFmpegError.ReadCancelled>(refused.error, "$name")
+
+            reader.seek(0)
+            assertEquals(ReadState.Ready, source.readState, "$name: the state after the seek")
+            assertEquals(expected, reader.facts(), "$name: packets after the seek")
+        }
+        assertEquals(1, bytes.closes, "$name: closes of the byte source")
+    }
+
+    @Test
+    fun cancelReadCutsAReadThatWaits() = eachRuntime { name, runtime ->
+        val bytes = AsyncBytes(clip, chunk = 256)
+        runtime.open(bytes).useAsync { source ->
+            val reader = source.openPacketReader(source.info.streams)
+            val waiting = CompletableDeferred<Unit>()
+            parkNextRead(bytes, waiting)
+            val failed = async { reader.readUntilFailure() }
+            withTimeout(10_000) { waiting.await() }
+            source.cancelRead()
+            assertIs<FFmpegError.ReadCancelled>(withTimeout(10_000) { failed.await() }, "$name: the read that waited")
+            bytes.beforeRead = null
+            assertEquals(ReadState.NeedsSeek, source.readState, "$name")
+            reader.seek(0)
+            assertEquals(syncPacketFacts(clip, seekMicros = 0), reader.facts(), "$name: packets after the seek")
+        }
+    }
+
+    @Test
+    fun aSeekCutsAReadThatWaitsInsteadOfQueueingBehindIt() = eachRuntime { name, runtime ->
+        val bytes = AsyncBytes(clip, chunk = 256)
+        runtime.open(bytes).useAsync { source ->
+            val reader = source.openPacketReader(source.info.streams)
+            val waiting = CompletableDeferred<Unit>()
+            parkNextRead(bytes, waiting)
+            val failed = async { reader.readUntilFailure() }
+            withTimeout(10_000) { waiting.await() }
+            bytes.beforeRead = null
+            // The parked read waits for ever, so a seek that queued behind it would time out.
+            withTimeout(10_000) { reader.seek(300_000) }
+            assertIs<FFmpegError.ReadCancelled>(withTimeout(10_000) { failed.await() }, "$name: the read the seek cut")
+            assertEquals(ReadState.Ready, source.readState, "$name")
+            assertEquals(syncPacketFacts(clip, seekMicros = 300_000), reader.facts(), "$name: packets after the seek")
+        }
+    }
+
+    @Test
+    fun cancelReadWithNothingInFlightFailsTheNextReadUntilASeek() = eachRuntime { name, runtime ->
+        val bytes = AsyncBytes(clip, chunk = 256)
+        runtime.open(bytes).useAsync { source ->
+            val reader = source.openPacketReader(source.info.streams)
+            source.cancelRead()
+            source.cancelRead()
+            assertEquals(ReadState.NeedsSeek, source.readState, "$name")
+            val reads = bytes.reads
+            repeat(2) {
+                val refused = assertFailsWith<FFmpegException>("$name: a read before the seek") { reader.read() }
+                assertIs<FFmpegError.ReadCancelled>(refused.error, "$name")
+            }
+            assertEquals(reads, bytes.reads, "$name: a cut read asked the byte source")
+            reader.seek(0)
+            assertEquals(syncPacketFacts(clip, seekMicros = 0), reader.facts(), "$name: packets after the seek")
+        }
     }
 
     @Test

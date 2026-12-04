@@ -20,6 +20,9 @@ internal class JniByteIo(
 
     private var position = 0L
 
+    /** The byte source this reads. */
+    val source: MediaByteSource get() = io
+
     /**
      * The exception the last [read] or [seek] swallowed, kept for the error it causes. FFmpeg can
      * report that error one call later, so it waits here until [explain] takes it. A read that
@@ -137,6 +140,12 @@ internal class JniByteIo(
 
     /** The swallowed exception, once. */
     fun takeFailure(): Throwable? = failure.also { failure = null }
+
+    /** Lets a read that waits return: this source's, and every nested source's open now (#284). */
+    fun cancelRead() {
+        io.cancelReadQuietly()
+        nested?.cancelReads()
+    }
 
     /**
      * Runs on MediaSource.close, after the C side dropped its refs. A nested source that failed to

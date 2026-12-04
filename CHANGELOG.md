@@ -18,7 +18,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   seek succeeds. Every other source moves to `ReadState.Stopped`, as after `interrupt()`.
   `readState` says which state a source is in. `MediaByteSource.cancelRead()` lets a blocking read
   of a byte source return, and does nothing by default. On the asynchronous runtime, a seek of a
-  recovering source cuts a read that waits for bytes, instead of queueing behind it.
+  recovering source cuts a read that waits for bytes, instead of queueing behind it. A source
+  recovers when it can seek, has a known length, and is read by one of the demuxers that a test
+  checks for it: MP4 and MOV, Matroska and WebM, MPEG-TS, HLS, Ogg, WAV, MP3 and FLAC. The C ABI is
+  6.3, with the new `ffkmp_fmt_cut` and `ffkmp_fmt_read_state`. The new page
+  [Cancelling a read](docs/read-cancel.md) has the contract.
 
 - `FFmpeg.options(kind, name)` lists every option that one component of the running FFmpeg
   accepts, as `FFmpegOption` values: its own options first, then the options of the context it runs

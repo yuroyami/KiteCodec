@@ -151,8 +151,10 @@ request at `offset`.
 - **Calls arrive one at a time.** A source must not call the runtime that is reading it, from any
   of its methods.
 - **Honor cancellation, and put a limit on every wait.** A canceled operation cancels the call in
-  flight and calls `close` while that call may still be finishing. So `close` must stop the
-  transport, and a `read` that returns after its cancellation must not write into its array.
+  flight, and a `read` that returns after its cancellation must not write into its array. When the
+  source does not recover from a cancel, the runtime also calls `close` while that call may still
+  be finishing, so `close` must stop the transport. When it recovers, the source stays open, and
+  the next call is a `seek`.
 
 ## How cancellation and waiting work
 
@@ -161,11 +163,13 @@ request at `offset`.
   pictures and the sound you need before you start a read that may wait. Two runtimes do not wait
   for each other.
 - A caller canceled while it waits for the lane starts nothing, and the source stays usable.
-- A caller canceled after its read entered FFmpeg stops that source for good. The runtime waits
-  for FFmpeg to unwind, and every later operation of the source fails with
-  `FFmpegError.Interrupted`. Close the source and open the media again. The runtime and its other
-  sources stay usable.
-- `interrupt()` stops a source the same way, from any thread, without waiting.
+- A caller canceled after its read entered FFmpeg acts as `cancelRead()`. A source that
+  `recoversFromCancel` keeps its byte sources open, and reads again after a seek. Every other
+  source stops for good, and every later operation fails with `FFmpegError.Interrupted`. Close
+  that source and open the media again. The runtime and its other sources stay usable.
+- A seek of a source that recovers cuts a read that waits for bytes first, so the seek does not
+  wait behind it. [Cancelling a read](read-cancel.md) has the whole contract.
+- `interrupt()` stops a source for good, from any thread, without waiting.
 - On the web, `FFmpeg.setLogSink` and `FFmpeg.addLogListener` do not hear a runtime's own module. The lines that FFmpeg logs
   during a failed open still arrive on the `FFmpegException`.
 

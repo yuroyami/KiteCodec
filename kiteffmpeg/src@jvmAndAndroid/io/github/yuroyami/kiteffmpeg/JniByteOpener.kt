@@ -38,12 +38,20 @@ internal class JniByteOpener(private val opener: MediaByteOpener) {
             failure = t
             throw t
         }
+        source?.let(live::add)
         return source?.let(::JniByteIo)
     }
+
+    /** The sources [open] returned that FFmpeg has not closed yet. */
+    private val live = OpenByteSources()
+
+    /** Lets a read of each nested source that is open return (#284). */
+    fun cancelReads() = live.cancelReads()
 
     /** Called from C, once for each source [open] returned, when FFmpeg is done with it. Never throws. */
     @Suppress("unused")
     fun close(io: JniByteIo) {
+        live.remove(io.source)
         io.takeFailure()?.let { failure = it }
         try {
             io.closeSource()

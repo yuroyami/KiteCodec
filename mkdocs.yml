@@ -97,6 +97,7 @@ nav:
       - Remuxing: remuxing.md
       - Concurrency: concurrency.md
       - Asynchronous byte sources: async-byte-io.md
+      - Cancelling a read: read-cancel.md
   - Reference:
       - Recipes: recipes.md
       - Platform support: platforms.md

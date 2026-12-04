@@ -70,6 +70,15 @@ internal class HostAsyncEngine : AsyncEngine {
         (input.engineData as? OpenInterrupt)?.interrupt()
     }
 
+    // The cell is safe from any thread here, as interrupt is.
+    override fun cut(input: AsyncInput): Boolean {
+        val source = input.source ?: return false
+        source.cutRead()
+        return source.readState == ReadState.NeedsSeek
+    }
+
+    override fun readState(input: AsyncInput): ReadState = input.source?.readState ?: ReadState.Ready
+
     override suspend fun close() {
         thread.close()
     }

@@ -85,6 +85,15 @@ internal interface AsyncEngine {
      */
     fun abort(input: AsyncInput)
 
+    /**
+     * Moves the read cell of [input] from ready to cut (#284). True when the cell is cut now. The
+     * same rules as [abort]: quick, and no codec call while a call is parked.
+     */
+    fun cut(input: AsyncInput): Boolean
+
+    /** The read state of [input]'s cell. Safe from any thread, and no codec call either. */
+    fun readState(input: AsyncInput): ReadState
+
     /** Releases the engine after every source is closed. */
     suspend fun close()
 }
@@ -214,6 +223,17 @@ internal class AsyncInput(val root: ProviderLease, val opener: AsyncMediaByteOpe
     var bound: Pair<OpenInterrupt, () -> Unit>? = null
 
     val isStopped: Boolean get() = stopped.isCompleted
+
+    /**
+     * Completes when a cut ends the byte source calls of this input (#284). A seek renews it
+     * before it enters C, where the seek moves the cell back to ready.
+     */
+    @kotlin.concurrent.Volatile
+    var cut: CompletableDeferred<Unit> = CompletableDeferred()
+
+    /** True when a cancel of this input cuts instead of stopping it. Set once the source is open. */
+    @kotlin.concurrent.Volatile
+    var recovers: Boolean = false
 
     /** True for the first caller only. */
     fun beginStop(): Boolean = synchronized(lock) {
@@ -374,13 +394,20 @@ internal class AsyncLane(val engine: AsyncEngine) {
      * while it waits for the lane starts nothing. A caller cancelled after the call entered C
      * stops the input for good, waits for C to unwind, and disposes a result that arrived.
      */
-    suspend fun <T> demux(input: AsyncInput, dispose: ((T) -> Unit)? = null, call: suspend () -> T): T {
+    suspend fun <T> demux(
+        input: AsyncInput,
+        dispose: ((T) -> Unit)? = null,
+        seeking: Boolean = false,
+        call: suspend () -> T,
+    ): T {
         val ancestry = enter()
         checkOpen()
         mutex.lock()
         try {
             checkOpen()
             input.requireUsable()
+            // The seek moves a cut cell back to ready, so the calls it makes must not see the old cut.
+            if (seeking && input.cut.isCompleted) input.cut = CompletableDeferred()
             return entered(input, ancestry, dispose, call)
         } finally {
             mutex.unlock()
@@ -403,7 +430,8 @@ internal class AsyncLane(val engine: AsyncEngine) {
             val outcome = try {
                 native.await()
             } catch (cancelled: CancellationException) {
-                stop(input)
+                // A cancelled caller is a cancelRead: a source that recovers stays open (#284).
+                cut(input)
                 withContext(NonCancellable) {
                     val late = native.await()
                     operation.settle()
@@ -451,6 +479,7 @@ internal class AsyncLane(val engine: AsyncEngine) {
             return entered(input, ancestry, dispose = null) {
                 val source = engine.open(AsyncOpen(input, options, url, mimeType))
                 input.source = source
+                input.recovers = engine.immediate { source.recoversFromCancel }
                 engine.immediate { AsyncMediaSource(this, input, source) }
             }
         } catch (failure: Throwable) {
@@ -489,6 +518,24 @@ internal class AsyncLane(val engine: AsyncEngine) {
             }
         }
     }
+
+    /**
+     * Cuts the read or seek of [input] in flight, or the next one, so that it fails with
+     * [FFmpegError.ReadCancelled] and a seek recovers (#284). An input that does not recover stops
+     * instead. The byte source call in flight is cancelled and its source stays open. Quick, and
+     * safe from any thread.
+     */
+    fun cut(input: AsyncInput) {
+        if (input.isStopped) return
+        if (!input.recovers || input.closed) {
+            stop(input)
+            return
+        }
+        if (engine.cut(input)) input.cut.complete(Unit)
+    }
+
+    /** True when a demux call of [input] is in C now. */
+    fun busyWith(input: AsyncInput): Boolean = current?.input === input
 
     /** Closes the source of [input]. The caller holds no lane. */
     suspend fun closeSource(input: AsyncInput) {
@@ -659,7 +706,8 @@ internal class AsyncLane(val engine: AsyncEngine) {
      */
     private suspend fun <T> call(operation: AsyncOperation, body: suspend () -> T): Result<T>? {
         val input = operation.input
-        if (input.isStopped) return null
+        val cut = input.cut
+        if (input.isStopped || cut.isCompleted) return null
         val running = providers.async(input.providerJob + operation.ancestry, CoroutineStart.UNDISPATCHED) {
             runCatching { body() }
         }
@@ -668,12 +716,18 @@ internal class AsyncLane(val engine: AsyncEngine) {
             select<Result<T>?> {
                 running.onAwait { it }
                 input.stopped.onAwait { null }
+                cut.onAwait {
+                    // A cut keeps the source open, so only this call ends. The operation waits
+                    // for it to return before the lane runs anything else (#284).
+                    running.cancel()
+                    null
+                }
             }
         } catch (cancelled: CancellationException) {
             // The input's job was cancelled before the call could start.
             null
         } ?: return null
-        if (input.isStopped) return null
+        if (input.isStopped || cut.isCompleted) return null
         val failure = answer.exceptionOrNull() ?: return answer
         operation.fail(failure)
         return null
@@ -806,11 +860,28 @@ internal class AsyncLane(val engine: AsyncEngine) {
         return failure
     }
 
-    /** Waits [micros] for FFmpeg, or until the input of the current operation stops. */
-    suspend fun providerSleep(micros: Long) {
-        val input = current?.input ?: return
-        if (micros <= 0) return
-        withTimeoutOrNull(maxOf(1L, micros / 1000L)) { input.stopped.await() }
+    /**
+     * Waits [micros] for FFmpeg, or until the input of the current operation stops or is cut.
+     * Answers the cell state the wait ended on: 0 ready, 1 cut, 2 stop.
+     */
+    suspend fun providerSleep(micros: Long): Int {
+        val input = current?.input ?: return 0
+        val cut = input.cut
+        val ended = {
+            when {
+                input.isStopped -> 2
+                cut.isCompleted -> 1
+                else -> 0
+            }
+        }
+        if (micros <= 0 || ended() != 0) return ended()
+        withTimeoutOrNull(maxOf(1L, micros / 1000L)) {
+            select<Unit> {
+                input.stopped.onAwait {}
+                cut.onAwait {}
+            }
+        }
+        return ended()
     }
 }
 
