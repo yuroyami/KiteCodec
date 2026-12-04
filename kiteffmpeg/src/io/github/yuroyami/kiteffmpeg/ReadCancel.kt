@@ -20,11 +20,19 @@ internal val demuxersRecoveringFromCancel: Set<String> = setOf(
 )
 
 /**
- * True when a source of [formatName] reads again after a cancel and a seek. The test checks inputs
- * of a known length only, so a live stream, whose length is unknown, does not recover.
+ * The demuxers of a live input, whose length is unknown, that recover in the same way (#299).
+ * AsyncRuntimeContract checks a live HLS playlist, with a cut in the wait for the next playlist and
+ * a cut in a segment read.
+ */
+internal val liveDemuxersRecoveringFromCancel: Set<String> = setOf("hls")
+
+/**
+ * True when a source of [formatName] reads again after a cancel and a seek. An input of a known
+ * length recovers with a demuxer of [demuxersRecoveringFromCancel], and a live input with one of
+ * [liveDemuxersRecoveringFromCancel].
  */
 internal fun recoversFromCancel(formatName: String, seekable: Boolean, durationMicros: Long?): Boolean =
-    seekable && durationMicros != null && formatName in demuxersRecoveringFromCancel
+    seekable && formatName in (if (durationMicros != null) demuxersRecoveringFromCancel else liveDemuxersRecoveringFromCancel)
 
 /** The state of the C read cell: 0 ready, 1 cut, 2 stop. */
 internal fun readStateOf(cell: Int): ReadState = when (cell) {

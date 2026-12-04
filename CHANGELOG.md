@@ -284,6 +284,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- A live HLS playlist, whose length is unknown, now recovers from `cancelRead()` (#299). The read
+  in flight fails with `FFmpegError.ReadCancelled`, the source moves to `ReadState.NeedsSeek`, and
+  a seek makes it read again. Before, the cancel acted as `interrupt()` and ended the source, so a
+  player had to open the stream again. `recoversFromCancel` is true for such a playlist. The test
+  cuts a read in the wait for the next load of the playlist and in a segment read, and compares the
+  packets after the seek with those of a run without a cut. No FFmpeg change was needed.
 - **Breaking:** `FFmpegError` gains the subclass `ReadCancelled`, so a `when` over `FFmpegError`
   without an `else` branch needs a branch for it (#284).
 - **Breaking:** `FFmpegError` gains the subclass `EncoderProfileUnsupported`, so a `when` over

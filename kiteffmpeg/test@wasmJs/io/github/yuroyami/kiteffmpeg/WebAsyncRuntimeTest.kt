@@ -148,8 +148,10 @@ class WebAsyncRuntimeTest : AsyncRuntimeContract() {
             val took = nowMillis() - started
             assertTrue(took < 1000.0, "$name: the cancelled wait took $took ms to unwind")
 
+            // A live HLS source recovers from a cancel (#299), so it waits for a seek.
+            assertEquals(ReadState.NeedsSeek, source.readState, "$name: the state after the cancel")
             val refused = assertFailsWith<FFmpegException>("$name: a read after the cancel") { reader.read() }
-            assertIs<FFmpegError.Interrupted>(refused.error, "$name")
+            assertIs<FFmpegError.ReadCancelled>(refused.error, "$name")
         } finally {
             source.close()
         }

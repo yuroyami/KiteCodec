@@ -151,6 +151,68 @@ internal suspend fun AsyncMediaSource.packetFacts(seekMicros: Long? = null): Lis
     }
 
 /**
+ * A live HLS playlist that the test drives (#299). The window holds three one-second segments of
+ * [LiveHlsFixtures]. The playlist has no end tag. Its window moves on by one segment with each
+ * load from the second load on, so the content of a run depends on the loads and not on wall time.
+ * The first load is the bytes of the open; the opener serves every later one.
+ */
+internal class LiveHlsServer : AsyncMediaByteOpener {
+    private var loads = 0
+
+    /** Completes when the opener serves the load of that number. */
+    val loaded: List<CompletableDeferred<Unit>> = List(8) { CompletableDeferred() }
+
+    /** True makes the first read of the next segment that opens park until its call is cancelled. */
+    var parkNextSegment: Boolean = false
+
+    /** Completes when the read that [parkNextSegment] asked for parks. */
+    val parked = CompletableDeferred<Unit>()
+
+    val root: ByteArray = playlist(0)
+
+    private fun playlist(load: Int): ByteArray {
+        val last = LiveHlsFixtures.COUNT - 1
+        val first = if (load <= 1) 0 else minOf(load - 1, last - 2)
+        return buildString {
+            append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:$first\n")
+            for (n in first..first + 2) append("#EXTINF:1.0,\nseg$n.ts\n")
+        }.encodeToByteArray()
+    }
+
+    override suspend fun open(url: String): AsyncMediaByteSource? {
+        if (url == URL) {
+            val load = ++loads
+            loaded.getOrNull(load)?.complete(Unit)
+            return AsyncBytes(playlist(load))
+        }
+        val segment = url.removePrefix(BASE).removeSuffix(".ts").removePrefix("seg").toIntOrNull() ?: return null
+        val bytes = AsyncBytes(LiveHlsFixtures.segments.getOrNull(segment) ?: return null)
+        if (parkNextSegment) {
+            parkNextSegment = false
+            bytes.beforeRead = { reads ->
+                if (reads == 1) {
+                    parked.complete(Unit)
+                    awaitCancellation()
+                }
+            }
+        }
+        return bytes
+    }
+
+    companion object {
+        const val BASE = "https://media.example/live/"
+        const val URL = BASE + "index"
+        const val TYPE = "application/vnd.apple.mpegurl"
+
+        /** A live seek goes to a time after the first packet that the source read, as on a VOD input. */
+        const val SEEK_MICROS = 1_000_000L
+
+        /** The packets read after the seek: four segments of ten frames. */
+        const val AFTER = 40
+    }
+}
+
+/**
  * What an asynchronous runtime owes its caller, on every backend that has one. Each test runs
  * once for each runtime [runtimes] names, against the real FFmpeg of that backend.
  */
@@ -603,5 +665,93 @@ abstract class AsyncRuntimeContract {
         } finally {
             stalledSource.close()
         }
+    }
+
+    /** Reads up to [count] packets and answers their facts. */
+    private suspend fun AsyncPacketReader.facts(count: Int): List<String> {
+        val facts = ArrayList<String>()
+        while (facts.size < count) {
+            val packet = read() ?: break
+            packet.useAsync { facts += fact(it.streamIndex, it.pts, it.dts, it.sizeBytes, it.isKeyframe, it.copyBytes()) }
+        }
+        return facts
+    }
+
+    /** What a cut run of a live playlist saw: the packets before the cut, the cut's error, the state after it and the packets after the seek. */
+    private class LiveCutRun(val before: Int, val error: FFmpegError?, val state: ReadState, val after: List<String>)
+
+    private suspend fun AsyncMediaRuntime.openLive(server: LiveHlsServer): AsyncMediaSource =
+        open(AsyncBytes(server.root), url = LiveHlsServer.URL, mimeType = LiveHlsServer.TYPE, nestedOpener = server)
+
+    /** Reads a live playlist until [cut] cuts the read, then seeks and reads on. */
+    private suspend fun CoroutineScope.liveCutRun(
+        name: String,
+        runtime: AsyncMediaRuntime,
+        server: LiveHlsServer,
+        arm: () -> Unit = {},
+        cut: suspend (AsyncMediaSource) -> Unit,
+    ): LiveCutRun = runtime.openLive(server).useAsync { source ->
+        assertEquals(null, source.info.durationMicros, "$name: a live playlist has a length")
+        assertTrue(source.recoversFromCancel, "$name: a live playlist does not recover")
+        source.openPacketReader(source.info.streams).useAsync { reader ->
+            var before = 0
+            // The open reads segments too, so a trap is armed only once the source is open.
+            arm()
+            val failed = async {
+                try {
+                    while (reader.read()?.also { it.close() } != null) before++
+                    null
+                } catch (failure: FFmpegException) {
+                    failure.error
+                }
+            }
+            cut(source)
+            val error = withTimeout(10_000) { failed.await() }
+            val state = source.readState
+            reader.seek(LiveHlsServer.SEEK_MICROS)
+            LiveCutRun(before, error, state, reader.facts(LiveHlsServer.AFTER))
+        }
+    }
+
+    /** Reads [before] packets of a live playlist, then seeks and reads on, with no cut. */
+    private suspend fun livePlainRun(runtime: AsyncMediaRuntime, before: Int): List<String> =
+        runtime.openLive(LiveHlsServer()).useAsync { source ->
+            source.openPacketReader(source.info.streams).useAsync { reader ->
+                assertEquals(before, reader.facts(before).size, "the plain run ended early")
+                reader.seek(LiveHlsServer.SEEK_MICROS)
+                reader.facts(LiveHlsServer.AFTER)
+            }
+        }
+
+    private fun assertLiveRecovery(name: String, run: LiveCutRun, plain: List<String>) {
+        assertIs<FFmpegError.ReadCancelled>(run.error, "$name: the cut read")
+        assertEquals(ReadState.NeedsSeek, run.state, "$name: the state after the cut")
+        assertEquals(LiveHlsServer.AFTER, plain.size, "$name: packets of the plain run after the seek")
+        assertEquals(plain, run.after, "$name: packets after the seek")
+    }
+
+    /** A cut while FFmpeg waits for the next load of a live playlist (#299). */
+    @Test
+    fun aLivePlaylistRecoversFromACutInTheWaitForTheNextLoad() = eachRuntime { name, runtime ->
+        val server = LiveHlsServer()
+        val run = liveCutRun(name, runtime, server) { source ->
+            // The second load holds the window, so FFmpeg waits half a target duration for the next.
+            withTimeout(10_000) { server.loaded[1].await() }
+            delay(100)
+            assertTrue(!server.loaded[2].isCompleted, "$name: the third load came before the cut")
+            source.cancelRead()
+        }
+        assertLiveRecovery(name, run, livePlainRun(runtime, run.before))
+    }
+
+    /** A cut while a segment read of a live playlist waits for bytes (#299). */
+    @Test
+    fun aLivePlaylistRecoversFromACutInASegmentRead() = eachRuntime { name, runtime ->
+        val server = LiveHlsServer()
+        val run = liveCutRun(name, runtime, server, arm = { server.parkNextSegment = true }) { source ->
+            withTimeout(10_000) { server.parked.await() }
+            source.cancelRead()
+        }
+        assertLiveRecovery(name, run, livePlainRun(runtime, run.before))
     }
 }

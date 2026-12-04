@@ -385,8 +385,9 @@ public expect class MediaSource : AutoCloseable {
 
     /**
      * True when [cancelRead] leaves this source able to read again after a seek. It is fixed at
-     * open: true only for a seekable input of known length whose demuxer KiteFFmpeg has tested for
-     * it, and false for every other input, a pipe and a live stream among them.
+     * open: true only for a seekable input whose demuxer KiteFFmpeg has tested for it, and false
+     * for every other input, a pipe among them. A live HLS playlist, whose length is unknown, is
+     * tested too (#299). Any other live input is false.
      */
     public val recoversFromCancel: Boolean
 

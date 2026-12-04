@@ -22,12 +22,17 @@ stop a source for good.
 `recoversFromCancel` is fixed when the source opens. It is true when all of these hold:
 
 - The input can seek.
-- The input has a known length. A live stream does not recover.
-- The demuxer is one that KiteFFmpeg tests for recovery: MP4 and MOV, Matroska and WebM,
-  MPEG-TS, HLS, Ogg, WAV, MP3 and FLAC.
+- The demuxer is one that KiteFFmpeg tests for recovery. For an input of a known length, these
+  are MP4 and MOV, Matroska and WebM, MPEG-TS, HLS, Ogg, WAV, MP3 and FLAC. For a live input,
+  whose length is unknown, HLS is the only one.
 
 The test reads packets, cancels a read, seeks, and compares the packets with those after a plain
 seek on the same source. Only the demuxers whose packets match are in the list.
+
+A live HLS playlist is tested with a cut in two places: in the wait for the next load of the
+playlist, and in a segment read that waits for bytes. A seek on a live playlist takes a time on
+the timeline of the source, as on any input: 0 is the start time that the open found. The time
+must fall inside the segments that the playlist lists at the seek.
 
 For every other source, `cancelRead()` acts as `interrupt()`, and the state becomes `Stopped`.
 
