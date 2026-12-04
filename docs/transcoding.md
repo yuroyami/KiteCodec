@@ -123,7 +123,7 @@ By default the transcode decodes the input video on the CPU. Pass `videoDecoding
 | Platform | Hardware decoder |
 |---|---|
 | macOS, iOS, tvOS | VideoToolbox |
-| Windows (`mingwX64` and the JVM) | Direct3D 11 |
+| Windows (`mingwX64` and the JVM) | Direct3D 11, AV1 included |
 | Android (the JVM library) | MediaCodec, for H.264, HEVC, AV1, VP9 and VP8 of 8 bits. A source of more than 8 bits decodes on the CPU. |
 | Linux, native Android | none: the video decodes on the CPU |
 

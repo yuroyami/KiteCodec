@@ -101,6 +101,9 @@ open class BuildFFmpegTask : BuildStep() {
      */
     val requireSelfContained = Property<Boolean>("requireSelfContained")
 
+    /** Headers that go on the include path ahead of the sysroot's, such as the dxva.h shim of #213. */
+    val compatHeaders = ConfigurableFileCollection()
+
     val outputDir = DirectoryProperty()
 
     init {
@@ -142,12 +145,18 @@ open class BuildFFmpegTask : BuildStep() {
                 depRoot(target, name).copyRecursively(scratch.resolve("deps/$name").toFile(), overwrite = true)
                 scratch.resolve("deps/$name").toFile()
             }
+            // The compat headers ride to the scratch for the reason the deps trees do.
+            val compatInclude = if (compatHeaders.isEmpty) null else scratch.resolve("compat/include").toFile().also { dir ->
+                dir.mkdirs()
+                compatHeaders.files.forEach { header -> header.copyTo(dir.resolve(header.name), overwrite = true) }
+            }
             val configureArgs = configureArguments(
                 target = target,
                 license = license,
                 installPrefix = scratchInstall.toAbsolutePath().toString(),
                 dav1dRoot = deps.getValue("dav1d"),
                 lameRoot = deps.getValue("lame"),
+                compatInclude = compatInclude,
             )
             val env = configureEnv(deps)
             val configureOutput = mutableListOf<String>()
@@ -165,6 +174,17 @@ open class BuildFFmpegTask : BuildStep() {
                     "FFmpeg for ${target.dirName}: $reason\n" +
                         "  The sysroot, the SDK or the NDK changed, or the recipe did. When the change is " +
                         "wanted, update ExternalLibraries.EXPECTED.",
+                )
+            }
+            // configure drops a component whose header check fails without a word (#213).
+            val missing = missingComponents(
+                scratchBuild.resolve("config_components.h").toFile().readText(),
+                requiredComponents(target),
+            )
+            if (missing.isNotEmpty()) {
+                throw BuildFailure(
+                    "FFmpeg's configure for ${target.dirName} did not enable ${missing.joinToString()}. " +
+                        "Read ffbuild/config.log in $scratch for the check that failed.",
                 )
             }
             runIn(scratchBuild.toFile(), listOf("make", "-j${Runtime.getRuntime().availableProcessors()}"), env)
@@ -244,6 +264,7 @@ open class BuildFFmpegTask : BuildStep() {
         dav1dRoot: File,
         lameRoot: File,
         konanBin: (TargetTriple) -> KonanTools = ::konanCrossTools,
+        compatInclude: File? = null,
     ): List<String> {
         require(license != FFmpegLicense.GPL) {
             if (target.isMobileApple) IOS_GPL_REFUSAL else LGPL_ONLY_REFUSAL
@@ -260,7 +281,9 @@ open class BuildFFmpegTask : BuildStep() {
         // forced even on cross builds; configureEnv points it at the deps tree and nothing else.
         // The decoder pin makes the intent survive class policy changes like the hwaccel pins do.
         val dav1dArgs = listOf("--enable-libdav1d", "--enable-decoder=libdav1d", "--pkg-config=pkg-config")
-        return sharedCoreArgs() + profileArgs + dav1dArgs + encoderLibraryArgs(lameRoot) + videoEncoderLibraryArgs(target) +
+        // configure adds every --extra-cflags it gets, so this one joins the profile's own.
+        val compatArgs = listOfNotNull(compatInclude?.let { "--extra-cflags=-I${it.absolutePath}" })
+        return sharedCoreArgs() + profileArgs + compatArgs + dav1dArgs + encoderLibraryArgs(lameRoot) + videoEncoderLibraryArgs(target) +
             listOf("--prefix=$installPrefix")
     }
 
@@ -757,15 +780,16 @@ open class BuildFFmpegTask : BuildStep() {
      * `--enable-d3d11va` is requested rather than left to autodetect, so a Windows build that lost
      * it fails at configure instead of shipping without it. The hwaccel class compiles whole, so
      * the list is a PIN, like the VideoToolbox one. It names the d3d11va2 hwaccels because those
-     * allocate their own surfaces from the attached device. AV1 is not among them: its hwaccel
-     * needs `DXVA_PicParams_AV1`, and the MinGW headers of konan's sysroot predate it.
+     * allocate their own surfaces from the attached device. AV1 joined in #213: its hwaccel needs
+     * `DXVA_PicParams_AV1`, which the MinGW headers of konan's sysroot lack, so the Windows bake puts
+     * the shim `native/compat/mingw/dxva.h` ahead of them, and [requiredComponents] checks the result.
      *
      * DXVA2 is named too. Autodetect enabled it before #223, so the trees carry its hwaccels.
      */
     private fun windowsHwaccelDecodeArgs(): List<String> = listOf(
         "--enable-d3d11va",
         "--enable-dxva2",
-        "--enable-hwaccel=h264_d3d11va2,hevc_d3d11va2,vp9_d3d11va2,mpeg2_d3d11va2,vc1_d3d11va2,wmv3_d3d11va2",
+        "--enable-hwaccel=h264_d3d11va2,hevc_d3d11va2,vp9_d3d11va2,av1_d3d11va2,mpeg2_d3d11va2,vc1_d3d11va2,wmv3_d3d11va2",
     )
 
     /** Mobile Apple playback profile, for iOS and tvOS: shared software codecs plus SDK zlib, and no desktop stack. */
@@ -1112,6 +1136,23 @@ open class BuildFFmpegTask : BuildStep() {
                 ?.groupValues
                 ?.get(1)
                 ?.toIntOrNull()
+
+        /**
+         * The `CONFIG_*` macros that configure must set to 1 for [target]. configure turns off a
+         * component whose header check fails and says nothing, so the bake reads
+         * `config_components.h` before make.
+         */
+        fun requiredComponents(target: TargetTriple): Set<String> = when (target) {
+            TargetTriple.MingwX64 -> setOf("CONFIG_AV1_D3D11VA2_HWACCEL")
+            else -> emptySet()
+        }
+
+        /** The [required] macros that [configComponents], the text of `config_components.h`, does not set to 1. */
+        fun missingComponents(configComponents: String, required: Collection<String>): List<String> {
+            val enabled = Regex("""^#define\s+(CONFIG_\w+)\s+1\s*$""", RegexOption.MULTILINE)
+                .findAll(configComponents).map { it.groupValues[1] }.toSet()
+            return required.filter { it !in enabled }
+        }
 
         /** Homebrew's prefix on Apple silicon; Intel Macs use /usr/local (override via the property). */
         const val DEFAULT_HOMEBREW_PREFIX = "/opt/homebrew"

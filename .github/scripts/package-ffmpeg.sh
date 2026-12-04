@@ -191,6 +191,14 @@ lame-${lame_release%@*}.tar.gz with no changes, an asset of the same KiteFFmpeg 
 BSD-3-Clause (COPYING.opus) and is built unchanged from the release named above. dav1d is
 BSD-2-Clause (COPYING.dav1d).
 EOF
+if [ "${triple}" = "mingw-x64" ]; then
+  cat >> "${stage}/BUILD-INFO.txt" <<EOF
+
+This build also compiles the AV1 structs of mingw-w64's dxva.h (LGPL v2.1 or later), which
+KiteFFmpeg puts ahead of the MinGW sysroot. The copy is in compat/mingw of
+ffmpeg-${version}-patches.tar.gz and in native/compat/mingw of the KiteFFmpeg repository.
+EOF
+fi
 if [ "${desktop}" = 1 ]; then
   cat >> "${stage}/BUILD-INFO.txt" <<EOF
 

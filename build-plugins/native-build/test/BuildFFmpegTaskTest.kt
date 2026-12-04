@@ -449,7 +449,7 @@ class BuildFFmpegTaskTest {
                     "--enable-iconv",
                     "--enable-d3d11va",
                     "--enable-dxva2",
-                    "--enable-hwaccel=h264_d3d11va2,hevc_d3d11va2,vp9_d3d11va2,mpeg2_d3d11va2,vc1_d3d11va2,wmv3_d3d11va2",
+                    "--enable-hwaccel=h264_d3d11va2,hevc_d3d11va2,vp9_d3d11va2,av1_d3d11va2,mpeg2_d3d11va2,vc1_d3d11va2,wmv3_d3d11va2",
                 ),
                 arch = "x86_64",
                 targetOs = "mingw32",

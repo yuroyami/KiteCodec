@@ -276,6 +276,9 @@ jobs:
           work="$(mktemp -d)"
           mkdir -p "$work/ffmpeg-$version-patches"
           cp source/native/patches/ffmpeg/*.patch "$work/ffmpeg-$version-patches/"
+          # The Windows binaries also compile with these headers ahead of the sysroot's (#213).
+          mkdir -p "$work/ffmpeg-$version-patches/compat/mingw"
+          cp source/native/compat/mingw/*.h "$work/ffmpeg-$version-patches/compat/mingw/"
           {
             echo "KiteFFmpeg's patches to FFmpeg $version"
             echo
@@ -286,6 +289,9 @@ jobs:
             echo "  tar -xzf ffmpeg-$version-source.tar.gz"
             echo "  cd FFmpeg-*"
             echo "  for p in ../ffmpeg-$version-patches/*.patch; do patch -p1 < \"\$p\"; done"
+            echo
+            echo "The mingw-x64 binaries also put the headers of compat/mingw on the include path"
+            echo "ahead of the MinGW sysroot, with --extra-cflags=-I<that folder>."
             echo
             echo "Each patch file names what it changes and why. The patches date from KiteFFmpeg"
             echo "commit ${{ github.sha }}."

@@ -10,6 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The Windows builds decode AV1 through Direct3D 11 (#213). The MinGW headers that Kotlin/Native
+  ships have no AV1 structs for Direct3D, so FFmpeg's configure left the hwaccel out. The Windows
+  bake now puts `native/compat/mingw/dxva.h` ahead of those headers. It adds `DXVA_PicEntry_AV1`,
+  `DXVA_PicParams_AV1` and `DXVA_Tile_AV1`, copied from current mingw-w64 with their LGPL notice,
+  and checks their size and the offsets of their main fields when it compiles. After configure, the
+  bake fails when `CONFIG_AV1_D3D11VA2_HWACCEL` is not 1. `HardwareAccel.D3d11va` takes the AV1
+  route of #288, so an AV1 stream opens FFmpeg's native `av1` decoder with the device and falls
+  back to `libdav1d` when no hardware picture comes. Each FFmpeg release attaches the header in
+  `ffmpeg-<version>-patches.tar.gz`. The stripped Windows JNI library grows from 26,281,984 to
+  26,292,736 bytes. Built, not run: no Windows machine with AV1 decode has tried it. VP9 through
+  VideoToolbox on iOS and tvOS is not planned, because FFmpeg registers that decoder on macOS only.
+
 - The desktop builds can now write VP9 with libvpx (#219). The desktop builds are the macOS, Linux
   and Windows ones: the native libraries of the JVM jar and the `macosArm64`, `macosX64`,
   `linuxX64`, `linuxArm64` and `mingwX64` klibs. libvpx 1.17.0 builds from its release tarball,

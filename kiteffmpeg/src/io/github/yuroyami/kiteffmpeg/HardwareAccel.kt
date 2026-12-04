@@ -35,7 +35,8 @@ public value class HardwareAccel(public val name: String) {
 
         /**
          * Direct3D 11 video acceleration on Windows, attached as a device context behind the
-         * ordinary `h264`, `hevc`, `vp9`, `mpeg2video`, `vc1` and `wmv3` decoders. Only the
+         * ordinary `h264`, `hevc`, `vp9`, `mpeg2video`, `vc1` and `wmv3` decoders, and behind the
+         * native `av1` decoder through the AV1 route (#213). Only the
          * Windows builds carry it, which are the `mingwX64` target and the JVM on Windows; on any
          * other platform the request fails typed at open. Its frames stay in GPU memory
          * ([FrameInfo.isHardware]) until [Frame.downloadFromHardware] copies them into main memory.

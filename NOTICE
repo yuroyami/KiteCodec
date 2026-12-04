@@ -128,6 +128,11 @@ carry FFmpeg alone.
                   https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.16.tar.gz)
   compiler-rt     Apache-2.0 WITH LLVM-exception   https://compiler-rt.llvm.org
                   (the outline atomics helpers of the NDK, bundled in the androidNativeArm64 klib)
+  mingw-w64 dxva.h, AV1 structs   LGPL-2.1-or-later   https://www.mingw-w64.org
+                  (three structs of mingw-w64-headers/include/dxva.h, compiled into
+                  the FFmpeg of the Windows artifacts for the AV1 Direct3D 11 decoder.
+                  The copy is native/compat/mingw/dxva.h, with its notice, and each
+                  FFmpeg release attaches it in ffmpeg-<version>-patches.tar.gz)
 
 FFmpeg itself compiles three files taken from the Independent JPEG Group's
 libjpeg (jfdctfst.c, jfdctint.c and jrevdct.c), and its LICENSE.md asks a binary

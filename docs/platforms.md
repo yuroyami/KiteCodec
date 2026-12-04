@@ -125,7 +125,7 @@ and has not decoded anything yet.
 | Platform | Hardware decoders | Run on |
 | --- | --- | --- |
 | macOS, iOS, tvOS | VideoToolbox for H.264, HEVC and AV1. On macOS 11 and later, also VP9. | H.264 on macOS: the `macos-arm64` and `vendored-lgpl` jobs, and an M2 Mac at commit `8a68a55c` (2026-12-03). AV1 on the M2 Mac fell back to `libdav1d` at commit `a7618b79` (2026-12-04), because the M2 has no AV1 decoder. HEVC, VP9, AV1 in hardware, iOS and tvOS: built, not run. |
-| Windows | Direct3D 11 for H.264, HEVC, VP9, MPEG-2, VC-1 and WMV3. | Built, not run. |
+| Windows | Direct3D 11 for H.264, HEVC, VP9, AV1, MPEG-2, VC-1 and WMV3. | Built, not run. |
 | Android | MediaCodec for H.264, HEVC, AV1, VP8, VP9, MPEG-2, MPEG-4, AAC, MP3, AMR-NB and AMR-WB. A transcode decodes a source of more than 8 bits on the CPU. The decoder option `p010_output` asks a decoder that lists P010 for 10-bit pictures, from Android 13. | Built, not run. |
 | Linux | V4L2 M2M decoders for H.263, H.264, HEVC, MPEG-1, MPEG-2, MPEG-4, VC-1, VP8 and VP9, which you ask for by name, for example `DecoderId("h264_v4l2m2m")`. They need a board whose kernel has a V4L2 memory-to-memory decoder. Other Linux machines decode in software. | Built, not run. |
 
@@ -133,8 +133,13 @@ AV1 reaches VideoToolbox or Direct3D 11 through a route of its own. Looked up by
 `libdav1d`, which has no hardware path. So a decoder opened with a `HardwareAccel` and no decoder
 name opens FFmpeg's native `av1` decoder with the device instead, with `libdav1d` beside it. When
 the hardware gives no picture for the stream, the decoder moves to `libdav1d` and decodes the
-packets it held, so no picture is lost. `FrameInfo.isHardware` says which one ran. Direct3D 11
-decodes AV1 only in a build that carries its AV1 hwaccel, which the current Windows tree does not.
+packets it held, so no picture is lost. `FrameInfo.isHardware` says which one ran.
+
+The MinGW headers that Kotlin/Native ships have no AV1 structs for Direct3D, so the Windows build
+puts a small `dxva.h` ahead of them. It holds the three AV1 structs of current mingw-w64, and the
+build checks that FFmpeg's configure kept the AV1 hwaccel. A Windows build made before this change
+decodes AV1 in software. VP9 through VideoToolbox on iOS and tvOS is not planned: FFmpeg registers
+the VP9 decoder of VideoToolbox on macOS only.
 
 FFmpeg uses a MediaCodec decoder only when you ask for it by name, for example
 `source.openDecoder(stream, decoder = DecoderId.H264MediaCodec)` with the low-level API.
