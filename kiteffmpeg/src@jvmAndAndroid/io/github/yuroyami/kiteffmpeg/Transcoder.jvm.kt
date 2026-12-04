@@ -272,6 +272,9 @@ public actual object Transcoder {
                 end?.let { (it - startMicros).coerceAtLeast(1L) }
             }
 
+            // A 10-bit spec needs an Android encoder that lists it, which is checked before any output (#274).
+            spec?.let { DeviceEncoders.requireProfile(codecLookups.encoderFor(it.codec, it.encoder), it) }
+
             if (startMicros > 0L) {
                 if (videoCopy) source.seekMicros(startMicros) else source.seekForDecode(startMicros, videoStream)
             }

@@ -1006,10 +1006,11 @@ private fun readMetadata(dictionary: Long): Map<String, String> {
 
 /**
  * The hardware decoder [VideoDecoding.Hardware] tries for [stream] on the system this JVM runs on:
- * MediaCodec on Android, VideoToolbox on macOS and Direct3D 11 on Windows. Linux has none.
+ * MediaCodec on Android, VideoToolbox on macOS and Direct3D 11 on Windows. Linux has none. A source
+ * of more than 8 bits decodes in software on Android (#274).
  */
 private fun platformVideoRoute(stream: StreamInfo): HardwareVideoRoute? {
-    if (JniLibrary.isAndroid) return mediaCodecDecoderFor(stream.codec)?.let(HardwareVideoRoute::Named)
+    if (JniLibrary.isAndroid) return mediaCodecDecoderForTranscode(stream)?.let(HardwareVideoRoute::Named)
     val name = System.getProperty("os.name").orEmpty().lowercase()
     return when {
         "mac" in name || "darwin" in name -> HardwareVideoRoute.Accel(HardwareAccel.VideoToolbox)

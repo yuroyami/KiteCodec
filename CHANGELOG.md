@@ -213,11 +213,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   it.
 - The C layer is at ABI 6.5. New: `ffkmp_codecctx_use_videotoolbox_frames`,
   `ffkmp_frame_hw_videotoolbox`, `ffkmp_frame_hw_upload` and `ffkmp_graph_build_video_hw`.
+- On Android, `hevc_mediacodec` encodes 10-bit HEVC from P010 pictures in main memory (#274). A
+  spec with `PixelFormat.P010le` and `CodecId.Hevc` asks for the Main10 profile by itself, unless
+  its options name a profile. The MediaCodec encoders get the mastering display and the content
+  light level of the source as `hdr-static-info`, in the layout of AOSP's `ColorUtils`. Before the
+  transcode writes any output, it checks through `MediaCodecList` that the device's HEVC encoder
+  lists Main10 and P010 input, and throws `FFmpegError.EncoderProfileUnsupported` when it does not.
+  Three FFmpeg patches carry the C side: `0017`, `0018` and `0019`. Android: built, not run.
+- The MediaCodec decoders take the option `p010_output`, which asks a decoder that lists P010 for
+  10-bit pictures, from Android 13 (#274). A transcode with `VideoDecoding.Hardware` still decodes a
+  source of more than 8 bits on the CPU on Android.
+- A transcode of a Dolby Vision profile 8.4 source keeps its HLG base layer and writes no Dolby
+  Vision record (#274). When the base layer declares no colour, the output declares HLG in BT.2020,
+  as the record says.
 
 ### Changed
 
 - **Breaking:** `FFmpegError` gains the subclass `ReadCancelled`, so a `when` over `FFmpegError`
   without an `else` branch needs a branch for it (#284).
+- **Breaking:** `FFmpegError` gains the subclass `EncoderProfileUnsupported`, so a `when` over
+  `FFmpegError` without an `else` branch needs a branch for it (#274). It carries the device
+  encoder and the profile that the spec needs. `FFmpegError.Unsupported` keeps its meaning: a
+  feature that FFmpeg or this build does not have.
 - A coroutine cancelled while a read, a seek, a pause or a resume of an `AsyncMediaSource` runs in
   FFmpeg now does what `cancelRead()` does. A source that recovers from a cancel keeps its byte
   sources open and reads again after a seek. Before, every such cancel ended the source and closed

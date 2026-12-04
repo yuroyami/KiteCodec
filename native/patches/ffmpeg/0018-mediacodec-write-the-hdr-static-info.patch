@@ -1,0 +1,150 @@
+Give the MediaCodec encoders the HDR static metadata of the stream as hdr-static-info.
+
+An HDR10 stream carries its mastering display and its content light level as static metadata.
+FFmpeg's MediaCodec encoders wrote the colour of the stream into the MediaFormat, but never this
+metadata, so an Android encode of HDR10 lost it. Android takes it at configure as the
+"hdr-static-info" buffer of the MediaFormat (MediaFormat.KEY_HDR_STATIC_INFO, API 24).
+
+The encoders now read the mastering display and the content light level from the stream side data
+of the codec context, avctx->decoded_side_data, and write the buffer when either is there. The new
+libavcodec/mediacodec_hdr.h builds it. The layout is the CTA-861.3 Static Metadata Descriptor
+Type 1 as AOSP writes and reads it: frameworks/av media/module/foundation/ColorUtils.cpp,
+setHDRStaticInfoIntoFormat and getHDRStaticInfoFromFormat, and the HDRStaticInfo struct of
+frameworks/native headers/media_plugin/media/hardware/VideoAPI.h. That is 25 bytes: the
+descriptor ID 0, then twelve little-endian 16-bit values. They are the x and y of the red, green
+and blue primaries and of the white point in units of 0.00002, the maximum mastering luminance in
+cd/m2, the minimum in units of 0.0001 cd/m2, then MaxCLL and MaxFALL in cd/m2. FFmpeg keeps the
+primaries in red, green, blue order too, so they map one to one.
+
+A part that the side data does not carry stays 0, which AOSP reads as unknown.
+
+Applied by BuildFFmpegTask before configure, after 0017. Refs yuroyami/KiteFFmpeg#274.
+
+--- /dev/null
++++ b/libavcodec/mediacodec_hdr.h
+@@ -0,0 +1,93 @@
++/*
++ * Android MediaCodec HDR static metadata
++ *
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++#ifndef AVCODEC_MEDIACODEC_HDR_H
++#define AVCODEC_MEDIACODEC_HDR_H
++
++#include <stdint.h>
++
++#include "libavutil/mastering_display_metadata.h"
++#include "libavutil/rational.h"
++
++/* The size of the "hdr-static-info" buffer: a descriptor ID and the 24 bytes of Type 1. */
++#define FF_MEDIACODEC_HDR_STATIC_INFO_SIZE 25
++
++/* q times scale, rounded and clipped to an unsigned 16-bit value. */
++static inline uint16_t ff_mediacodec_hdr_u16(AVRational q, double scale)
++{
++    double v;
++
++    if (!q.den)
++        return 0;
++    v = av_q2d(q) * scale + 0.5;
++    if (v <= 0)
++        return 0;
++    if (v >= 65535)
++        return 65535;
++    return (uint16_t)v;
++}
++
++/*
++ * Fills out with the "hdr-static-info" value of an Android MediaFormat, the CTA-861.3 Static
++ * Metadata Descriptor Type 1 in the layout of AOSP's ColorUtils::setHDRStaticInfoIntoFormat and
++ * the HDRStaticInfo struct of media/hardware/VideoAPI.h: byte 0 is the descriptor ID (0), then
++ * twelve little-endian 16-bit values. They are the x and y of the red, green and blue primaries
++ * and of the white point in units of 0.00002, the maximum mastering luminance in cd/m2, the
++ * minimum in units of 0.0001 cd/m2, then MaxCLL and MaxFALL in cd/m2. A part that mdm or cll
++ * does not carry stays 0. Returns 0, and leaves out alone, when there is nothing to write.
++ */
++static inline int ff_mediacodec_hdr_static_info(uint8_t out[FF_MEDIACODEC_HDR_STATIC_INFO_SIZE],
++                                                const AVMasteringDisplayMetadata *mdm,
++                                                const AVContentLightMetadata *cll)
++{
++    uint16_t v[12] = { 0 };
++    int i, any = 0;
++
++    if (mdm && mdm->has_primaries) {
++        for (i = 0; i < 3; i++) {
++            v[2 * i]     = ff_mediacodec_hdr_u16(mdm->display_primaries[i][0], 50000);
++            v[2 * i + 1] = ff_mediacodec_hdr_u16(mdm->display_primaries[i][1], 50000);
++        }
++        v[6] = ff_mediacodec_hdr_u16(mdm->white_point[0], 50000);
++        v[7] = ff_mediacodec_hdr_u16(mdm->white_point[1], 50000);
++        any = 1;
++    }
++    if (mdm && mdm->has_luminance) {
++        v[8] = ff_mediacodec_hdr_u16(mdm->max_luminance, 1);
++        v[9] = ff_mediacodec_hdr_u16(mdm->min_luminance, 10000);
++        any = 1;
++    }
++    if (cll && (cll->MaxCLL || cll->MaxFALL)) {
++        v[10] = cll->MaxCLL  > 65535 ? 65535 : cll->MaxCLL;
++        v[11] = cll->MaxFALL > 65535 ? 65535 : cll->MaxFALL;
++        any = 1;
++    }
++    if (!any)
++        return 0;
++
++    out[0] = 0;
++    for (i = 0; i < 12; i++) {
++        out[1 + 2 * i] = v[i] & 0xff;
++        out[2 + 2 * i] = v[i] >> 8;
++    }
++    return 1;
++}
++
++#endif /* AVCODEC_MEDIACODEC_HDR_H */
+--- a/libavcodec/mediacodecenc.c
++++ b/libavcodec/mediacodecenc.c
+@@ -38,6 +38,7 @@
+ #include "hwconfig.h"
+ #include "jni.h"
+ #include "mediacodec.h"
++#include "mediacodec_hdr.h"
+ #include "mediacodec_wrapper.h"
+ #include "mediacodecdec_common.h"
+ #include "profiles.h"
+@@ -540,6 +541,21 @@
+     ret = ff_AMediaFormatColorTransfer_from_AVColorTransfer(avctx->color_trc);
+     if (ret != COLOR_TRANSFER_UNSPECIFIED)
+         ff_AMediaFormat_setInt32(format, "color-transfer", ret);
++
++    /* KiteFFmpeg: the mastering display and content light of the stream as hdr-static-info. */
++    {
++        uint8_t info[FF_MEDIACODEC_HDR_STATIC_INFO_SIZE];
++        const AVFrameSideData *mdm = av_frame_side_data_get(avctx->decoded_side_data,
++                                                            avctx->nb_decoded_side_data,
++                                                            AV_FRAME_DATA_MASTERING_DISPLAY_METADATA);
++        const AVFrameSideData *cll = av_frame_side_data_get(avctx->decoded_side_data,
++                                                            avctx->nb_decoded_side_data,
++                                                            AV_FRAME_DATA_CONTENT_LIGHT_LEVEL);
++        if (ff_mediacodec_hdr_static_info(info,
++                                          mdm ? (const AVMasteringDisplayMetadata *)mdm->data : NULL,
++                                          cll ? (const AVContentLightMetadata *)cll->data : NULL))
++            ff_AMediaFormat_setBuffer(format, "hdr-static-info", info, sizeof(info));
++    }
+ 
+     if (avctx->bit_rate)
+         ff_AMediaFormat_setInt32(format, "bitrate", avctx->bit_rate);

@@ -100,7 +100,9 @@ internal suspend fun firstEncodedFrameInfo(
  */
 internal fun VideoEncoderSpec.inheriting(first: FrameInfo?, stream: StreamInfo): VideoEncoderSpec {
     val video = stream.video
-    val sourceColor = (first?.color ?: video?.color)?.withoutGuesses()?.takeUnless { it.isUnspecified }
+    val sourceColor = (first?.color ?: video?.color)?.withoutGuesses()
+        ?.let { withDolbyVisionBaseLayer(it, video?.dolbyVision) }
+        ?.takeUnless { it.isUnspecified }
     val sourceShape = (first?.sampleAspectRatio ?: video?.sampleAspectRatio)?.takeUnless { it == Rational(1, 1) }
     // A frame is the authority once there is one: a filter that drops the HDR metadata, such as
     // a tone mapper, must not have it put back from the container.

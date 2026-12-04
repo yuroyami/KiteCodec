@@ -119,6 +119,9 @@ gets these:
 | `0014` | Exports the Matroska info and chapters payloads |
 | `0015` | Takes the parameters of an audio stream that the probe never saw from its first packet |
 | `0016` | Places the cues of an HLS WebVTT segment on the media's clock by the segment's `X-TIMESTAMP-MAP` |
+| `0017` | Lets `hevc_mediacodec` encode 10-bit P010 pictures from main memory, with the Main10 profile |
+| `0018` | Gives the MediaCodec encoders the mastering display and the content light level as `hdr-static-info` |
+| `0019` | Adds the MediaCodec decoder option `p010_output`, which asks a decoder that lists P010 for 10-bit pictures |
 
 ## Apple targets
 

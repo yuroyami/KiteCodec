@@ -124,7 +124,7 @@ By default the transcode decodes the input video on the CPU. Pass `videoDecoding
 |---|---|
 | macOS, iOS, tvOS | VideoToolbox |
 | Windows (`mingwX64` and the JVM) | Direct3D 11 |
-| Android (the JVM library) | MediaCodec, for H.264, HEVC, AV1, VP9 and VP8 |
+| Android (the JVM library) | MediaCodec, for H.264, HEVC, AV1, VP9 and VP8 of 8 bits. A source of more than 8 bits decodes on the CPU. |
 | Linux, native Android | none: the video decodes on the CPU |
 
 ```kotlin
@@ -191,6 +191,32 @@ val sdr = videoSpec.copy(
     hdr = HdrMetadata(),                  // no HDR metadata
 )
 ```
+
+### 10-bit HDR on Android
+
+A spec with `PixelFormat.P010le` and `CodecId.Hevc` encodes 10-bit HEVC on Android with `hevc_mediacodec`. The pictures go through main memory as P010.
+
+- The encoder asks for the Main10 profile by itself. A `profile` key in the spec's `options` wins.
+- The encoder gets the mastering display and the content light level of the source as `hdr-static-info`, so an HDR10 output keeps its static metadata.
+- Before the transcode writes any output, it checks the device's HEVC encoder through `MediaCodecList`. The encoder must list the Main10 profile and P010 input, which needs Android 13. Otherwise the transcode throws `FFmpegException` with `FFmpegError.EncoderProfileUnsupported`, which names the encoder. Try again at 8 bits:
+
+```kotlin
+val hdr = VideoEncoderSpec(CodecId.Hevc, width = 3840, height = 2160, pixelFormat = PixelFormat.P010le, frameRate = Rational(30, 1))
+try {
+    Transcoder.transcode(input, output, spec = hdr)
+} catch (e: FFmpegException) {
+    if (e.error !is FFmpegError.EncoderProfileUnsupported) throw e
+    Transcoder.transcode(input, output, spec = hdr.copy(pixelFormat = PixelFormat.Yuv420p))
+}
+```
+
+With `VideoDecoding.Hardware`, a source of more than 8 bits still decodes on the CPU on Android. FFmpeg's MediaCodec decoders give 10-bit pictures only when the decoder option `p010_output` asks for them, and that path is not checked on a phone yet.
+
+A Dolby Vision profile 8.4 source has an HLG base layer. A transcode keeps that base layer and drops the Dolby Vision record, because the encoder writes no RPU. When the base layer declares no colour, the output declares HLG in BT.2020, as the record says.
+
+The native Android targets (`androidNativeArm64` and the others) have no `MediaCodecList`, so they do not check the encoder first.
+
+Android status: built, not run. The checks wait for a run on a phone.
 
 ### Choosing a format and an encoder
 

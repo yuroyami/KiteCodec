@@ -146,7 +146,10 @@ public actual class MediaSink internal constructor(
 
     private fun addVideoEncoderLogged(spec: VideoEncoderSpec, deviceFormat: PixelFormat?): VideoEncoder = synchronized(muxLock) {
         requireNoTypedVideoOptionCollision(spec)
-        val context = newEncoderContext(codecLookups.encoderFor(spec.codec, spec.encoder)) { _, codecContext ->
+        val encoderName = codecLookups.encoderFor(spec.codec, spec.encoder)
+        // An Android encoder must list what a 10-bit spec needs (#274).
+        DeviceEncoders.requireProfile(encoderName, spec)
+        val context = newEncoderContext(encoderName) { _, codecContext ->
             Internals.codecCtxSetVideo(
                 codecContext,
                 spec.width,
@@ -170,6 +173,10 @@ public actual class MediaSink internal constructor(
                 hdr.contentLight?.let { light ->
                     check0(Internals.codecCtxAddLight(codecContext, light.maxCll, light.maxFall), "content light side data")
                 }
+            }
+            // A 10-bit HEVC spec asks for Main10 (#274).
+            impliedProfileOption(spec)?.let { (key, value) ->
+                check0(Internals.codecCtxSetOpt(codecContext, key, value), "encoder profile")
             }
             spec.options.forEach { (key, value) ->
                 check0(Internals.codecCtxSetOpt(codecContext, key, value), "av_opt_set ('$key')")

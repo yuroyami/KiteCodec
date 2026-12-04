@@ -262,6 +262,8 @@ public actual class MediaSink internal constructor(
                 check0(ffkmp_codecctx_set_sample_aspect_ratio(cc, sar.num, sar.den), "encoder sample aspect ratio")
             }
             spec.hdr?.let { hdr -> applyHdr(cc, hdr) }
+            // A 10-bit HEVC spec asks for Main10 (#274).
+            impliedProfileOption(spec)?.let { (k, v) -> check0(ffkmp_codecctx_set_opt(cc, k, v), "encoder profile") }
             spec.options.forEach { (k, v) -> check0(ffkmp_codecctx_set_opt(cc, k, v), "av_opt_set ('$k')") }
             deviceFormat?.let { format ->
                 check0(ffkmp_codecctx_use_videotoolbox_frames(cc, pixelFormatToAv(format)), "encoder hardware frames")

@@ -107,6 +107,10 @@ hardware encoder always has one.
 - On Android, VP8, VP9 and AV1 encode only with MediaCodec (`vp8_mediacodec`, `vp9_mediacodec`,
   `av1_mediacodec`), on a device whose hardware has that encoder. The iPhone, the Apple TV and the
   web have no VP9 or AV1 encoder, and the desktop has no AV1 encoder.
+- On Android, `hevc_mediacodec` also takes 10-bit P010 pictures from main memory, asks for the
+  Main10 profile by itself, and gets the HDR static metadata of the source as `hdr-static-info`.
+  The device encoder must list Main10 and P010 input (Android 13), or the encode stops with
+  `FFmpegError.EncoderProfileUnsupported` before it writes anything. Built, not run.
 - No software H.264 or HEVC encoder is linked. x264 and x265 are GPL. OpenH264 is BSD, but Cisco
   pays the H.264 patent royalties only for the binary that Cisco itself distributes. H.264 and HEVC
   encoding come from VideoToolbox and MediaCodec.
@@ -122,7 +126,7 @@ and has not decoded anything yet.
 | --- | --- | --- |
 | macOS, iOS, tvOS | VideoToolbox for H.264, HEVC and AV1. On macOS 11 and later, also VP9. | H.264 on macOS: the `macos-arm64` and `vendored-lgpl` jobs, and an M2 Mac at commit `8a68a55c` (2026-12-03). AV1 on the M2 Mac fell back to `libdav1d` at commit `a7618b79` (2026-12-04), because the M2 has no AV1 decoder. HEVC, VP9, AV1 in hardware, iOS and tvOS: built, not run. |
 | Windows | Direct3D 11 for H.264, HEVC, VP9, MPEG-2, VC-1 and WMV3. | Built, not run. |
-| Android | MediaCodec for H.264, HEVC, AV1, VP8, VP9, MPEG-2, MPEG-4, AAC, MP3, AMR-NB and AMR-WB | Built, not run. |
+| Android | MediaCodec for H.264, HEVC, AV1, VP8, VP9, MPEG-2, MPEG-4, AAC, MP3, AMR-NB and AMR-WB. A transcode decodes a source of more than 8 bits on the CPU. The decoder option `p010_output` asks a decoder that lists P010 for 10-bit pictures, from Android 13. | Built, not run. |
 | Linux | V4L2 M2M decoders for H.263, H.264, HEVC, MPEG-1, MPEG-2, MPEG-4, VC-1, VP8 and VP9, which you ask for by name, for example `DecoderId("h264_v4l2m2m")`. They need a board whose kernel has a V4L2 memory-to-memory decoder. Other Linux machines decode in software. | Built, not run. |
 
 AV1 reaches VideoToolbox or Direct3D 11 through a route of its own. Looked up by codec, AV1 answers

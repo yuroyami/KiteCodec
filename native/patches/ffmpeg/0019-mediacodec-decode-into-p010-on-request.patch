@@ -1,0 +1,309 @@
+Let the MediaCodec video decoders give P010 pictures in main memory on request.
+
+FFmpeg's MediaCodec decoders copy each picture into main memory in the colour format the decoder
+answers, and their table maps no 10-bit format. Since API 33, Android defines COLOR_FormatYUVP010
+(0x36): the nv12 layout with two bytes a sample, the ten bits in the high bits. A decoder that lists
+it gives 10-bit pictures in that format when the MediaFormat asks for it at configure.
+
+The decoders gain the option p010_output, off by default. When it is on, the decoder is not
+rendering to a surface, the device runs API 33 or later, and MediaCodecList says that the chosen
+decoder lists COLOR_FormatYUVP010 for the type, configure asks for it. Otherwise a warning names
+the reason and the decoder chooses its format as before. The new
+ff_AMediaCodecList_listsColorFormat reads the list through the Java MediaCodecList, as
+ff_AMediaCodecList_getCodecNameByType does, so it needs a Java VM.
+
+A decoder that answers COLOR_FormatYUVP010, asked or not, now gives AV_PIX_FMT_P010LE pictures.
+Before, it failed with "Output color format 0x36 is not supported". The copy is the semi-planar copy
+with two bytes a sample: the stride counts bytes and the crop counts samples.
+
+KiteFFmpeg keeps 10-bit sources on the software decoder by default. This patch is kept apart from
+0017 and 0018 so that it can be dropped alone if a phone check fails.
+
+Applied by BuildFFmpegTask before configure, after 0018. Refs yuroyami/KiteFFmpeg#274.
+
+--- a/libavcodec/mediacodec_sw_buffer.c
++++ b/libavcodec/mediacodec_sw_buffer.c
+@@ -175,8 +175,38 @@
+         }
+     }
+ }
++
++
++
++void ff_mediacodec_sw_buffer_copy_p010(AVCodecContext *avctx,
++                                       MediaCodecDecContext *s,
++                                       uint8_t *data,
++                                       size_t size,
++                                       FFAMediaCodecBufferInfo *info,
++                                       AVFrame *frame)
++{
++    int i, j;
++    uint8_t *src = NULL;
++
++    for (i = 0; i < 2; i++) {
++        int height = i == 0 ? avctx->height : (avctx->height + 1) / 2;
++        int width = FFALIGN(avctx->width, 2) * 2;
++        uint8_t *dst = frame->data[i];
+ 
++        /* The stride counts bytes; the crop counts samples of two bytes. */
++        src = data + info->offset;
++        if (i == 1)
++            src += s->slice_height * s->stride;
++        src += s->crop_top * s->stride;
++        src += s->crop_left * 2;
+ 
++        for (j = 0; j < height; j++) {
++            memcpy(dst, src, FFMIN(width, frame->linesize[i]));
++            src += s->stride;
++            dst += frame->linesize[i];
++        }
++    }
++}
+ 
+ void ff_mediacodec_sw_buffer_copy_yuv420_packed_semi_planar(AVCodecContext *avctx,
+                                                             MediaCodecDecContext *s,
+--- a/libavcodec/mediacodec_sw_buffer.h
++++ b/libavcodec/mediacodec_sw_buffer.h
+@@ -38,6 +38,14 @@
+                                                 FFAMediaCodecBufferInfo *info,
+                                                 AVFrame *frame);
+ 
++/* KiteFFmpeg: COLOR_FormatYUVP010, the semi-planar layout with two bytes a sample. */
++void ff_mediacodec_sw_buffer_copy_p010(AVCodecContext *avctx,
++                                       MediaCodecDecContext *s,
++                                       uint8_t *data,
++                                       size_t size,
++                                       FFAMediaCodecBufferInfo *info,
++                                       AVFrame *frame);
++
+ void ff_mediacodec_sw_buffer_copy_yuv420_semi_planar(AVCodecContext *avctx,
+                                                      MediaCodecDecContext *s,
+                                                      uint8_t *data,
+--- a/libavcodec/mediacodec_wrapper.c
++++ b/libavcodec/mediacodec_wrapper.c
+@@ -688,7 +688,128 @@
+ 
+     return name;
+ }
++
++/* KiteFFmpeg: 1 when the codec called name lists color_format for mime, 0 otherwise. */
++int ff_AMediaCodecList_listsColorFormat(const char *name, const char *mime, int color_format, void *log_ctx)
++{
++    int i, j, k;
++    int codec_count;
++    int listed = 0;
++    char *info_name = NULL;
++    char *supported_type = NULL;
++
++    JNIEnv *env = NULL;
++    struct JNIAMediaCodecListFields jfields = { 0 };
++
++    jobject codec_name = NULL;
++    jobject info = NULL;
++    jobject type = NULL;
++    jobjectArray types = NULL;
++    jobject capabilities = NULL;
++    jintArray color_formats = NULL;
++    jint *formats = NULL;
++
++    JNI_GET_ENV_OR_RETURN(env, log_ctx, 0);
++
++    if (ff_jni_init_jfields(env, &jfields, jni_amediacodeclist_mapping, 0, log_ctx) < 0)
++        goto done;
++
++    codec_count = (*env)->CallStaticIntMethod(env, jfields.mediacodec_list_class, jfields.get_codec_count_id);
++    if (ff_jni_exception_check(env, 1, log_ctx) < 0)
++        goto done;
++
++    for (i = 0; i < codec_count && !listed; i++) {
++        int type_count;
+ 
++        info = (*env)->CallStaticObjectMethod(env, jfields.mediacodec_list_class, jfields.get_codec_info_at_id, i);
++        if (ff_jni_exception_check(env, 1, log_ctx) < 0)
++            goto done;
++
++        codec_name = (*env)->CallObjectMethod(env, info, jfields.get_name_id);
++        if (ff_jni_exception_check(env, 1, log_ctx) < 0)
++            goto done;
++        info_name = ff_jni_jstring_to_utf_chars(env, codec_name, log_ctx);
++        if (!info_name)
++            goto done;
++        (*env)->DeleteLocalRef(env, codec_name);
++        codec_name = NULL;
++
++        if (strcmp(info_name, name))
++            goto next_info;
++
++        types = (*env)->CallObjectMethod(env, info, jfields.get_supported_types_id);
++        if (ff_jni_exception_check(env, 1, log_ctx) < 0)
++            goto done;
++
++        type_count = (*env)->GetArrayLength(env, types);
++        for (j = 0; j < type_count && !listed; j++) {
++            int format_count;
++
++            type = (*env)->GetObjectArrayElement(env, types, j);
++            if (ff_jni_exception_check(env, 1, log_ctx) < 0)
++                goto done;
++            supported_type = ff_jni_jstring_to_utf_chars(env, type, log_ctx);
++            if (!supported_type)
++                goto done;
++
++            if (!av_strcasecmp(supported_type, mime)) {
++                capabilities = (*env)->CallObjectMethod(env, info, jfields.get_codec_capabilities_id, type);
++                if (ff_jni_exception_check(env, 1, log_ctx) < 0)
++                    goto done;
++                color_formats = (*env)->GetObjectField(env, capabilities, jfields.color_formats_id);
++                if (ff_jni_exception_check(env, 1, log_ctx) < 0)
++                    goto done;
++                if (color_formats) {
++                    format_count = (*env)->GetArrayLength(env, color_formats);
++                    formats = (*env)->GetIntArrayElements(env, color_formats, NULL);
++                    if (!formats)
++                        goto done;
++                    for (k = 0; k < format_count; k++) {
++                        if (formats[k] == color_format) {
++                            listed = 1;
++                            break;
++                        }
++                    }
++                    (*env)->ReleaseIntArrayElements(env, color_formats, formats, JNI_ABORT);
++                    formats = NULL;
++                }
++                (*env)->DeleteLocalRef(env, color_formats);
++                color_formats = NULL;
++                (*env)->DeleteLocalRef(env, capabilities);
++                capabilities = NULL;
++            }
++
++            (*env)->DeleteLocalRef(env, type);
++            type = NULL;
++            av_freep(&supported_type);
++        }
++        (*env)->DeleteLocalRef(env, types);
++        types = NULL;
++
++next_info:
++        (*env)->DeleteLocalRef(env, info);
++        info = NULL;
++        av_freep(&info_name);
++    }
++
++done:
++    if (formats)
++        (*env)->ReleaseIntArrayElements(env, color_formats, formats, JNI_ABORT);
++    (*env)->DeleteLocalRef(env, codec_name);
++    (*env)->DeleteLocalRef(env, info);
++    (*env)->DeleteLocalRef(env, type);
++    (*env)->DeleteLocalRef(env, types);
++    (*env)->DeleteLocalRef(env, capabilities);
++    (*env)->DeleteLocalRef(env, color_formats);
++
++    av_freep(&info_name);
++    av_freep(&supported_type);
++
++    ff_jni_reset_jfields(env, &jfields, jni_amediacodeclist_mapping, 0, log_ctx);
++
++    return listed;
++}
++
+ static FFAMediaFormat *mediaformat_jni_new(void)
+ {
+     JNIEnv *env = NULL;
+--- a/libavcodec/mediacodec_wrapper.h
++++ b/libavcodec/mediacodec_wrapper.h
+@@ -59,6 +59,9 @@
+ 
+ char *ff_AMediaCodecList_getCodecNameByType(const char *mime, int profile, int encoder, void *log_ctx);
+ 
++/* KiteFFmpeg: 1 when the codec called name lists color_format for mime. Needs a Java VM. */
++int ff_AMediaCodecList_listsColorFormat(const char *name, const char *mime, int color_format, void *log_ctx);
++
+ typedef struct FFAMediaFormat FFAMediaFormat;
+ struct FFAMediaFormat {
+     const AVClass *class;
+--- a/libavcodec/mediacodecdec.c
++++ b/libavcodec/mediacodecdec.c
+@@ -60,6 +60,8 @@
+     int use_ndk_codec;
+     // Ref. MediaFormat KEY_OPERATING_RATE
+     int operating_rate;
++    // KiteFFmpeg: ask for P010 output (API 33) when the decoder lists it
++    int p010_output;
+ } MediaCodecContext;
+ 
+ static av_cold int mediacodec_decode_close(AVCodecContext *avctx)
+@@ -452,6 +454,7 @@
+ 
+     s->ctx->delay_flush = s->delay_flush;
+     s->ctx->use_ndk_codec = s->use_ndk_codec;
++    s->ctx->p010_output = s->p010_output;
+ 
+     if ((ret = ff_mediacodec_dec_init(avctx, s->ctx, codec_mime, format)) < 0) {
+         s->ctx = NULL;
+@@ -602,6 +605,8 @@
+                    OFFSET(use_ndk_codec), AV_OPT_TYPE_BOOL, {.i64 = -1}, -1, 1, VD },
+     { "operating_rate", "The desired operating rate that the codec will need to operate at, zero for unspecified",
+             OFFSET(operating_rate), AV_OPT_TYPE_INT, {.i64 = 0}, 0, INT_MAX, VD },
++    { "p010_output", "Ask for P010 pictures in main memory (API 33) when the decoder lists them",
++            OFFSET(p010_output), AV_OPT_TYPE_BOOL, {.i64 = 0}, 0, 1, VD },
+     { NULL }
+ };
+ 
+--- a/libavcodec/mediacodecdec_common.c
++++ b/libavcodec/mediacodecdec_common.c
+@@ -192,6 +192,7 @@
+     COLOR_FormatYUV420Planar                              = 0x13,
+     COLOR_FormatYUV420SemiPlanar                          = 0x15,
+     COLOR_FormatYCbYCr                                    = 0x19,
++    COLOR_FormatYUVP010                                   = 0x36,
+     COLOR_FormatAndroidOpaque                             = 0x7F000789,
+     COLOR_QCOM_FormatYUV420SemiPlanar                     = 0x7fa30c00,
+     COLOR_QCOM_FormatYUV420SemiPlanar32m                  = 0x7fa30c04,
+@@ -209,6 +210,7 @@
+ 
+     { COLOR_FormatYUV420Planar,                              AV_PIX_FMT_YUV420P },
+     { COLOR_FormatYUV420SemiPlanar,                          AV_PIX_FMT_NV12    },
++    { COLOR_FormatYUVP010,                                   AV_PIX_FMT_P010LE  },
+     { COLOR_QCOM_FormatYUV420SemiPlanar,                     AV_PIX_FMT_NV12    },
+     { COLOR_QCOM_FormatYUV420SemiPlanar32m,                  AV_PIX_FMT_NV12    },
+     { COLOR_QCOM_FormatYUV420PackedSemiPlanar64x32Tile2m8ka, AV_PIX_FMT_NV12    },
+@@ -497,6 +499,9 @@
+     case COLOR_TI_FormatYUV420PackedSemiPlanar:
+     case COLOR_TI_FormatYUV420PackedSemiPlanarInterlaced:
+         ff_mediacodec_sw_buffer_copy_yuv420_packed_semi_planar(avctx, s, data, size, info, frame);
++        break;
++    case COLOR_FormatYUVP010:
++        ff_mediacodec_sw_buffer_copy_p010(avctx, s, data, size, info, frame);
+         break;
+     case COLOR_QCOM_FormatYUV420PackedSemiPlanar64x32Tile2m8ka:
+         ff_mediacodec_sw_buffer_copy_yuv420_packed_semi_planar_64x32Tile2m8ka(avctx, s, data, size, info, frame);
+@@ -860,6 +865,17 @@
+         av_assert0(0);
+     if (ret < 0)
+         goto fail;
++
++    /* KiteFFmpeg: P010 output on request, and only from a decoder that lists it (API 33). */
++    if (s->p010_output && avctx->codec_type == AVMEDIA_TYPE_VIDEO && !s->surface) {
++        if (ff_Build_SDK_INT(avctx) < 33)
++            av_log(avctx, AV_LOG_WARNING, "P010 output needs API 33, so the decoder chooses its format\n");
++        else if (!s->codec_name || !ff_AMediaCodecList_listsColorFormat(s->codec_name, mime, COLOR_FormatYUVP010, avctx))
++            av_log(avctx, AV_LOG_WARNING, "%s lists no P010 output, so it chooses its format\n",
++                   s->codec_name ? s->codec_name : mime);
++        else
++            ff_AMediaFormat_setInt32(format, "color-format", COLOR_FormatYUVP010);
++    }
+ 
+     status = ff_AMediaCodec_configure(s->codec, format, s->surface, NULL, 0);
+     if (status < 0) {
+--- a/libavcodec/mediacodecdec_common.h
++++ b/libavcodec/mediacodecdec_common.h
+@@ -76,6 +76,8 @@
+     atomic_int serial;
+ 
+     bool use_ndk_codec;
++    /* KiteFFmpeg: ask for COLOR_FormatYUVP010 output when the decoder lists it */
++    bool p010_output;
+ } MediaCodecDecContext;
+ 
+ int ff_mediacodec_dec_init(AVCodecContext *avctx,
