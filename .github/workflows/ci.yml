@@ -18,7 +18,9 @@
 # FFmpeg and compiles the klib.
 #
 # Not covered (yet): no job runs the tests of iosArm64, iosSimulatorArm64, iosX64 or linuxArm64.
-# The ratchets job compiles their klibs for the public API check, which is a compile claim only. linuxArm64 needs an arm64 runner with Kotlin/Native host support.
+# The ratchets job compiles their klibs for the public API check, which is a compile claim only.
+# Kotlin/Native does not run on a Linux arm64 host, so the linuxArm64 tests cannot run on the arm64
+# runner. The linux-arm64 job runs the JVM tests there on the linux-arm64 JNI library instead (#291).
 name: CI
 
 on:
@@ -515,6 +517,28 @@ jobs:
           path: build/tasks/_kiteffmpeg_jniWindowsX64@kiteffmpeg-native/resources/kiteffmpeg-native/windows-x64/
           if-no-files-found: error
           retention-days: 3
+      # Kotlin/Native does not run on a Linux arm64 host, so the linux-arm64 JNI library is
+      # cross-linked here, from the prebuilt linux-arm64 tree, and the linux-arm64 job loads it in a
+      # JVM (#291).
+      - name: Link the Linux arm64 JNI library
+        run: |
+          set -euo pipefail
+          base="https://github.com/${{ github.repository }}/releases/download/${FFMPEG_ASSET_TAG}"
+          asset="ffmpeg-${FFMPEG_VERSION}-lgpl-linux-arm64.zip"
+          curl -fL --retry 3 -o "${asset}" "${base}/${asset}"
+          .github/scripts/check-prebuilt.sh "${asset}"
+          mkdir -p native-libs/lgpl/linux-arm64
+          unzip -q "${asset}" -d native-libs/lgpl/linux-arm64
+          ./scripts/check-tree-patches.sh native-libs/lgpl/linux-arm64
+          rm -f "${asset}"
+          ./kotlin task ':kiteffmpeg:jniLinuxArm64@kiteffmpeg-native'
+          test -f 'build/tasks/_kiteffmpeg_jniLinuxArm64@kiteffmpeg-native/resources/kiteffmpeg-native/linux-arm64/libkitecodec_jni.so'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-arm64-jni
+          path: build/tasks/_kiteffmpeg_jniLinuxArm64@kiteffmpeg-native/resources/kiteffmpeg-native/linux-arm64/
+          if-no-files-found: error
+          retention-days: 3
       - name: Link sample
         run: ./kotlin build -m kiteffmpeg-sample-linux -p linuxX64
       - name: End-to-end transcode
@@ -524,6 +548,55 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: reports-linux-x64
+          path: |
+            build/reports/**
+            build/test-results/**
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The linux-arm64 JNI library in a JVM on an arm64 runner, with the JNI boundary tests and the
+  # contract suite (#291). The Linux x64 job links the library, because Kotlin/Native does not run
+  # on a Linux arm64 host. For the same reason this job runs no linuxArm64 native tests, and the
+  # build here links no JNI library of its own: it fetches no FFmpeg tree, so the links skip.
+  linux-arm64:
+    name: Linux arm64 (JVM on the prebuilt linux-arm64 JNI library)
+    needs: linux-x64
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-linux-arm64-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-linux-arm64-
+      # The ffmpeg CLI makes the test media of the contract suite. It is not what gets linked.
+      - name: Install the ffmpeg CLI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-arm64-jni
+          path: linux-arm64-jni
+      - name: Check that the library is an arm64 library
+        run: |
+          uname -m
+          file linux-arm64-jni/libkitecodec_jni.so | tee /dev/stderr | grep -q 'ARM aarch64'
+      - name: JVM tests on the Linux arm64 JNI library
+        env:
+          LANG: C.UTF-8
+          LC_ALL: C.UTF-8
+        run: |
+          export JAVA_TOOL_OPTIONS="-Dkiteffmpeg.jni.path=${PWD}/linux-arm64-jni/libkitecodec_jni.so"
+          ./kotlin test -m kiteffmpeg -p jvm
+      - name: Upload build reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-linux-arm64
           path: |
             build/reports/**
             build/test-results/**
