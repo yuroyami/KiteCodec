@@ -32,7 +32,8 @@ scan_em_dashes() {
     # git grep reads the working copies of tracked files. Add new files to the index before the
     # final commit gate.
     local status
-    if git grep -n "$(printf '\342\200\224')"; then
+    # The toolchain writes the wrapper scripts kotlin and kotlin.bat and replaces them on update.
+    if git grep -n "$(printf '\342\200\224')" -- . ':(exclude)kotlin' ':(exclude)kotlin.bat'; then
         echo 'Em dash found in tracked source.' >&2
         return 1
     else
