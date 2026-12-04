@@ -221,7 +221,7 @@ Add a suite by adding `tests/test_<name>.c`. Both scripts pick it up.
 
 ## The suites
 
-The `tests/` directory holds 42 suites, and the header of each one says what it establishes. These
+The `tests/` directory holds 43 suites, and the header of each one says what it establishes. These
 cover the core contracts:
 
 | Suite | What it establishes |
@@ -240,6 +240,7 @@ cover the core contracts:
 | `test_handles.c` | The generation-tagged handle table, past the wrap its token layout implies, and its borrowed children. |
 | `test_jni_bridge.c` | The JNI units on paths no JVM test can reach, against a stand-in `jni.h`. |
 | `test_interrupt.c` | The caller-owned interrupt cell. |
+| `test_read_cut.c` | A cut read that a seek recovers from, a stop that wins over the cut, and a cut from a second thread. |
 | `test_output_io.c` | The output bridge that writes a container into application-owned bytes. |
 | `test_subtitle.c` | The subtitle decoder, on a Blu-ray file written byte by byte. |
 | `test_swr.c` | The resampler's refusals and sample counts. |

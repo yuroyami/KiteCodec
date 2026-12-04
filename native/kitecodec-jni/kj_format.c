@@ -299,6 +299,21 @@ JNIEXPORT void JNICALL kj_fmt_interrupt(JNIEnv *env, jclass cls, jlong token)
     if (ctx != NULL) ffkmp_fmt_interrupt(ctx);
 }
 
+/* The cut of the read cell (#284): callable from another thread, as kj_fmt_interrupt is. Answers 1
+   when the cell moved from READY to CUT. */
+JNIEXPORT jint JNICALL kj_fmt_cut(JNIEnv *env, jclass cls, jlong token)
+{
+    kc_fmt_ctx *ctx = (kc_fmt_ctx *)kj_handle_get(env, token, KJ_KIND_FMT_CTX);
+    (void)cls; return ctx ? (jint)ffkmp_fmt_cut(ctx) : 0;
+}
+
+/* The state of the read cell, from any thread. */
+JNIEXPORT jint JNICALL kj_fmt_read_state(JNIEnv *env, jclass cls, jlong token)
+{
+    kc_fmt_ctx *ctx = (kc_fmt_ctx *)kj_handle_get(env, token, KJ_KIND_FMT_CTX);
+    (void)cls; return ctx ? (jint)ffkmp_fmt_read_state(ctx) : KC_READ_STATE_STOP;
+}
+
 /* Returns the CLOSE result so the caller can fail a write that only failed at the very end, such
    as a full disk discovered while the final buffer was flushed. Zero when there was
    nothing to close, which is also what success looks like. */

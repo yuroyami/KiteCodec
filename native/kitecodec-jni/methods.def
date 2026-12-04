@@ -122,6 +122,8 @@ KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativeFmtProgramMetadata",
 KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativeFmtExportedBytes", "(JLjava/lang/String;)[B", kj_fmt_exported_bytes)
 KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativeFmtCloseInput",    "(J)V",                   kj_fmt_close_input)
 KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativeFmtInterrupt",     "(J)V",                   kj_fmt_interrupt)
+KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativeFmtCut",           "(J)I",                   kj_fmt_cut)
+KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativeFmtReadState",     "(J)I",                   kj_fmt_read_state)
 KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativeFmtFindStreamInfo","(J)I",                   kj_fmt_find_stream_info)
 KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativeFmtNbStreams",     "(J)I",                   kj_fmt_nb_streams)
 KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativeFmtStream",        "(JI)J",                  kj_fmt_stream)

@@ -294,6 +294,9 @@ internal external fun ffkmp_fmt_chapter_count(module: JsAny, a0: Int): Int
 @JsFun("(m, a0, a1, a2, a3, a4) => m._ffkmp_fmt_chapter_get(a0, a1, a2, a3, a4)")
 internal external fun ffkmp_fmt_chapter_get(module: JsAny, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int): Int
 
+@JsFun("(m, a0) => m._ffkmp_fmt_cut(a0)")
+internal external fun ffkmp_fmt_cut(module: JsAny, a0: Int): Int
+
 @JsFun("(m, a0) => m._ffkmp_fmt_duration_origin(a0)")
 internal external fun ffkmp_fmt_duration_origin(module: JsAny, a0: Int): Int
 
@@ -344,6 +347,9 @@ internal external fun ffkmp_fmt_read_pause(module: JsAny, a0: Int): Int
 
 @JsFun("(m, a0) => m._ffkmp_fmt_read_play(a0)")
 internal external fun ffkmp_fmt_read_play(module: JsAny, a0: Int): Int
+
+@JsFun("(m, a0) => m._ffkmp_fmt_read_state(a0)")
+internal external fun ffkmp_fmt_read_state(module: JsAny, a0: Int): Int
 
 @JsFun("(m, a0, a1, a2, a3, a4, a5) => m._ffkmp_fmt_seek_file(a0, a1, a2, a3, a4, a5)")
 internal external fun ffkmp_fmt_seek_file(module: JsAny, a0: Int, a1: Int, a2: Long, a3: Long, a4: Long, a5: Int): Int

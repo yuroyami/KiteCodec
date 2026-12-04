@@ -126,6 +126,8 @@ internal object Internals {
     private external fun nativeFmtExportedBytes(token: Long, name: String): ByteArray?
     private external fun nativeFmtCloseInput(token: Long)
     private external fun nativeFmtInterrupt(token: Long)
+    private external fun nativeFmtCut(token: Long): Int
+    private external fun nativeFmtReadState(token: Long): Int
     private external fun nativeFmtFindStreamInfo(token: Long): Int
     private external fun nativeFmtNbStreams(token: Long): Int
     private external fun nativeFmtStream(token: Long, index: Int): Long
@@ -511,6 +513,8 @@ internal object Internals {
     ) = checked { nativeFmtAddChapter(fmtToken, id, startMicros, endMicros, keys, values) }
     internal fun fmtCloseInputIo(token: Long) = checked { nativeFmtCloseInputIo(token) }
     internal fun fmtInterrupt(token: Long) = checked { nativeFmtInterrupt(token) }
+    internal fun fmtCut(token: Long): Boolean = checked { nativeFmtCut(token) } == 1
+    internal fun fmtReadState(token: Long): Int = checked { nativeFmtReadState(token) }
     internal fun fmtChapterCount(token: Long) = checked { nativeFmtChapterCount(token) }
     internal fun fmtChapterGet(token: Long, index: Int, outFields: LongArray) = checked { nativeFmtChapterGet(token, index, outFields) }
     internal fun fmtChapterMetadata(token: Long, index: Int) = nativeFmtChapterMetadata(token, index)

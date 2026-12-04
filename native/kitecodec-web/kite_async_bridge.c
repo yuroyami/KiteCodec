@@ -31,13 +31,15 @@ extern int  kite_async_open(const char *url, int *source, int64_t *size, int *se
 extern int  kite_async_open_range(const char *url, const int64_t *range, int *source, int64_t *size,
                                   int *seekable);
 extern void kite_async_close(int source);
-extern void kite_async_sleep(unsigned usec);
+/* Answers 0 after the wait, KC_READ_STATE_CUT when a cut ended it early and KC_READ_STATE_STOP when a
+ * stop did (#284). */
+extern int  kite_async_sleep(unsigned usec);
 
 /* Immediate imports. They only hand over what the suspending import before them already holds. */
 extern int  kite_async_tags(int source, kc_io_tags *tags);
 extern int  kite_async_location(int source, char *buf, int cap);
 
-#define KITE_ASYNC_BRIDGE_VERSION 2
+#define KITE_ASYNC_BRIDGE_VERSION 3
 
 /* The flags of ffkmp_async_open_input. */
 #define KITE_ASYNC_SEEKABLE 1
@@ -132,8 +134,12 @@ KC_API int ffkmp_async_seek_micros(kc_fmt_ctx *ctx, int stream_index, const int6
 
 /* The linker sends every av_usleep call here (--wrap=av_usleep). The one wait inside FFmpeg that
  * a web build reaches is the live HLS reader's, between two loads of a playlist that has not
- * grown. A single-threaded sleep would hold the page's only thread for that long. */
+ * grown. A single-threaded sleep would hold the page's only thread for that long. A cut or a stop
+ * ends the wait early, and the answer says which, as a byte-source bridge answers (#284). The HLS
+ * reader ignores it and polls the interrupt callback, which then reads the cell. */
 int __wrap_av_usleep(unsigned usec) {
-    kite_async_sleep(usec);
+    int ended = kite_async_sleep(usec);
+    if (ended == KC_READ_STATE_CUT) return AVERROR(EAGAIN);
+    if (ended == KC_READ_STATE_STOP) return AVERROR_EXIT;
     return 0;
 }

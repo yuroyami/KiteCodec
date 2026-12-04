@@ -887,6 +887,43 @@ KC_API void ffkmp_fmt_close_input_io(kc_fmt_ctx **ctx);
  * close. No-op on NULL and on a context this layer did not open. */
 KC_API void ffkmp_fmt_interrupt(kc_fmt_ctx *ctx);
 
+/* The read cell of an input context (#284). It holds one of three states, and every open of this
+ * layer gives its context one, the borrowed kc_interrupt included:
+ *
+ * KC_READ_STATE_READY: reads and seeks run.
+ * KC_READ_STATE_CUT: ffkmp_fmt_cut cut the read short. Every read answers KC_READ_CUT until a seek
+ *   succeeds. The seek entries move the cell back to READY first, clear the error and the end flag
+ *   that FFmpeg keeps in the input's AVIOContext, drop its buffer and move a seekable source back to
+ *   where the reader stands, flush the demuxer and then seek. A seek that fails moves the cell back
+ *   to CUT.
+ * KC_READ_STATE_STOP: ffkmp_fmt_interrupt or ffkmp_interrupt_raise stopped the context for good.
+ *   Every read and seek answers AVERROR_EXIT.
+ *
+ * FFmpeg's interrupt callback reads any state other than READY as a request to stop, so a URL
+ * protocol and the HLS reload wait return at once. The byte-source bridges answer AVERROR(EAGAIN) to
+ * FFmpeg while the cell is CUT and AVERROR_EXIT while it is STOP, also for a read that returned after
+ * the cell left READY, whose bytes are thrown away. The seek that clears the cut moves the caller's
+ * source back to where FFmpeg expects it, with seek_fn. */
+#define KC_READ_STATE_READY 0
+#define KC_READ_STATE_CUT   1
+#define KC_READ_STATE_STOP  2
+
+/* What a read or a seek answers when the cell was CUT, or left READY while it ran: FFERRTAG('K',
+ * 'C','U','T'), the same number on every platform, so a caller never compares errno numbers, which
+ * differ on the web. A read that finished after the cut, even one that worked, answers it too and
+ * hands out no packet. */
+#define KC_READ_CUT (-0x5455434B)
+
+/* Cuts the read or seek in flight on ctx short: moves the cell from READY to CUT. Answers 1 when it
+ * did, and 0 when the cell was already CUT or STOP, or ctx is NULL or was not opened here. Safe from
+ * any thread while ctx is live, under the same rule as ffkmp_fmt_interrupt. It never waits, and the
+ * caller's blocking read_fn is not woken by it: the caller wakes its own source. */
+KC_API int ffkmp_fmt_cut(kc_fmt_ctx *ctx);
+
+/* The state of ctx's cell: KC_READ_STATE_READY, _CUT or _STOP. KC_READ_STATE_STOP for NULL and for a
+ * context this layer did not open. Safe from any thread while ctx is live. */
+KC_API int ffkmp_fmt_read_state(kc_fmt_ctx *ctx);
+
 /* The opaque the caller gave ffkmp_fmt_open_input_io or ffkmp_fmt_open_input_io2, or NULL when
  * ctx is NULL, was not opened by either call, or the bridge marker is absent. Callers that park per-open state
  * behind opaque (the JNI adapter's callback refs) recover it here BEFORE the close frees

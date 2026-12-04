@@ -59,7 +59,7 @@ async function open(playlist, name) {
     // The fixture has no byte ranges, so the range is not checked here; it opens the whole file.
     openRange: (url, range, source, size, seekable) => parked(2, () => serve(url, source, size, seekable)),
     close: (source) => parked(1, () => { counts.closes++; sources.delete(source); }),
-    sleep: (usec) => { counts.sleeps++; return delay(usec / 1000); },
+    sleep: (usec) => { counts.sleeps++; return delay(usec / 1000).then(() => 0); },
     tags: () => 0,
     // Zero says the bytes came from the address that was asked for.
     location: () => 0,
@@ -123,7 +123,7 @@ async function open(playlist, name) {
 {
   const run = await open(fixture.playlist, 'media.m3u8');
   check(run.M.kiteAsyncStrategy === expected, `the module says it is ${run.M.kiteAsyncStrategy}, not ${expected}`);
-  check(run.M._ffkmp_async_bridge_version() === 2, `bridge version ${run.M._ffkmp_async_bridge_version()}`);
+  check(run.M._ffkmp_async_bridge_version() === 3, `bridge version ${run.M._ffkmp_async_bridge_version()}`);
   check(run.status === 0, `the open failed with ${run.status}`);
   check(await run.M.kiteAsyncCall('ffkmp_fmt_find_stream_info', [run.context]) === 0, 'find_stream_info failed');
   check(run.M._ffkmp_fmt_nb_streams(run.context) === 1, `${run.M._ffkmp_fmt_nb_streams(run.context)} streams`);

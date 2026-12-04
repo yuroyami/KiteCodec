@@ -19,18 +19,40 @@
 /* The one interrupt seam for every input open. The opaque is always a plain int
    cell; for the custom-AVIO open it lives inside the bridge and dies with it, for path opens
    it is its own allocation freed by the paired close. FFmpeg polls it at the top of every
-   blocking loop and returns AVERROR_EXIT once it reads nonzero. One-way by design: an
-   interrupted context is being abandoned, and clearing the flag mid-flight is how a
-   cancelled read resumes into freed state.
+   blocking loop and returns AVERROR_EXIT once it reads anything but READY.
 
-   A raise comes from any thread while FFmpeg polls on the one inside the open, so every cell
-   access is a relaxed atomic: a plain or volatile int there is a data race in C11 (#116). */
+   The cell holds KC_READ_STATE_READY, _CUT or _STOP (#284). STOP is one-way by design: an
+   interrupted context is being abandoned, and clearing it mid-flight is how a cancelled read
+   resumes into freed state. CUT is the one state that goes back, and only a seek entry moves it
+   back, on the thread that drives the context, after the read it cut has unwound.
+
+   A raise or a cut comes from any thread while FFmpeg polls on the one inside the open, so every
+   cell access is atomic: a plain or volatile int there is a data race in C11 (#116). */
+static int kc_cell_state(const int *cell) {
+    return __atomic_load_n(cell, __ATOMIC_SEQ_CST);
+}
+
 static int kc_cell_raised(const int *cell) {
-    return __atomic_load_n(cell, __ATOMIC_RELAXED);
+    return kc_cell_state(cell) != KC_READ_STATE_READY;
 }
 
 static void kc_cell_raise(int *cell) {
-    __atomic_store_n(cell, 1, __ATOMIC_RELAXED);
+    __atomic_store_n(cell, KC_READ_STATE_STOP, __ATOMIC_SEQ_CST);
+}
+
+/* Moves the cell from `from` to `to` and answers 1, or answers 0 when it held something else. */
+static int kc_cell_move(int *cell, int from, int to) {
+    return __atomic_compare_exchange_n(cell, &from, to, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+}
+
+/* What an entry point answers for a cell that is not READY. */
+static int kc_cell_answer(int state) {
+    return state == KC_READ_STATE_CUT ? KC_READ_CUT : AVERROR_EXIT;
+}
+
+/* What a bridge answers FFmpeg for a cell that is not READY. */
+static int kc_cell_io_answer(int state) {
+    return state == KC_READ_STATE_CUT ? AVERROR(EAGAIN) : AVERROR_EXIT;
 }
 
 static int kc_interrupt_check(void *opaque) {
@@ -70,14 +92,89 @@ static int kc_ctx_has_cell(const AVFormatContext *s) {
 /* Entry-point poll. FFmpeg itself only polls the seam inside find_stream_info and the URL
    protocol IO loop, so a fully buffered read never sees it; the fail-fast half of the
    contract is therefore checked HERE, at our own entry points. Every context this layer
-   opens carries an int cell as the opaque, so the read is safe by construction. */
-static int kc_ctx_interrupted(AVFormatContext *s) {
-    return kc_ctx_has_cell(s) && kc_cell_raised((const int *)s->interrupt_callback.opaque);
+   opens carries an int cell as the opaque, so the read is safe by construction. Answers the
+   cell's state, READY for a context without a cell. */
+static int kc_ctx_state(const AVFormatContext *s) {
+    return kc_ctx_has_cell(s) ? kc_cell_state((const int *)s->interrupt_callback.opaque) : KC_READ_STATE_READY;
 }
 
 KC_API void ffkmp_fmt_interrupt(AVFormatContext *ctx) {
     if (!kc_ctx_has_cell(ctx)) return;
     kc_cell_raise((int *)ctx->interrupt_callback.opaque);
+}
+
+KC_API int ffkmp_fmt_cut(AVFormatContext *ctx) {
+    if (!kc_ctx_has_cell(ctx)) return 0;
+    return kc_cell_move((int *)ctx->interrupt_callback.opaque, KC_READ_STATE_READY, KC_READ_STATE_CUT);
+}
+
+KC_API int ffkmp_fmt_read_state(AVFormatContext *ctx) {
+    if (!kc_ctx_has_cell(ctx)) return KC_READ_STATE_STOP;
+    return kc_cell_state((const int *)ctx->interrupt_callback.opaque);
+}
+
+/* Frees the packets a checked seek of the context read and still holds (#155); defined with it. */
+static void kc_held_drop(const AVFormatContext *ctx);
+
+/* The start of a seek entry under the read cell (#284). A CUT cell goes back to READY here, before
+   the seek reads anything. FFmpeg keeps the failure the cut caused in the input's AVIOContext and
+   answers it to every later read (aviobuf.c, fill_buffer and avio_read), and a URL protocol answers
+   AVERROR_EXIT once the interrupt callback fired, so the error and the end flag are cleared and the
+   demuxer's queues flushed. *was_cut says whether this seek cleared a cut. Answers 0, or the answer
+   for a STOP cell. */
+static int kc_seek_begin(AVFormatContext *ctx, int *was_cut) {
+    *was_cut = 0;
+    if (!kc_ctx_has_cell(ctx)) return 0;
+    int *cell = (int *)ctx->interrupt_callback.opaque;
+    if (kc_cell_state(cell) == KC_READ_STATE_STOP) return AVERROR_EXIT;
+    if (!kc_cell_move(cell, KC_READ_STATE_CUT, KC_READ_STATE_READY)) {
+        return kc_cell_state(cell) == KC_READ_STATE_STOP ? AVERROR_EXIT : 0;
+    }
+    *was_cut = 1;
+    AVIOContext *pb = ctx->pb;
+    if (pb) {
+        pb->error = 0;
+        pb->eof_reached = 0;
+        /* The read the cut threw away may have written into the buffer before it failed, over bytes
+           the buffer still counts as read: fill_buffer reuses the start of the buffer and moves its
+           ends only when the read works. So the buffer is dropped and the source moved to where the
+           reader stands, which also tells a custom input's bridge where its source must be. */
+        if ((pb->seekable & AVIO_SEEKABLE_NORMAL) && pb->seek && !pb->write_flag) {
+            int64_t at = avio_tell(pb);
+            if (at >= 0) {
+                pb->buf_ptr = pb->buf_end = pb->checksum_ptr = pb->buffer;
+                pb->pos = at;
+                int64_t moved = pb->seek(pb->opaque, at, SEEK_SET);
+                if (moved < 0) {
+                    /* The seek fails as a whole, and the cut stays. */
+                    kc_cell_move(cell, KC_READ_STATE_READY, KC_READ_STATE_CUT);
+                    *was_cut = 0;
+                    return kc_cell_state(cell) == KC_READ_STATE_STOP ? AVERROR_EXIT : (int)moved;
+                }
+            }
+        }
+    }
+    avformat_flush(ctx);
+    kc_held_drop(ctx);
+    return 0;
+}
+
+/* The end of a seek entry: a cell that left READY while the seek ran answers for it, and a seek
+   that failed after it cleared a cut moves the cell back to CUT. */
+static int kc_seek_end(AVFormatContext *ctx, int was_cut, int rc) {
+    if (!kc_ctx_has_cell(ctx)) return rc;
+    int *cell = (int *)ctx->interrupt_callback.opaque;
+    int state = kc_cell_state(cell);
+    if (state != KC_READ_STATE_READY) {
+        kc_held_drop(ctx);
+        return kc_cell_answer(state);
+    }
+    if (rc < 0 && was_cut) {
+        kc_cell_move(cell, KC_READ_STATE_READY, KC_READ_STATE_CUT);
+        state = kc_cell_state(cell);
+        if (state == KC_READ_STATE_STOP) return AVERROR_EXIT;
+    }
+    return rc;
 }
 
 /* Installs the interrupt poll on c: over the caller's cell when there is one, else over
@@ -650,19 +747,23 @@ static int kc_seek_keyframe(AVFormatContext *ctx, int si, int windowed, int64_t 
             }
         }
         if (rc < 0) return kc_seek_once(ctx, si, windowed, floor, target, flags);
-        if (kc_ctx_interrupted(ctx)) return AVERROR_EXIT;
+        if (kc_ctx_state(ctx) != KC_READ_STATE_READY) return kc_cell_answer(kc_ctx_state(ctx));
     }
 }
 
 KC_API int  ffkmp_fmt_seek_micros(AVFormatContext *ctx, int stream_index, int64_t micros) {
-    if (kc_ctx_interrupted(ctx)) return AVERROR_EXIT;
+    if (kc_ctx_state(ctx) == KC_READ_STATE_STOP) return AVERROR_EXIT;
     if (!ctx) return AVERROR(EINVAL);
     /* An index at or past nb_streams used to index ctx->streams[]
      * unchecked, reproduced as signal 11 through this exported entry point. -1 keeps its
      * documented meaning, any stream; every other out of range index is refused. */
     if (stream_index < -1 || (stream_index >= 0 && (unsigned)stream_index >= ctx->nb_streams)) return AVERROR(EINVAL);
+    int was_cut;
+    int rc = kc_seek_begin(ctx, &was_cut);
+    if (rc < 0) return rc;
     int64_t target = stream_index < 0 ? micros : av_rescale_q(micros, AV_TIME_BASE_Q, ctx->streams[stream_index]->time_base);
-    return kc_seek_keyframe(ctx, stream_index, 0, INT64_MIN, target, AVSEEK_FLAG_BACKWARD);
+    rc = kc_seek_keyframe(ctx, stream_index, 0, INT64_MIN, target, AVSEEK_FLAG_BACKWARD);
+    return kc_seek_end(ctx, was_cut, rc);
 }
 
 /* av_read_pause and av_read_play answer AVERROR(ENOSYS) for an input with no notion of pausing,
@@ -720,29 +821,45 @@ static int kc_seek_bytes(AVFormatContext *ctx, int stream_index,
 KC_API int ffkmp_fmt_seek_file(AVFormatContext *ctx, int stream_index,
                                      int64_t min_ts, int64_t ts, int64_t max_ts, int flags) {
     if (!ctx) return AVERROR(EINVAL);
-    if (kc_ctx_interrupted(ctx)) return AVERROR_EXIT;
+    if (kc_ctx_state(ctx) == KC_READ_STATE_STOP) return AVERROR_EXIT;
     if (stream_index < -1 || (stream_index >= 0 && (unsigned)stream_index >= ctx->nb_streams)) return AVERROR(EINVAL);
-    if (max_ts == ts && min_ts <= ts && !(flags & (AVSEEK_FLAG_BYTE | AVSEEK_FLAG_ANY | AVSEEK_FLAG_FRAME)))
-        return kc_seek_keyframe(ctx, stream_index, 1, min_ts, ts, flags);
-    kc_held_drop(ctx);
-    if (flags & AVSEEK_FLAG_BYTE) return kc_seek_bytes(ctx, stream_index, min_ts, ts, max_ts, flags);
-    return avformat_seek_file(ctx, stream_index, min_ts, ts, max_ts, flags);
+    int was_cut;
+    int rc = kc_seek_begin(ctx, &was_cut);
+    if (rc < 0) return rc;
+    if (max_ts == ts && min_ts <= ts && !(flags & (AVSEEK_FLAG_BYTE | AVSEEK_FLAG_ANY | AVSEEK_FLAG_FRAME))) {
+        rc = kc_seek_keyframe(ctx, stream_index, 1, min_ts, ts, flags);
+    } else {
+        kc_held_drop(ctx);
+        rc = (flags & AVSEEK_FLAG_BYTE) ? kc_seek_bytes(ctx, stream_index, min_ts, ts, max_ts, flags)
+                                        : avformat_seek_file(ctx, stream_index, min_ts, ts, max_ts, flags);
+    }
+    return kc_seek_end(ctx, was_cut, rc);
 }
 
 /* Hands out what a checked seek read first, then reads on, passing over the packets of streams
    turned off. Some demuxers still hand those out, MPEG-TS among them for a packet it began while
    the stream was on, which a seek's look can make it do. */
 KC_API int  ffkmp_fmt_read_frame(AVFormatContext *c, AVPacket *p) {
-    if (kc_ctx_interrupted(c)) return AVERROR_EXIT;
+    int state = kc_ctx_state(c);
+    if (state != KC_READ_STATE_READY) return kc_cell_answer(state);
     if (!c || !p) return AVERROR(EINVAL);
     int rc = kc_held_take(c, p);
-    if (rc) return rc < 0 ? rc : 0;
-    for (;;) {
-        rc = av_read_frame(c, p);
-        if (rc < 0 || kc_stream_on(c, (unsigned)p->stream_index)) return rc;
-        av_packet_unref(p);
-        if (kc_ctx_interrupted(c)) return AVERROR_EXIT;
+    if (rc == 0) {
+        for (;;) {
+            rc = av_read_frame(c, p);
+            if (rc < 0 || kc_stream_on(c, (unsigned)p->stream_index)) break;
+            av_packet_unref(p);
+            if ((state = kc_ctx_state(c)) != KC_READ_STATE_READY) return kc_cell_answer(state);
+        }
+    } else if (rc > 0) {
+        rc = 0;
     }
+    /* A read that finished after the cell left READY is thrown away, even one that worked (#284). */
+    if ((state = kc_ctx_state(c)) != KC_READ_STATE_READY) {
+        av_packet_unref(p);
+        return kc_cell_answer(state);
+    }
+    return rc;
 }
 
 KC_API int64_t       ffkmp_fmt_duration(AVFormatContext *c)   { return c ? c->duration : 0; }
@@ -1046,13 +1163,19 @@ static const AVClass kc_io_context_class = {
 
 /* One caller read on FFmpeg's read_packet contract: >0 bytes, AVERROR_EOF at end, never 0
    since n7. The caller contract (KC_IO_EOF / KC_IO_ERR) maps here so the Kotlin side never
-   needs an FFmpeg constant. */
-static int kc_io_read_through(kc_io_read_fn read_fn, void *source, const int *cell,
-                              uint8_t *buf, int len) {
+   needs an FFmpeg constant.
+
+   A read that returned after a cut or a stop is thrown away, bytes and all, and moved the caller's
+   source past where FFmpeg stands. The seek entry that clears the cut moves the source back
+   (kc_seek_begin), so nothing here keeps the place (#284). */
+static int kc_io_read_through(kc_io_read_fn read_fn, void *source, const int *cell, uint8_t *buf, int len) {
     /* FFmpeg's own poll sites never see a custom AVIO, so an interrupted long scan
        is broken here, between caller reads, which is exactly where a network stall spins. */
-    if (kc_cell_raised(cell)) return AVERROR_EXIT;
+    int state = kc_cell_state(cell);
+    if (state != KC_READ_STATE_READY) return kc_cell_io_answer(state);
     int r = read_fn(source, buf, len);
+    state = kc_cell_state(cell);
+    if (state != KC_READ_STATE_READY) return kc_cell_io_answer(state);
     /* FFmpeg's buffer holds len bytes, so a larger count is refused. */
     if (r > len) return AVERROR(EIO);
     if (r > 0) return r;
@@ -1062,7 +1185,8 @@ static int kc_io_read_through(kc_io_read_fn read_fn, void *source, const int *ce
 
 static int64_t kc_io_seek_through(kc_io_seek_fn seek_fn, void *source, const int *cell,
                                   int64_t size, int64_t offset, int whence) {
-    if (kc_cell_raised(cell)) return AVERROR_EXIT;
+    int state = kc_cell_state(cell);
+    if (state != KC_READ_STATE_READY) return kc_cell_io_answer(state);
     if (whence & AVSEEK_SIZE) {
         /* Asked each time, as FFmpeg's file reader asks the file, so a source that grows answers
            what it holds now (#177). One that cannot answer keeps the size it gave at open. */
@@ -1073,6 +1197,8 @@ static int64_t kc_io_seek_through(kc_io_seek_fn seek_fn, void *source, const int
     whence &= ~AVSEEK_FORCE;
     if (!seek_fn) return AVERROR(ENOSYS);
     int64_t r = seek_fn(source, offset, whence);
+    state = kc_cell_state(cell);
+    if (state != KC_READ_STATE_READY) return kc_cell_io_answer(state);
     return r < 0 ? AVERROR(EIO) : r;
 }
 
@@ -1127,7 +1253,8 @@ struct kc_io_nested {
     int           plain_len;
     int           ended;        /* the source has no more bytes */
     int64_t       left;         /* bytes of the asked range still to read; -1 for no end (#237) */
-    int           broken;       /* the final block's padding was invalid; every read fails */
+    int           broken;       /* the final block's padding was invalid, or a cut lost the cipher
+                                   stream; every read fails */
     char         *location;     /* where the bytes came from, owned; NULL for the URL asked for */
 };
 
@@ -1170,7 +1297,8 @@ static int kc_io_crypt_read(void *opaque, uint8_t *buf, int len) {
     kc_io_bridge *p = n->parent;
     if (n->broken) return AVERROR_INVALIDDATA;
     while (n->plain_pos == n->plain_len) {
-        if (kc_cell_raised(p->cell)) return AVERROR_EXIT;
+        int state = kc_cell_state(p->cell);
+        if (state != KC_READ_STATE_READY) return kc_cell_io_answer(state);
         while (!n->ended && n->cipher_len < 2 * KC_AES_BLOCK) {
             /* A byte range ends the stream where it ends, so that its own padding is the one
                stripped, not the file's (#237). */
@@ -1181,6 +1309,14 @@ static int kc_io_crypt_read(void *opaque, uint8_t *buf, int len) {
             int room = KC_CRYPT_BUFFER - n->cipher_len;
             if (n->left > 0 && room > n->left) room = (int)n->left;
             int r = p->opener.read_fn(n->source, n->cipher + n->cipher_len, room);
+            state = kc_cell_state(p->cell);
+            if (state != KC_READ_STATE_READY) {
+                /* The block chain cannot go on from a read that was thrown away. The HLS reader
+                   opens the segment again after the seek that clears the cut (#284). */
+                n->broken = 1;
+                n->plain_pos = n->plain_len = 0;
+                return kc_cell_io_answer(state);
+            }
             if (r > room) return AVERROR(EIO);
             if (r > 0) {
                 n->cipher_len += r;
@@ -1385,7 +1521,8 @@ static int kc_io_open_nested(AVFormatContext *s, AVIOContext **pb, const char *u
     if (!pb || !url || !p || p->magic != KC_IO_BRIDGE_MAGIC || !p->opener.open_fn)
         return AVERROR(EINVAL);
     *pb = NULL;
-    if (kc_cell_raised(p->cell)) return AVERROR_EXIT;
+    int state = kc_cell_state(p->cell);
+    if (state != KC_READ_STATE_READY) return kc_cell_io_answer(state);
     /* A data: URL carries its bytes inline, and FFmpeg's data protocol reads them. */
     if (av_strstart(url, "data:", NULL)) return p->default_io_open(s, pb, url, flags, options);
     if (flags & AVIO_FLAG_WRITE) return AVERROR(EACCES);
@@ -1414,6 +1551,12 @@ static int kc_io_open_nested(AVFormatContext *s, AVIOContext **pb, const char *u
         ? p->opener.open_range_fn(p->opener.opaque, inner, range_start,
                                   range_end >= 0 ? range_end - range_start : -1, &source, &size, &seekable)
         : p->opener.open_fn(p->opener.opaque, inner, &source, &size, &seekable);
+    /* An open that returned after a cut or a stop is thrown away, as a read is (#284). */
+    state = kc_cell_state(p->cell);
+    if (state != KC_READ_STATE_READY) {
+        if (rc == 0 && source) p->opener.close_fn(p->opener.opaque, source);
+        return kc_cell_io_answer(state);
+    }
     if (rc == KC_IO_REFUSED) return AVERROR(EACCES);
     if (rc < 0 || !source) return AVERROR(EIO);
 

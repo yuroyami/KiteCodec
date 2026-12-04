@@ -237,7 +237,7 @@ public object KiteFFmpegWeb {
     }
 
     /** The version of the asynchronous bridge this library reads. */
-    private const val ASYNC_BRIDGE_VERSION = 2
+    private const val ASYNC_BRIDGE_VERSION = 3
     private const val STRATEGY_JSPI = "jspi"
     private const val STRATEGY_ASYNCIFY = "asyncify"
 
