@@ -22,7 +22,8 @@ if [ ! -f "$dir/source.properties" ]; then
     # The beta channel (1) also lists every stable NDK. A beta NDK, as NDK 31 is, is in no other channel.
     { yes || true; } | "$sdkmanager" --channel=1 --install "ndk;$version" >&2
 fi
-if ! grep -q "^Pkg.Revision *= *$version\$" "$dir/source.properties"; then
+# A beta or release candidate NDK writes its revision with a suffix, as in 31.0.16996043-beta1.
+if ! grep -Eq "^Pkg.Revision *= *${version//./\\.}(-(beta|rc)[0-9]+)?\$" "$dir/source.properties"; then
     echo "pinned-ndk.sh: $dir is not NDK $version" >&2
     exit 1
 fi
