@@ -50,8 +50,12 @@ jobs:
       matrix:
         target:
           - macos-arm64
+          - macos-x64
           - ios-arm64
           - ios-simulator-arm64
+          - ios-x64
+          - tvos-arm64
+          - tvos-simulator-arm64
           - android-arm64
           - android-arm32
           - android-x64
@@ -61,8 +65,12 @@ jobs:
           - wasm32
         include:
           - { target: macos-arm64,          task: MacosArm64 }
+          - { target: macos-x64,            task: MacosX64 }
           - { target: ios-arm64,            task: IosArm64 }
           - { target: ios-simulator-arm64,  task: IosSimulatorArm64 }
+          - { target: ios-x64,              task: IosX64 }
+          - { target: tvos-arm64,           task: TvosArm64 }
+          - { target: tvos-simulator-arm64, task: TvosSimulatorArm64 }
           - { target: android-arm64,        task: AndroidArm64 }
           - { target: android-arm32,        task: AndroidArm32 }
           - { target: android-x64,          task: AndroidX64 }

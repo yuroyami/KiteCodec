@@ -321,11 +321,8 @@ open class BuildAssChainTask : BuildStep() {
                 "STRIP" to bin.resolve("llvm-strip").absolutePath,
             )
         }
-        TargetTriple.IosArm64, TargetTriple.IosSimulatorArm64 -> {
-            val sdkName = if (target == TargetTriple.IosArm64) "iphoneos" else "iphonesimulator"
-            val minFlag = if (target == TargetTriple.IosArm64) "-mios-version-min=${BuildFFmpegTask.IOS_DEPLOYMENT_TARGET}" else "-mios-simulator-version-min=${BuildFFmpegTask.IOS_DEPLOYMENT_TARGET}"
-            val sdk = xcrunSdkPath(sdkName)
-            val flags = "-arch arm64 -isysroot $sdk $minFlag"
+        in APPLE_CROSS_TARGETS -> {
+            val flags = appleFlags(target).joinToString(" ")
             mapOf(
                 "CC" to "clang $flags",
                 "CXX" to "clang++ $flags",
@@ -371,7 +368,9 @@ open class BuildAssChainTask : BuildStep() {
         TargetTriple.AndroidArm64 -> "aarch64-linux-android"
         TargetTriple.AndroidArm32 -> "arm-linux-androideabi"
         TargetTriple.AndroidX64 -> "x86_64-linux-android"
-        TargetTriple.IosArm64, TargetTriple.IosSimulatorArm64 -> "arm64-apple-darwin"
+        TargetTriple.IosArm64, TargetTriple.IosSimulatorArm64, TargetTriple.TvosArm64, TargetTriple.TvosSimulatorArm64 ->
+            "arm64-apple-darwin"
+        TargetTriple.IosX64, TargetTriple.MacosX64 -> "x86_64-apple-darwin"
         TargetTriple.LinuxX64 -> "x86_64-unknown-linux-gnu"
         TargetTriple.LinuxArm64 -> "aarch64-unknown-linux-gnu"
         TargetTriple.MingwX64 -> "x86_64-w64-mingw32"
@@ -407,10 +406,9 @@ open class BuildAssChainTask : BuildStep() {
                 endian = 'little'
                 """.trimIndent()
             }
-            TargetTriple.IosArm64, TargetTriple.IosSimulatorArm64 -> {
-                val sdkName = if (target == TargetTriple.IosArm64) "iphoneos" else "iphonesimulator"
-                val minFlag = if (target == TargetTriple.IosArm64) "-mios-version-min=${BuildFFmpegTask.IOS_DEPLOYMENT_TARGET}" else "-mios-simulator-version-min=${BuildFFmpegTask.IOS_DEPLOYMENT_TARGET}"
-                val sdk = xcrunSdkPath(sdkName)
+            in APPLE_CROSS_TARGETS -> {
+                val args = appleFlags(target).joinToString { "'$it'" }
+                val cpuFamily = if (target == TargetTriple.IosX64 || target == TargetTriple.MacosX64) "x86_64" else "aarch64"
                 """
                 [binaries]
                 c = 'clang'
@@ -420,15 +418,15 @@ open class BuildAssChainTask : BuildStep() {
                 pkg-config = 'pkg-config'
 
                 [built-in options]
-                c_args = ['-arch', 'arm64', '-isysroot', '$sdk', '$minFlag']
-                c_link_args = ['-arch', 'arm64', '-isysroot', '$sdk', '$minFlag']
-                cpp_args = ['-arch', 'arm64', '-isysroot', '$sdk', '$minFlag']
-                cpp_link_args = ['-arch', 'arm64', '-isysroot', '$sdk', '$minFlag']
+                c_args = [$args]
+                c_link_args = [$args]
+                cpp_args = [$args]
+                cpp_link_args = [$args]
 
                 [host_machine]
                 system = 'darwin'
-                cpu_family = 'aarch64'
-                cpu = 'aarch64'
+                cpu_family = '$cpuFamily'
+                cpu = '$cpuFamily'
                 endian = 'little'
                 """.trimIndent()
             }
@@ -486,6 +484,26 @@ ${windres?.let { "                windres = '$it'\n" } ?: ""}
         return file
     }
 
+    /**
+     * The compile and link flags of an Apple cross target: the architecture, and on iOS and tvOS the
+     * SDK and the deployment floor. The Intel Mac takes its floor from the environment, as the
+     * Apple silicon host build does.
+     */
+    private fun appleFlags(target: TargetTriple): List<String> {
+        val ios = BuildFFmpegTask.IOS_DEPLOYMENT_TARGET
+        val tvos = BuildFFmpegTask.TVOS_DEPLOYMENT_TARGET
+        val (sdkName, minFlag) = when (target) {
+            TargetTriple.MacosX64 -> return listOf("-arch", "x86_64")
+            TargetTriple.IosArm64 -> "iphoneos" to "-mios-version-min=$ios"
+            TargetTriple.IosSimulatorArm64, TargetTriple.IosX64 -> "iphonesimulator" to "-mios-simulator-version-min=$ios"
+            TargetTriple.TvosArm64 -> "appletvos" to "-mtvos-version-min=$tvos"
+            TargetTriple.TvosSimulatorArm64 -> "appletvsimulator" to "-mtvos-simulator-version-min=$tvos"
+            else -> throw BuildFailure("$target is not an Apple cross target.")
+        }
+        val arch = if (target == TargetTriple.IosX64) "x86_64" else "arm64"
+        return listOf("-arch", arch, "-isysroot", xcrunSdkPath(sdkName), minFlag)
+    }
+
     private fun ndkToolchainBin(): File {
         val fromEnv = sequenceOf("ANDROID_NDK_HOME", "ANDROID_NDK_ROOT", "ANDROID_NDK_LATEST_HOME")
             .mapNotNull { System.getenv(it) }
@@ -541,10 +559,18 @@ ${windres?.let { "                windres = '$it'\n" } ?: ""}
          * with emscripten into the same deps layout.
          */
         val SUPPORTED_TARGETS: Set<TargetTriple> = setOf(
-            TargetTriple.MacosArm64,
+            TargetTriple.MacosArm64, TargetTriple.MacosX64,
             TargetTriple.AndroidArm64, TargetTriple.AndroidArm32, TargetTriple.AndroidX64,
-            TargetTriple.IosArm64, TargetTriple.IosSimulatorArm64,
+            TargetTriple.IosArm64, TargetTriple.IosSimulatorArm64, TargetTriple.IosX64,
+            TargetTriple.TvosArm64, TargetTriple.TvosSimulatorArm64,
             TargetTriple.LinuxX64, TargetTriple.LinuxArm64, TargetTriple.MingwX64,
+        )
+
+        /** The Apple targets that this arm64 Mac cross-builds the chain for, with Apple's clang (#285). */
+        private val APPLE_CROSS_TARGETS: Set<TargetTriple> = setOf(
+            TargetTriple.MacosX64,
+            TargetTriple.IosArm64, TargetTriple.IosSimulatorArm64, TargetTriple.IosX64,
+            TargetTriple.TvosArm64, TargetTriple.TvosSimulatorArm64,
         )
 
         /** Where under the install's `lib/kiteffmpeg` the applied libass patches are listed. */

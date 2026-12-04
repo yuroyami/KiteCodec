@@ -365,6 +365,13 @@ tasks:
         - ${tasks.bakeVpxMacosX64.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/macos-x64
 
+  bakeAssChainMacosX64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeAssChain
+      target: MacosX64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/macos-x64/ass-chain
+
   bakeDav1dIosArm64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeDav1d
       target: IosArm64
@@ -475,6 +482,13 @@ tasks:
       videoEncoderTrees: []
       outputDir: ${project.rootDir}/native-libs/lgpl/ios-x64
 
+  bakeAssChainIosX64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeAssChain
+      target: IosX64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/ios-x64/ass-chain
+
   bakeDav1dTvosArm64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeDav1d
       target: TvosArm64
@@ -507,6 +521,13 @@ tasks:
       videoEncoderTrees: []
       outputDir: ${project.rootDir}/native-libs/lgpl/tvos-arm64
 
+  bakeAssChainTvosArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeAssChain
+      target: TvosArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/tvos-arm64/ass-chain
+
   bakeDav1dTvosSimulatorArm64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeDav1d
       target: TvosSimulatorArm64
@@ -538,6 +559,13 @@ tasks:
       lameTree: ${tasks.bakeLameTvosSimulatorArm64.action.outputDir}
       videoEncoderTrees: []
       outputDir: ${project.rootDir}/native-libs/lgpl/tvos-simulator-arm64
+
+  bakeAssChainTvosSimulatorArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeAssChain
+      target: TvosSimulatorArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/tvos-simulator-arm64/ass-chain
 
   bakeDav1dLinuxX64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeDav1d
@@ -982,6 +1010,8 @@ commands:
     performedBy: bakeVpxMacosX64
   - name: buildFFmpegForMacosX64
     performedBy: bakeFFmpegMacosX64
+  - name: buildAssChainForMacosX64
+    performedBy: bakeAssChainMacosX64
   - name: buildDav1dForIosArm64
     performedBy: bakeDav1dIosArm64
   - name: buildOpusForIosArm64
@@ -1010,6 +1040,8 @@ commands:
     performedBy: bakeLameIosX64
   - name: buildFFmpegForIosX64
     performedBy: bakeFFmpegIosX64
+  - name: buildAssChainForIosX64
+    performedBy: bakeAssChainIosX64
   - name: buildDav1dForTvosArm64
     performedBy: bakeDav1dTvosArm64
   - name: buildOpusForTvosArm64
@@ -1018,6 +1050,8 @@ commands:
     performedBy: bakeLameTvosArm64
   - name: buildFFmpegForTvosArm64
     performedBy: bakeFFmpegTvosArm64
+  - name: buildAssChainForTvosArm64
+    performedBy: bakeAssChainTvosArm64
   - name: buildDav1dForTvosSimulatorArm64
     performedBy: bakeDav1dTvosSimulatorArm64
   - name: buildOpusForTvosSimulatorArm64
@@ -1026,6 +1060,8 @@ commands:
     performedBy: bakeLameTvosSimulatorArm64
   - name: buildFFmpegForTvosSimulatorArm64
     performedBy: bakeFFmpegTvosSimulatorArm64
+  - name: buildAssChainForTvosSimulatorArm64
+    performedBy: bakeAssChainTvosSimulatorArm64
   - name: buildDav1dForLinuxX64
     performedBy: bakeDav1dLinuxX64
   - name: buildOpusForLinuxX64
