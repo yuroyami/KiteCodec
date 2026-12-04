@@ -1928,6 +1928,7 @@ final class io.github.yuroyami.kiteffmpeg/FFmpegOption { // io.github.yuroyami.k
         final fun <get-name>(): kotlin/String // io.github.yuroyami.kiteffmpeg/FFmpegOption.name.<get-name>|<get-name>(){}[0]
     final val type // io.github.yuroyami.kiteffmpeg/FFmpegOption.type|{}type[0]
         final fun <get-type>(): io.github.yuroyami.kiteffmpeg/FFmpegOptionType // io.github.yuroyami.kiteffmpeg/FFmpegOption.type.<get-type>|<get-type>(){}[0]
+
     final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/FFmpegOption.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.github.yuroyami.kiteffmpeg/FFmpegOption.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.kiteffmpeg/FFmpegOption.toString|toString(){}[0]
@@ -1940,6 +1941,7 @@ final class io.github.yuroyami.kiteffmpeg/FFmpegOptionConstant { // io.github.yu
         final fun <get-name>(): kotlin/String // io.github.yuroyami.kiteffmpeg/FFmpegOptionConstant.name.<get-name>|<get-name>(){}[0]
     final val value // io.github.yuroyami.kiteffmpeg/FFmpegOptionConstant.value|{}value[0]
         final fun <get-value>(): kotlin/Long // io.github.yuroyami.kiteffmpeg/FFmpegOptionConstant.value.<get-value>|<get-value>(){}[0]
+
     final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/FFmpegOptionConstant.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.github.yuroyami.kiteffmpeg/FFmpegOptionConstant.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.kiteffmpeg/FFmpegOptionConstant.toString|toString(){}[0]
@@ -3037,12 +3039,15 @@ final value class io.github.yuroyami.kiteffmpeg/EncoderId { // io.github.yuroyam
 }
 
 final value class io.github.yuroyami.kiteffmpeg/FFmpegOptionType { // io.github.yuroyami.kiteffmpeg/FFmpegOptionType|null[0]
+    constructor <init>(kotlin/String) // io.github.yuroyami.kiteffmpeg/FFmpegOptionType.<init>|<init>(kotlin.String){}[0]
+
     final val name // io.github.yuroyami.kiteffmpeg/FFmpegOptionType.name|{}name[0]
         final fun <get-name>(): kotlin/String // io.github.yuroyami.kiteffmpeg/FFmpegOptionType.name.<get-name>|<get-name>(){}[0]
-    constructor <init>(kotlin/String) // io.github.yuroyami.kiteffmpeg/FFmpegOptionType.<init>|<init>(kotlin.String){}[0]
+
     final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/FFmpegOptionType.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.github.yuroyami.kiteffmpeg/FFmpegOptionType.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.kiteffmpeg/FFmpegOptionType.toString|toString(){}[0]
+
     final object Companion { // io.github.yuroyami.kiteffmpeg/FFmpegOptionType.Companion|null[0]
         final val Binary // io.github.yuroyami.kiteffmpeg/FFmpegOptionType.Companion.Binary|{}Binary[0]
             final fun <get-Binary>(): io.github.yuroyami.kiteffmpeg/FFmpegOptionType // io.github.yuroyami.kiteffmpeg/FFmpegOptionType.Companion.Binary.<get-Binary>|<get-Binary>(){}[0]
