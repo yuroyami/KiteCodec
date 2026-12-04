@@ -18,7 +18,8 @@ narrow on purpose: it holds no logic, no FFmpeg types and no policy of its own.
 
 Two scripts enforce the limits: `scripts/source-discipline.sh` and `scripts/symbol-audit.sh`. The
 adapter must never include a libav header, call an FFmpeg function directly, or export anything
-other than `JNI_OnLoad`.
+other than `JNI_OnLoad`. The audit reads an ELF or Mach-O library with `nm` and a Windows DLL with
+`llvm-objdump -p`, because `nm` cannot read the export table of a DLL.
 
 ## Ownership
 

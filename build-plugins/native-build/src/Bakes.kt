@@ -199,7 +199,7 @@ object Bakes {
         val inputs = BakeStamp.inputs(
             task.name,
             listOf(target.dirName, BuildOpusTask.SOURCE.version, BuildOpusTask.SOURCE.sha256) +
-                BuildOpusTask.MESON_OPTIONS + floors(target),
+                BuildOpusTask.MESON_OPTIONS + BuildOpusTask.crossCArgs(target) + floors(target),
         )
         val required = listOf("lib/libopus.a", "include/opus/opus.h", BuildOpusTask.LICENSE_FILE)
         bakeDependency(output, inputs, required, "libopus for ${target.dirName}") { build { task.run() } }

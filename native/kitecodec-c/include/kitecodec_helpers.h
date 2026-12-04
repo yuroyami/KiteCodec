@@ -19,9 +19,11 @@
  * archive. So this macro is not what makes the cinterop work; it is what makes the exported
  * set a decision rather than an accident, and scripts/symbol-audit.sh checks the decision.
  * The four trailing-underscore helpers are `static` and never carry it.
+ * On Windows it is empty: the archive only links statically, and `dllexport` would make every
+ * DLL or program that embeds it export the helpers (#301).
  */
 #if defined(_WIN32)
-#define KC_API __declspec(dllexport)
+#define KC_API
 #else
 #define KC_API __attribute__((visibility("default")))
 #endif

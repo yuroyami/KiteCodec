@@ -170,7 +170,7 @@ typedef struct kc_ffmpeg_report {
  * benign in C, and the guard makes it impossible to depend on which order they arrive in. */
 #ifndef KC_API
 #if defined(_WIN32)
-#define KC_API __declspec(dllexport)
+#define KC_API
 #else
 #define KC_API __attribute__((visibility("default")))
 #endif

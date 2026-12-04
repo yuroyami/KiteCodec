@@ -353,6 +353,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The Windows JNI library `kitecodec_jni.dll` now exports `JNI_OnLoad` only, as the Linux, macOS
+  and Android libraries do (#301). Before, it also exported every `KC_API` function of the C layer
+  and 63 libopus functions, because both marked their functions `dllexport` on Windows. Nothing
+  loads them by name: the JVM finds `JNI_OnLoad`, which registers every native method. `KC_API`
+  is now empty on Windows, and the Windows libopus builds with an empty `OPUS_EXPORT`, so the
+  mingw-x64 FFmpeg tree must be baked again. The export audit of the JNI library,
+  `native/kitecodec-jni/scripts/symbol-audit.sh`, reads the export table of a DLL with
+  `llvm-objdump -p`, and the Windows CI job runs it on the DLL.
 - A bake now builds a dav1d, libopus, LAME or libvpx tree again when the tree has no bake record
   (#300). Before, the bake reused such a tree, so an FFmpeg tree could link an old dav1d and still
   read as current. The record of an FFmpeg tree now also holds a digest of the record of each

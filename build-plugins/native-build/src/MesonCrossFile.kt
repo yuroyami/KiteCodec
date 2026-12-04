@@ -11,9 +11,10 @@ internal object MesonCrossFile {
 
     /**
      * Writes the cross file for [target] into [scratch] and returns it, or null for a native host
-     * build (macOS arm64 on this machine). [log] receives the konan toolchain lookup.
+     * build (macOS arm64 on this machine). [extraCArgs] go after the compile flags of a Linux or
+     * Windows target. [log] receives the konan toolchain lookup.
      */
-    fun write(target: TargetTriple, scratch: File, log: (String) -> Unit): File? {
+    fun write(target: TargetTriple, scratch: File, extraCArgs: List<String> = emptyList(), log: (String) -> Unit): File? {
         val text = when (target) {
             TargetTriple.MacosArm64 -> return null
             // Cross to Intel macOS from this arm64 host: same clang, -arch does the aiming. The
@@ -101,7 +102,7 @@ internal object MesonCrossFile {
                 val system = if (target == TargetTriple.MingwX64) "windows" else "linux"
                 // meson probes the linker with `-Wl,--version` before it will believe the
                 // compiler works, so the link flags matter even though dav1d is a static archive.
-                val compileArgs = konan.compileArgs(target)
+                val compileArgs = konan.compileArgs(target) + extraCArgs
                 val linkArgs = konan.linkArgs(target)
                 """
                 [binaries]

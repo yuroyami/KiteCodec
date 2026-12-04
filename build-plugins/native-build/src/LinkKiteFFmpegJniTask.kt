@@ -84,10 +84,9 @@ open class PrepareKiteFFmpegJniHarnessTask(
  * the macOS arm uses the system clang with an `-exported_symbols_list`, because a Mach-O link does
  * not read an ELF version script. Both recipes were proved by hand before being encoded here.
  *
- * The ELF and Mach-O outputs must export exactly `JNI_OnLoad`: `scripts/symbol-audit.sh` asserts it
- * per arm, and an ELF PT_LOAD 0x4000 check runs beside it for the 64-bit Android
- * arms. The Windows output exports `JNI_OnLoad` and the C archive's entry points; see
- * [jniPlatformHeader].
+ * Every output must export exactly `JNI_OnLoad`: `scripts/symbol-audit.sh` asserts it per arm, and
+ * an ELF PT_LOAD 0x4000 check runs beside it for the 64-bit Android arms. The audit reads the export
+ * table of the Windows DLL with `llvm-objdump -p` (#301).
  */
 /** The konan clang and the flags a desktop cross link needs, resolved from the konan tree. */
 class KonanJniLinkTools(val clang: String, val flags: List<String>)
@@ -469,10 +468,9 @@ open class LinkKiteFFmpegJniTask(
          *
          * On Windows `JNIEXPORT` is empty rather than `__declspec(dllexport)`. The adapter marks
          * every native method with it, and `dllexport` would export all of them, so the
-         * module-definition file exports `JNI_OnLoad` instead. The DLL still exports the C
-         * archive's own entry points, which that archive marks `dllexport` on Windows. A DLL's
-         * exports cannot collide with another library's on Windows, so this costs nothing, but it
-         * is why only the ELF and Mach-O libraries export exactly `JNI_OnLoad`.
+         * module-definition file exports `JNI_OnLoad` instead. Nothing else may carry `dllexport`:
+         * the C archive's `KC_API` is empty on Windows, and libopus builds with an empty
+         * `OPUS_EXPORT`, so the DLL exports `JNI_OnLoad` alone (#301).
          *
          * `JNICALL` is empty on Windows too. JDK 25 dropped 32-bit Windows and defines it as empty
          * in `jni.h` itself, so `__stdcall` here was a macro redefinition that `-Werror` refused.

@@ -55,7 +55,7 @@ open class BuildOpusTask : BuildStep() {
                 "--default-library", "static",
             ) + MESON_OPTIONS
             val withCross = setup + listOfNotNull(
-                MesonCrossFile.write(target, scratch) { logger.lifecycle("[KiteFFmpeg opus] $it") }
+                MesonCrossFile.write(target, scratch, crossCArgs(target)) { logger.lifecycle("[KiteFFmpeg opus] $it") }
                     ?.let { "--cross-file=${it.absolutePath}" },
             )
             // The macOS floor rides the environment, as in the dav1d build.
@@ -116,5 +116,13 @@ open class BuildOpusTask : BuildStep() {
             "-Dtests=disabled", "-Ddocs=disabled", "-Dextra-programs=disabled",
             "-Ddeep-plc=disabled", "-Ddred=disabled", "-Dosce=disabled",
         )
+
+        /**
+         * libopus' meson build marks each API function `dllexport` on Windows, also in a static
+         * library, so every DLL that embeds it would export them (#301). An empty `OPUS_EXPORT`
+         * keeps them inside.
+         */
+        fun crossCArgs(target: TargetTriple): List<String> =
+            if (target == TargetTriple.MingwX64) listOf("-DOPUS_EXPORT=") else emptyList()
     }
 }
