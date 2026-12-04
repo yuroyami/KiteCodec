@@ -453,6 +453,9 @@ internal external fun ffkmp_frame_plane_count(module: JsAny, a0: Int): Int
 @JsFun("(m, a0, a1) => m._ffkmp_frame_plane_height(a0, a1)")
 internal external fun ffkmp_frame_plane_height(module: JsAny, a0: Int, a1: Int): Int
 
+@JsFun("(m, a0, a1) => m._ffkmp_frame_plane_row_bytes(a0, a1)")
+internal external fun ffkmp_frame_plane_row_bytes(module: JsAny, a0: Int, a1: Int): Int
+
 @JsFun("(m, a0) => m._ffkmp_frame_sample_rate(a0)")
 internal external fun ffkmp_frame_sample_rate(module: JsAny, a0: Int): Int
 

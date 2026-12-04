@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.await
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -193,6 +194,52 @@ class WebAsyncRuntimeTest : AsyncRuntimeContract() {
         assertEquals(FFmpeg.identity.describe(), runtime.identity.describe(), "$name: the two modules are one FFmpeg")
     }
 
+    /**
+     * A held frame is copied and closed while a read of the same module is parked, and neither step
+     * calls an export: the copy reads memory, and the free waits until the read ends (#183).
+     */
+    @Test
+    fun aFrameCopyWhileAReadIsParkedNeverEntersTheModule() = eachRuntime { name, runtime ->
+        val clip = DecodeContractMedia.bytes
+        val module = (runtime.lane.engine as WebAsyncEngine).module
+        val stalled = AsyncBytes(clip, chunk = 256)
+        runtime.open(AsyncBytes(clip)).useAsync { frameSource ->
+            val frame = frameSource.decodedFrames(frameSource.info.primaryVideo!!).first()
+            // The codec's own copy, through the page's module and the synchronous API.
+            val expected = MediaSource.open(SyncBytes(clip)).use { sync ->
+                sync.decodedFrames(sync.primaryVideo!!).first().use { it.copyPlanesToByteArray() }
+            }
+            runtime.open(stalled).useAsync { stalledSource ->
+                val reading = CompletableDeferred<Unit>()
+                val release = CompletableDeferred<Unit>()
+                stalled.beforeRead = {
+                    reading.complete(Unit)
+                    release.await()
+                }
+                val reader = stalledSource.openPacketReader(stalledSource.info.streams)
+                val read = launch { runCatching { while (true) reader.read()?.close() ?: break } }
+                withTimeout(10_000) { reading.await() }
+                val calls = countExportCalls(module)
+                try {
+                    val copy = withTimeout(2_000) { frame.copyPlanesToByteArray() }
+                    val into = ByteArray(expected.size + 3)
+                    assertEquals(expected.size, frame.copyPlanesInto(into), "$name: bytes copied into an array")
+                    assertEquals(expected.size, frame.planesByteCount(), "$name: the byte count")
+                    withTimeout(2_000) { frame.close() }
+                    assertEquals(0, calls.count(), "$name: exports called while the read was parked: ${calls.names()}")
+                    assertTrue(expected.contentEquals(copy), "$name: the copy from memory differs from the codec's copy")
+                    assertTrue(expected.contentEquals(into.copyOf(expected.size)), "$name: the copy into an array differs")
+                } finally {
+                    calls.stop()
+                    stalled.beforeRead = null
+                    release.complete(Unit)
+                    read.join()
+                    reader.close()
+                }
+            }
+        }
+    }
+
     @Test
     fun aModuleHasOneOwner() = eachRuntime { name, _ ->
         val file = if (name == "jspi") "kite-jspi.mjs" else "kite-asyncify.mjs"
@@ -271,3 +318,41 @@ private external fun instantiate(url: String): Promise<JsAny>
 
 @JsFun("() => performance.now()")
 private external fun nowMillis(): Double
+
+/** Counts the calls of every export of a module until [ExportCalls.stop]. */
+internal class ExportCalls(private val record: JsAny) {
+    fun count(): Int = exportCallCount(record)
+    fun names(): String = exportCallNames(record)
+    fun stop() = restoreExports(record)
+}
+
+internal fun countExportCalls(module: JsAny): ExportCalls = ExportCalls(wrapExports(module))
+
+@JsFun(
+    """(m) => {
+        const record = { m, saved: {}, names: [] };
+        for (const key of Object.keys(m)) {
+            if (key.startsWith("_") && typeof m[key] === "function") {
+                const original = m[key];
+                record.saved[key] = original;
+                m[key] = function (...args) { record.names.push(key); return original.apply(this, args); };
+            }
+        }
+        const call = m.kiteAsyncCall;
+        if (typeof call === "function") {
+            record.saved.kiteAsyncCall = call;
+            m.kiteAsyncCall = (name, args) => { record.names.push(name); return call(name, args); };
+        }
+        return record;
+    }""",
+)
+private external fun wrapExports(module: JsAny): JsAny
+
+@JsFun("(r) => r.names.length")
+private external fun exportCallCount(record: JsAny): Int
+
+@JsFun("(r) => r.names.join(', ')")
+private external fun exportCallNames(record: JsAny): String
+
+@JsFun("(r) => { for (const key of Object.keys(r.saved)) r.m[key] = r.saved[key]; }")
+private external fun restoreExports(record: JsAny)

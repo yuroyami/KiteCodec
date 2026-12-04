@@ -11,6 +11,7 @@
 #include <libavutil/display.h>
 #include <libavutil/error.h>
 #include <libavutil/frame.h>
+#include <libavutil/imgutils.h>
 #include <libavutil/intreadwrite.h>
 #include <libavutil/pixdesc.h>
 #include <libavutil/samplefmt.h>
@@ -346,6 +347,20 @@ KC_API int ffkmp_frame_plane_height(AVFrame *f, int p) {
     if (p >= av_pix_fmt_count_planes((enum AVPixelFormat)f->format)) return 0;
     if (p == 1 || p == 2) return AV_CEIL_RSHIFT(f->height, d->log2_chroma_h);
     return f->height;
+}
+
+KC_API int ffkmp_frame_plane_row_bytes(AVFrame *f, int p) {
+    if (!f || p < 0) return 0;
+    if (f->nb_samples > 0) {
+        int ch = f->ch_layout.nb_channels;
+        int planes = av_sample_fmt_is_planar((enum AVSampleFormat)f->format) ? ch : 1;
+        if (ch <= 0 || p >= planes) return 0;
+        int size = av_samples_get_buffer_size(NULL, ch, f->nb_samples, (enum AVSampleFormat)f->format, 1);
+        return size < 0 ? 0 : size / planes;
+    }
+    if (f->width <= 0 || p >= av_pix_fmt_count_planes((enum AVPixelFormat)f->format)) return 0;
+    int bytes = av_image_get_linesize((enum AVPixelFormat)f->format, f->width, p);
+    return bytes < 0 ? 0 : bytes;
 }
 
 /* Non-NULL when the frame lives in GPU or hardware memory. For VideoToolbox this is the

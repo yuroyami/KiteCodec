@@ -62,8 +62,8 @@ NM="${KC_NM:-/usr/bin/nm}"
 
 # The exact number of normalized public declarations check 7 expects, and how many of them are
 # helper prototypes. Both move deliberately, in the commit that changes the C surface.
-SIGNATURE_SCOPE=309
-HELPER_PROTOTYPES=286
+SIGNATURE_SCOPE=310
+HELPER_PROTOTYPES=287
 
 while [ $# -gt 0 ]; do
     case "$1" in

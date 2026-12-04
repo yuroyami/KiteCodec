@@ -6,7 +6,8 @@ modules or the Worker program. This script links the tests with the toolchain, t
 
 - js: the JS tests of kiteffmpeg, in Node, through runner.mjs.
 - wasmJs: the wasmJs tests of kiteffmpeg, in Node, with the codec modules named in the environment.
-- wasmJsBrowser: the same tests in headless Chrome, through browser.mjs, which serves the codec modules.
+- wasmJsBrowser: the same tests in a browser, through browser.mjs, which serves the codec modules.
+  --browser picks headless Chrome (the default), headless Firefox, or Safari through safaridriver.
 - worker: the test of kiteffmpeg-web-worker-test in headless Chrome, with the probe program it starts.
 
 The codec modules come from `./kotlin do linkKiteFFmpegWasmModule` (build/kite-web) and
@@ -75,13 +76,14 @@ def wasm_js_tests(executable, require_modules):
     run(executable, "--expose-gc", HERE / "runner.mjs", entry, env=env)
 
 
-def browser(executable, module, config, mounts):
+def browser(executable, module, config, mounts, kind="chrome"):
     kotlin("task", f":{module}:linkWasmJsTestDebug")
     entry = linked(f"{module}wasmJsTest*/kotlin-output/{module}_test.mjs")
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as file:
         json.dump(config, file)
+    env = dict(os.environ, KITE_BROWSER=kind)
     try:
-        run(executable, HERE / "browser.mjs", entry, file.name, *[f"{url}={path}" for url, path in mounts])
+        run(executable, HERE / "browser.mjs", entry, file.name, *[f"{url}={path}" for url, path in mounts], env=env)
     finally:
         os.unlink(file.name)
 
@@ -101,9 +103,9 @@ def modules_config(require_modules):
     return config, served(web, "kite.mjs", "/kite-web/kite.mjs"), mounts
 
 
-def wasm_js_browser_tests(executable, require_modules):
+def wasm_js_browser_tests(executable, require_modules, kind):
     config, module, mounts = modules_config(require_modules)
-    browser(executable, MODULE, {"kiteModules": dict(config, module=module)}, mounts)
+    browser(executable, MODULE, {"kiteModules": dict(config, module=module)}, mounts, kind)
 
 
 def worker_tests(executable, require_modules):
@@ -121,6 +123,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--platform", choices=("js", "wasmJs", "wasmJsBrowser", "worker"), action="append",
                         help="run one platform; repeat it for more (default: js and wasmJs)")
+    parser.add_argument("--browser", choices=("chrome", "firefox", "safari"), default="chrome",
+                        help="the browser of the wasmJsBrowser platform (default: chrome)")
     parser.add_argument("--require-modules", action="store_true",
                         help="fail the wasmJs tests that need a codec module when it is not linked")
     args = parser.parse_args()
@@ -131,7 +135,7 @@ def main():
     if "wasmJs" in platforms:
         wasm_js_tests(executable, args.require_modules)
     if "wasmJsBrowser" in platforms:
-        wasm_js_browser_tests(executable, args.require_modules)
+        wasm_js_browser_tests(executable, args.require_modules, args.browser)
     if "worker" in platforms:
         worker_tests(executable, args.require_modules)
 

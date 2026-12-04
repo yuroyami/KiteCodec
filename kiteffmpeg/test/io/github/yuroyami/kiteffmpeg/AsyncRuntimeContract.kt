@@ -429,6 +429,36 @@ abstract class AsyncRuntimeContract {
         }
     }
 
+    /** Frames held across a seek keep their planes, and close after it (#183). */
+    @Test
+    fun framesHeldAcrossASeekStayValid() = eachRuntime { name, runtime ->
+        runtime.open(AsyncBytes(clip, chunk = 512)).useAsync { source ->
+            val video = assertNotNull(source.info.primaryVideo)
+            val reader = source.openPacketReader(listOf(video))
+            val decoder = source.openDecoder(video)
+            val held = ArrayList<AsyncFrame>()
+            try {
+                while (held.size < 3) {
+                    val packet = reader.read() ?: break
+                    packet.useAsync { decoder.send(it) }
+                    while (true) held += decoder.receive() ?: break
+                }
+                assertTrue(held.size >= 3, "$name: only ${held.size} frames before the seek")
+                val before = held.map { it.copyPlanesToByteArray() }
+                reader.seek(0)
+                decoder.flush()
+                assertTrue(reader.facts().isNotEmpty(), "$name: no packets after the seek")
+                held.forEachIndexed { index, frame ->
+                    assertContentEquals(before[index], frame.copyPlanesToByteArray(), "$name: frame $index after the seek")
+                }
+            } finally {
+                held.forEach { it.close() }
+                decoder.close()
+                reader.close()
+            }
+        }
+    }
+
     @Test
     fun aCancelWhileWaitingForTheLaneTouchesNothing() = eachRuntime { name, runtime ->
         val held = AsyncBytes(clip, chunk = 256)
@@ -542,7 +572,6 @@ abstract class AsyncRuntimeContract {
      */
     @Test
     fun aHeldFrameIsCopiedAndClosedWhileAReadWaits() = eachRuntime { name, runtime ->
-        if (!runtime.lane.engine.framesOffLane) return@eachRuntime println("$name: frames wait for the lane here")
         val stalled = AsyncBytes(clip, chunk = 256)
         val stalledSource = runtime.open(stalled)
         try {

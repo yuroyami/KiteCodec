@@ -1386,6 +1386,10 @@ KC_API int ffkmp_frame_a53_cc(kc_frame *f, uint8_t *dst, int dst_size);
 KC_API uint8_t* ffkmp_frame_plane(kc_frame *f, int p);
 KC_API int ffkmp_frame_plane_count(kc_frame *f);
 KC_API int ffkmp_frame_plane_height(kc_frame *f, int p);
+/* The bytes one row of plane p takes in a packed copy, as ffkmp_frame_copy_to_buffer and
+ * ffkmp_samples_copy_to_buffer write it. An audio plane is one row. 0 for a plane the frame
+ * does not have. The web reads a frame's planes from memory with it while its module waits. */
+KC_API int ffkmp_frame_plane_row_bytes(kc_frame *f, int p);
 KC_API void* ffkmp_frame_hw_surface(kc_frame *f);
 KC_API int ffkmp_frame_is_hardware(kc_frame *f);
 

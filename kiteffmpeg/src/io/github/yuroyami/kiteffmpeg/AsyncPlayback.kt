@@ -347,6 +347,9 @@ public class AsyncFrame internal constructor(private val lane: AsyncLane, intern
 
     internal val handle = AsyncHandle(lane, "AsyncFrame") { frame.close() }
 
+    /** The planes as memory reads, on an engine whose frames otherwise wait for the lane (#183). */
+    private val planes: FramePlanes? = lane.engine.directPlanes(frame)
+
     /** What the frame holds: its size, format, time and colour. */
     public val info: FrameInfo
         get() {
@@ -387,15 +390,32 @@ public class AsyncFrame internal constructor(private val lane: AsyncLane, intern
 
     /** How many bytes [copyPlanesInto] writes. */
     @Throws(FFmpegException::class, CancellationException::class)
-    public suspend fun planesByteCount(): Int = read { it.planesByteCount() }
+    public suspend fun planesByteCount(): Int {
+        planes?.let { handle.requireOpen(); return it.byteCount }
+        return read { it.planesByteCount() }
+    }
 
     /** Copies the frame's planes into [destination] and answers the count. See [Frame.copyPlanesInto]. */
     @Throws(FFmpegException::class, CancellationException::class)
-    public suspend fun copyPlanesInto(destination: ByteArray): Int = read { it.copyPlanesInto(destination) }
+    public suspend fun copyPlanesInto(destination: ByteArray): Int {
+        planes?.let { direct ->
+            handle.requireOpen()
+            if (destination.size < direct.byteCount) throw destinationTooShort(destination.size, direct.byteCount)
+            direct.copyInto(destination)
+            return direct.byteCount
+        }
+        return read { it.copyPlanesInto(destination) }
+    }
 
     /** The frame's planes in a new array. See [Frame.copyPlanesToByteArray]. */
     @Throws(FFmpegException::class, CancellationException::class)
-    public suspend fun copyPlanesToByteArray(): ByteArray = read { it.copyPlanesToByteArray() }
+    public suspend fun copyPlanesToByteArray(): ByteArray {
+        planes?.let { direct ->
+            handle.requireOpen()
+            return ByteArray(direct.byteCount).also(direct::copyInto)
+        }
+        return read { it.copyPlanesToByteArray() }
+    }
 
     /** The closed caption bytes the frame carries, or null. */
     @Throws(FFmpegException::class, CancellationException::class)

@@ -94,8 +94,26 @@ internal interface AsyncEngine {
     /** The read state of [input]'s cell. Safe from any thread, and no codec call either. */
     fun readState(input: AsyncInput): ReadState
 
+    /**
+     * The planes of [frame] as memory reads, or null when copies go through the codec. Called with
+     * the lane held, as the frame is handed out.
+     */
+    fun directPlanes(frame: Frame): FramePlanes? = null
+
     /** Releases the engine after every source is closed. */
     suspend fun close()
+}
+
+/**
+ * The planes of one frame, read from memory without the codec (#183). The web engine answers one,
+ * so a copy runs while a demux call is parked, when the module takes no call.
+ */
+internal interface FramePlanes {
+    /** The bytes [copyInto] writes, as [Frame.planesByteCount] counts them. */
+    val byteCount: Int
+
+    /** Writes the planes packed, as [Frame.copyPlanesInto] does. [destination] holds [byteCount]. */
+    fun copyInto(destination: ByteArray)
 }
 
 /** What [AsyncEngine.open] opens. */
@@ -337,6 +355,9 @@ internal class AsyncLane(val engine: AsyncEngine) {
     val imports: CoroutineScope = CoroutineScope(SupervisorJob(root) + Dispatchers.Default)
 
     private val ownAncestry = AsyncAncestry(setOf(this))
+
+    /** Frames closed while the lane was held, freed when it is free again (#183). */
+    private val deferredFrees = ArrayList<AsyncHandle>()
     private val leases = ArrayList<ProviderLease>()
     private val inputs = LinkedHashSet<AsyncInput>()
     private val handles = LinkedHashSet<AsyncHandle>()
@@ -385,6 +406,26 @@ internal class AsyncLane(val engine: AsyncEngine) {
             }
             return result
         } finally {
+            unlockLane()
+        }
+    }
+
+    /** Frees the frames closed while the lane was held, then lets the lane go. */
+    private suspend fun unlockLane() {
+        try {
+            withContext(NonCancellable) {
+                val pending = synchronized(lock) { deferredFrees.toList().also { deferredFrees.clear() } }
+                for (handle in pending) {
+                    if (synchronized(lock) { handles.remove(handle) }) {
+                        try {
+                            engine.immediate { handle.releaseNow() }
+                        } catch (ignored: Throwable) {
+                            // The frame's close already returned. The runtime's close reports nothing more.
+                        }
+                    }
+                }
+            }
+        } finally {
             mutex.unlock()
         }
     }
@@ -410,7 +451,7 @@ internal class AsyncLane(val engine: AsyncEngine) {
             if (seeking && input.cut.isCompleted) input.cut = CompletableDeferred()
             return entered(input, ancestry, dispose, call)
         } finally {
-            mutex.unlock()
+            unlockLane()
         }
     }
 
@@ -492,7 +533,7 @@ internal class AsyncLane(val engine: AsyncEngine) {
             }
             throw failure
         } finally {
-            if (locked) mutex.unlock()
+            if (locked) unlockLane()
         }
     }
 
@@ -625,12 +666,29 @@ internal class AsyncLane(val engine: AsyncEngine) {
     }
 
     /**
-     * Releases a frame's [handle], off the lane when the engine allows it. The runtime's close takes
+     * Releases a frame's [handle], off the lane when the engine allows it, and later when the lane
+     * is busy and the engine does not allow it (#183). The runtime's close takes
      * a handle out of the registry before it frees it, so one of the two frees it, and the frame's
      * own lock makes its free wait for an operation in flight.
      */
     suspend fun releaseFrame(handle: AsyncHandle) {
-        if (!engine.framesOffLane) return release(handle)
+        if (!engine.framesOffLane) {
+            // The lane may wait for bytes for a long time. The free then waits, not the caller.
+            if (mutex.tryLock()) {
+                try {
+                    if (synchronized(lock) { handles.remove(handle) }) {
+                        withContext(NonCancellable) { engine.immediate { handle.releaseNow() } }
+                    }
+                } finally {
+                    unlockLane()
+                }
+                return
+            }
+            synchronized(lock) { deferredFrees += handle }
+            // The lane may have been let go between the two steps.
+            if (mutex.tryLock()) unlockLane()
+            return
+        }
         if (synchronized(lock) { handles.remove(handle) }) handle.releaseNow()
     }
 

@@ -1,11 +1,14 @@
-// Runs one linked wasmJs test module in headless Chrome and reports every test.
+// Runs one linked wasmJs test module in a browser and reports every test: headless Chrome by
+// default, headless Firefox, or Safari through safaridriver.
 //
 // The toolchain runs wasmJs tests in Chrome too, but its page serves no other files. Some tests need
 // the codec modules and a Worker program, so this script serves them and tells the tests where they
 // are, in `__karma__.config`, the object that karma filled under the Gradle build.
 //
 // Usage: node browser.mjs <module>_test.mjs <config.json> [<url path>=<directory> ...]
-// CHROME names the Chrome executable. Without it, the script looks in the usual places.
+// KITE_BROWSER picks chrome (the default), firefox or safari. CHROME and FIREFOX name the
+// executable; without them, the script looks in the usual places. Safari runs through safaridriver,
+// which needs `safaridriver --enable` once on the machine.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -69,7 +72,15 @@ try {
 await report("DONE " + JSON.stringify(counts));
 </script>`;
 
-let chrome;
+const kind = process.env.KITE_BROWSER ?? "chrome";
+if (!["chrome", "firefox", "safari"].includes(kind)) {
+  console.error(`KITE_BROWSER must be chrome, firefox or safari, not ${kind}`);
+  process.exit(2);
+}
+const label = { chrome: "Chrome", firefox: "Firefox", safari: "Safari" }[kind];
+
+let browserProcess;
+let stopSession = async () => {};
 let finished = false;
 const server = http.createServer((request, response) => {
   const url = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
@@ -115,34 +126,87 @@ function findChrome() {
   return found;
 }
 
+function findFirefox() {
+  if (process.env.FIREFOX) return process.env.FIREFOX;
+  const candidates = ["/Applications/Firefox.app/Contents/MacOS/firefox", "/usr/bin/firefox", "/snap/bin/firefox"];
+  const found = candidates.find((candidate) => fs.existsSync(candidate));
+  if (!found) throw new Error("No Firefox found. Set FIREFOX to the Firefox executable.");
+  return found;
+}
+
 function finish(code) {
   if (finished) return;
   finished = true;
-  chrome?.kill();
-  server.close();
-  process.exitCode = code;
+  stopSession().finally(() => {
+    browserProcess?.kill();
+    server.close();
+    process.exitCode = code;
+  });
+}
+
+function onBrowserExit() {
+  try {
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {
+    // The browser's helper processes can still hold a file. The folder is in the temporary directory.
+  }
+  if (!finished) {
+    console.log(`${label} stopped before the tests finished.`);
+    finish(1);
+  }
+}
+
+// Safari has no headless mode and no command line to open a page, so a WebDriver session opens it.
+async function openInSafari(url) {
+  const driverPort = 4444 + Math.floor(Math.random() * 1000);
+  browserProcess = spawn("safaridriver", ["-p", String(driverPort)], { stdio: "ignore" });
+  browserProcess.on("exit", onBrowserExit);
+  const base = `http://127.0.0.1:${driverPort}`;
+  let session;
+  for (let attempt = 0; attempt < 50 && !session; attempt++) {
+    try {
+      const response = await fetch(`${base}/session`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ capabilities: { alwaysMatch: { browserName: "safari" } } }),
+      });
+      const answer = await response.json();
+      if (!response.ok) throw new Error(JSON.stringify(answer.value));
+      session = answer.value.sessionId;
+    } catch (error) {
+      if (attempt === 49) throw error;
+      await new Promise((done) => setTimeout(done, 200));
+    }
+  }
+  stopSession = () => fetch(`${base}/session/${session}`, { method: "DELETE" }).then(() => {}, () => {});
+  const opened = await fetch(`${base}/session/${session}/url`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ url }),
+  });
+  if (!opened.ok) throw new Error(`safaridriver could not open the page: ${await opened.text()}`);
 }
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "kite-web-tests-"));
 server.listen(0, "127.0.0.1", () => {
   const { port } = server.address();
-  chrome = spawn(findChrome(), [
-    "--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-gpu",
-    // WebReaperTest forces a collection to watch the registry free a dropped frame.
-    "--js-flags=--expose-gc",
-    `--user-data-dir=${profile}`, `http://127.0.0.1:${port}/`,
-  ], { stdio: "ignore" });
-  chrome.on("exit", () => {
-    try {
-      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    } catch {
-      // Chrome's helper processes can still hold a file. The folder is in the temporary directory.
-    }
-    if (!finished) {
-      console.log("Chrome stopped before the tests finished.");
+  const url = `http://127.0.0.1:${port}/`;
+  if (kind === "safari") {
+    openInSafari(url).catch((error) => {
+      console.log(`Safari did not open the page: ${error.message}`);
       finish(1);
-    }
-  });
+    });
+    return;
+  }
+  browserProcess = kind === "chrome"
+    ? spawn(findChrome(), [
+      "--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-gpu",
+      // WebReaperTest forces a collection to watch the registry free a dropped frame.
+      "--js-flags=--expose-gc",
+      `--user-data-dir=${profile}`, url,
+    ], { stdio: "ignore" })
+    : spawn(findFirefox(), ["-headless", "-no-remote", "-profile", profile, url], { stdio: "ignore" });
+  browserProcess.on("exit", onBrowserExit);
 });
 // The worker test allows 90 seconds per strategy. Nothing here takes 15 minutes.
 setTimeout(() => {

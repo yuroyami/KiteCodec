@@ -30,7 +30,7 @@ internal var scopedModule: JsAny? = null
  * interrupt by writing the cell in the module's memory. The byte sources are named to C by
  * numbers from this engine's own table.
  */
-internal class WebAsyncEngine(private val module: JsAny) : AsyncEngine {
+internal class WebAsyncEngine(internal val module: JsAny) : AsyncEngine {
 
     override val framesOffLane: Boolean get() = false
     lateinit var lane: AsyncLane
@@ -250,6 +250,17 @@ internal class WebAsyncEngine(private val module: JsAny) : AsyncEngine {
     }
 
     // Read with the lane held. The copies that follow read memory only.
+    // Called inside immediate, so the module is already the scoped one; it stays so afterwards.
+    override fun directPlanes(frame: Frame): FramePlanes? {
+        val previous = scopedModule
+        scopedModule = module
+        try {
+            return frame.planeLayout()?.let { WebFramePlanes(module, it) }
+        } finally {
+            scopedModule = previous
+        }
+    }
+
     override fun readState(input: AsyncInput): ReadState {
         val cell = input.engineData as? Int ?: return if (input.isStopped || input.closed) ReadState.Stopped else ReadState.Ready
         return readStateOf(readInt32(module, cell))

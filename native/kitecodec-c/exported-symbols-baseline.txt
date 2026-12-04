@@ -194,6 +194,7 @@ ffkmp_frame_nb_samples
 ffkmp_frame_plane
 ffkmp_frame_plane_count
 ffkmp_frame_plane_height
+ffkmp_frame_plane_row_bytes
 ffkmp_frame_pts
 ffkmp_frame_sample_aspect_ratio
 ffkmp_frame_sample_rate

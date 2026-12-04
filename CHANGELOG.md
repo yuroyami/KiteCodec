@@ -23,6 +23,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   checks for it: MP4 and MOV, Matroska and WebM, MPEG-TS, HLS, Ogg, WAV, MP3 and FLAC. The C ABI is
   6.3, with the new `ffkmp_fmt_cut` and `ffkmp_fmt_read_state`. The new page
   [Cancelling a read](docs/read-cancel.md) has the contract.
+- On the web, an `AsyncFrame` copies its planes while a read of its runtime waits for bytes, and
+  its close returns at once and frees the frame when the read ends. Before, both waited for the
+  read (#183). The copy reads the frame's memory and calls nothing in the module. The C ABI 6.3
+  adds `ffkmp_frame_plane_row_bytes` for it.
+- `scripts/web-tests/run.py --browser firefox` and `--browser safari` run the web tests in
+  headless Firefox and in Safari through safaridriver. CI runs Firefox on Linux and Safari on
+  macOS (#183).
 
 - `FFmpeg.options(kind, name)` lists every option that one component of the running FFmpeg
   accepts, as `FFmpegOption` values: its own options first, then the options of the context it runs

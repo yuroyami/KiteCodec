@@ -2,10 +2,10 @@
 #
 # abi-version 6.3
 #
-# Exact scope: 286 helper KC_API prototypes, eleven opaque handle typedefs, seven
+# Exact scope: 287 helper KC_API prototypes, eleven opaque handle typedefs, seven
 # ABI KC_API prototypes, three ABI enum definitions and the full kc_ffmpeg_report
 # typedef. Comments and preprocessor lines are absent; whitespace is normalized;
-# records are sorted without deduplication. There must be exactly 309 records.
+# records are sorted without deduplication. There must be exactly 310 records.
 #
 # THE MOVE, and this file is the only place it is written down: change the public
 # declaration deliberately, run ./scripts/symbol-audit.sh
@@ -157,6 +157,7 @@ KC_API int ffkmp_frame_mastering_display(kc_frame *f, int *q, int *flags);
 KC_API int ffkmp_frame_nb_samples(kc_frame *f);
 KC_API int ffkmp_frame_plane_count(kc_frame *f);
 KC_API int ffkmp_frame_plane_height(kc_frame *f, int p);
+KC_API int ffkmp_frame_plane_row_bytes(kc_frame *f, int p);
 KC_API int ffkmp_frame_sample_rate(kc_frame *f);
 KC_API int ffkmp_frame_width(kc_frame *f);
 KC_API int ffkmp_graph_build_audio( kc_filter_graph **out_graph, kc_filter_ctx **out_src, kc_filter_ctx **out_sink, const char *description, int sample_rate, int sample_fmt, int channels, int tb_num, int tb_den, int out_sample_fmt, int out_sample_rate, int out_channels, int64_t layout_mask, int64_t out_layout_mask );

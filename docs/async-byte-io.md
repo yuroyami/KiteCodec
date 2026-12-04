@@ -159,9 +159,9 @@ request at `offset`.
 ## How cancellation and waiting work
 
 - The runtime runs one operation at a time. While one source waits for bytes, every other
-  operation of the same runtime waits too, the copy and the close of a frame included. Copy the
-  pictures and the sound you need before you start a read that may wait. Two runtimes do not wait
-  for each other.
+  operation of the same runtime waits too. The copy and the close of a frame do not wait: a copy
+  reads the frame's memory, and on the web a close frees the frame when the lane is free again.
+  Two runtimes do not wait for each other.
 - A caller canceled while it waits for the lane starts nothing, and the source stays usable.
 - A caller canceled after its read entered FFmpeg acts as `cancelRead()`. A source that
   `recoversFromCancel` keeps its byte sources open, and reads again after a seek. Every other

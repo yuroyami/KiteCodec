@@ -1,5 +1,10 @@
 package io.github.yuroyami.kiteffmpeg
 
+import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_frame_plane
+import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_frame_plane_count
+import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_frame_plane_height
+import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_frame_plane_row_bytes
+import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_frame_linesize
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_frame_content_light
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_frame_mastering_display
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_frame_a53_cc
@@ -145,6 +150,29 @@ public actual class Frame internal constructor(
         // frame with no bytes.
         if (size < 0) throw FFmpegException(FFmpegError.Internal("this frame reports no copyable bytes ($size)"))
         return size
+    }
+
+    /**
+     * Where the planes of this frame lie in memory, for a copy that reads them without the codec
+     * (#183). Null when a plane has no pointer here, as a planar audio frame past eight channels.
+     */
+    internal fun planeLayout(): WebPlaneLayout? {
+        val m = requireModule()
+        val p = alive()
+        val count = ffkmp_frame_plane_count(m, p)
+        val video = type == MediaType.Video
+        val planes = ArrayList<WebPlane>(count)
+        for (plane in 0 until count) {
+            val pointer = ffkmp_frame_plane(m, p, plane)
+            if (pointer == 0) return null
+            val rowBytes = ffkmp_frame_plane_row_bytes(m, p, plane)
+            val rows = if (video) ffkmp_frame_plane_height(m, p, plane) else 1
+            val stride = if (video) ffkmp_frame_linesize(m, p, plane) else rowBytes
+            planes += WebPlane(pointer, stride, rowBytes, rows)
+        }
+        val layout = WebPlaneLayout(planes)
+        // The layout must say what the codec's own copy says, or the copy goes through the codec.
+        return layout.takeIf { it.byteCount == planesByteCount() }
     }
 
     public actual fun copyPlanesInto(destination: ByteArray): Int {

@@ -648,6 +648,55 @@ static void case_plane_heights(void)
     ffkmp_frame_free(f);
 }
 
+/* ---- ffkmp_frame_plane_row_bytes ---- */
+
+/* The rows of every plane, times their heights, are the packed size the copy helpers write. */
+static void case_plane_row_bytes(void)
+{
+    int fmts[] = { AV_PIX_FMT_YUV420P, AV_PIX_FMT_NV12, AV_PIX_FMT_P010LE, AV_PIX_FMT_RGBA, AV_PIX_FMT_YUV410P };
+    AVFrame *f = ffkmp_frame_alloc();
+    size_t i;
+    int p;
+
+    KC_NOT_NULL(f);
+    for (i = 0; i < sizeof(fmts) / sizeof(fmts[0]); i++) {
+        int total = 0;
+        kc_case("%s at 33x7: the rows times the plane heights are the packed size",
+                av_get_pix_fmt_name((enum AVPixelFormat)fmts[i]));
+        ffkmp_frame_set_format(f, fmts[i]);
+        ffkmp_frame_set_width(f, 33);
+        ffkmp_frame_set_height(f, 7);
+        for (p = 0; p < 4; p++) total += ffkmp_frame_plane_row_bytes(f, p) * ffkmp_frame_plane_height(f, p);
+        KC_EQ_INT(total, ffkmp_image_get_buffer_size(fmts[i], 33, 7, 1));
+        KC_EQ_INT(ffkmp_frame_plane_row_bytes(f, av_pix_fmt_count_planes((enum AVPixelFormat)fmts[i])), 0);
+    }
+
+    kc_case("yuv420p at width 33 has rows of 33, 17 and 17 bytes");
+    ffkmp_frame_set_format(f, AV_PIX_FMT_YUV420P);
+    KC_EQ_INT(ffkmp_frame_plane_row_bytes(f, 0), 33);
+    KC_EQ_INT(ffkmp_frame_plane_row_bytes(f, 1), 17);
+    KC_EQ_INT(ffkmp_frame_plane_row_bytes(f, 2), 17);
+    KC_EQ_INT(ffkmp_frame_plane_row_bytes(f, -1), 0);
+    av_frame_free(&f);
+
+    kc_case("audio: one row per plane, planar s16 by channel and packed s16 whole");
+    f = ffkmp_frame_alloc();
+    KC_NOT_NULL(f);
+    ffkmp_frame_set_nb_samples(f, 100);
+    ffkmp_frame_set_ch_layout_default(f, 2);
+    ffkmp_frame_set_format(f, AV_SAMPLE_FMT_S16P);
+    KC_EQ_INT(ffkmp_frame_plane_row_bytes(f, 0), 200);
+    KC_EQ_INT(ffkmp_frame_plane_row_bytes(f, 1), 200);
+    KC_EQ_INT(ffkmp_frame_plane_row_bytes(f, 2), 0);
+    ffkmp_frame_set_format(f, AV_SAMPLE_FMT_S16);
+    KC_EQ_INT(ffkmp_frame_plane_row_bytes(f, 0), 400);
+    KC_EQ_INT(ffkmp_frame_plane_row_bytes(f, 1), 0);
+    av_frame_free(&f);
+
+    kc_case("a NULL frame has no rows");
+    KC_EQ_INT(ffkmp_frame_plane_row_bytes(NULL, 0), 0);
+}
+
 int main(void)
 {
     kc_suite_begin("test_rescale");
@@ -666,6 +715,7 @@ int main(void)
     case_fmt_seek_micros_guard();
     case_buffersink_time_base();
     case_plane_heights();
+    case_plane_row_bytes();
 
     return kc_suite_end();
 }
