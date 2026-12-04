@@ -45,7 +45,7 @@ object Bakes {
         }
 
     /** The Kotlin/Native version whose konan sysroots the Linux and Windows bakes compile against. */
-    const val KOTLIN_VERSION: String = "2.4.21"
+    const val KOTLIN_VERSION: String = "2.5.0"
 
     /** Bakes dav1d and then FFmpeg for [target], each only when it is not current. */
     fun ffmpeg(

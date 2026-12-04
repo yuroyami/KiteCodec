@@ -11,5 +11,5 @@ interface KiteFFmpegNativeSettings {
     val homebrewPrefix: String get() = "/opt/homebrew"
 
     /** The Kotlin/Native version whose sysroots the C builds use. Keep it equal to `settings.kotlin.version`. */
-    val kotlinVersion: String get() = "2.4.21"
+    val kotlinVersion: String get() = "2.5.0"
 }
