@@ -19,7 +19,8 @@ dir="$sdk/ndk/$version"
 if [ ! -f "$dir/source.properties" ]; then
     sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
     echo "pinned-ndk.sh: installing NDK $version" >&2
-    { yes || true; } | "$sdkmanager" --install "ndk;$version" >&2
+    # The beta channel (1) also lists every stable NDK. A beta NDK, as NDK 31 is, is in no other channel.
+    { yes || true; } | "$sdkmanager" --channel=1 --install "ndk;$version" >&2
 fi
 if ! grep -q "^Pkg.Revision *= *$version\$" "$dir/source.properties"; then
     echo "pinned-ndk.sh: $dir is not NDK $version" >&2
