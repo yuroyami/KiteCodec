@@ -1,0 +1,125 @@
+package io.github.yuroyami.kiteffmpeg.buildtools
+
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+/** One JVM artifact per desktop platform, and the aggregate that depends on all five (#290). */
+class DesktopJniTest {
+
+    private val repoRoot = File(checkNotNull(System.getProperty("kiteffmpeg.repo.root"))).canonicalFile
+    private val scratch = Files.createTempDirectory("desktop-jni-test").toFile()
+
+    @AfterTest
+    fun cleanUp() {
+        scratch.deleteRecursively()
+    }
+
+    @Test
+    fun eachPlatformNamesItsModuleTreeAndLibrary() {
+        assertEquals(
+            listOf("macos-arm64", "macos-x64", "linux-x64", "linux-arm64", "windows-x64").map {
+                Triple(DesktopJni.moduleName(it), DesktopJni.ffmpegTreeName(it), DesktopJni.libraryFileName(it))
+            },
+            listOf(
+                Triple("kiteffmpeg-natives-macos-arm64", "macos-arm64", "libkitecodec_jni.dylib"),
+                Triple("kiteffmpeg-natives-macos-x64", "macos-x64", "libkitecodec_jni.dylib"),
+                Triple("kiteffmpeg-natives-linux-x64", "linux-x64", "libkitecodec_jni.so"),
+                Triple("kiteffmpeg-natives-linux-arm64", "linux-arm64", "libkitecodec_jni.so"),
+                Triple("kiteffmpeg-natives-windows-x64", "mingw-x64", "kitecodec_jni.dll"),
+            ),
+        )
+    }
+
+    @Test
+    fun theCheckAcceptsOneCompleteBundle() {
+        DesktopJni.check("windows-x64", bundle("windows-x64"))
+    }
+
+    @Test
+    fun theCheckRefusesAJarWithASecondPlatform() {
+        val resources = bundle("windows-x64")
+        bundle("linux-x64", resources)
+        val failure = assertFailsWith<BuildFailure> { DesktopJni.check("windows-x64", resources) }
+        assertTrue("[linux-x64, windows-x64]" in failure.message.orEmpty(), failure.message)
+    }
+
+    @Test
+    fun theCheckRefusesAJarWithoutItsLibrary() {
+        assertFailsWith<BuildFailure> { DesktopJni.check("windows-x64", scratch.resolve("empty").apply { mkdirs() }) }
+        val resources = bundle("windows-x64")
+        resources.resolve("kiteffmpeg-native/windows-x64/kitecodec_jni.dll").delete()
+        assertFailsWith<BuildFailure> { DesktopJni.check("windows-x64", resources) }
+    }
+
+    @Test
+    fun theCheckRefusesAFileTheManifestDoesNotList() {
+        val resources = bundle("windows-x64")
+        resources.resolve("kiteffmpeg-native/windows-x64/stray.dll").writeText("x")
+        assertFailsWith<BuildFailure> { DesktopJni.check("windows-x64", resources) }
+    }
+
+    @Test
+    fun theCheckRefusesAJarWithoutTheLicenceTexts() {
+        val resources = bundle("windows-x64")
+        resources.resolve("META-INF").deleteRecursively()
+        assertFailsWith<BuildFailure> { DesktopJni.check("windows-x64", resources) }
+    }
+
+    @Test
+    fun theCheckReadsTheHardeningOfALinuxLibrary() {
+        // The fake library is no ELF file, so the hardening read refuses it.
+        assertFailsWith<BuildFailure> { DesktopJni.check("linux-x64", bundle("linux-x64")) }
+    }
+
+    @Test
+    fun theProjectHasOneModulePerPlatformAndTheAggregate() {
+        val project = repoRoot.resolve("project.yaml").readText()
+        val modules = DesktopJni.PLATFORMS.map { DesktopJni.moduleName(it) }
+        (modules + DesktopJni.AGGREGATE_MODULE).forEach { assertTrue("  - $it\n" in project, "project.yaml lacks $it") }
+        assertTrue("  - //build-plugins/desktop-jni\n" in project, "project.yaml does not apply the desktop-jni plugin")
+        DesktopJni.PLATFORMS.forEach { platform ->
+            val module = repoRoot.resolve("${DesktopJni.moduleName(platform)}/module.yaml").readText()
+            assertTrue(
+                "platform: $platform\n    ffmpegTree: ${DesktopJni.ffmpegTreeName(platform)}\n" in module,
+                "${DesktopJni.moduleName(platform)} links another platform",
+            )
+        }
+        val aggregate = repoRoot.resolve("${DesktopJni.AGGREGATE_MODULE}/module.yaml").readText()
+        val dependencies = Regex("""^  - //(\S+)$""", RegexOption.MULTILINE).findAll(aggregate).map { it.groupValues[1] }.toList()
+        assertEquals(modules.sorted(), dependencies.sorted())
+    }
+
+    @Test
+    fun theJvmVariantDependsOnTheAggregateAndLinksNoLibraryItself() {
+        val kiteffmpeg = repoRoot.resolve("kiteffmpeg/module.yaml").readText()
+        assertTrue("dependencies@jvm:\n  - //${DesktopJni.AGGREGATE_MODULE}\n" in kiteffmpeg, "kiteffmpeg does not depend on the aggregate")
+        val plugin = repoRoot.resolve("build-plugins/kiteffmpeg-native/plugin.yaml").readText()
+        assertTrue("linkDesktopJni" !in plugin, "the kiteffmpeg jar still links a desktop library")
+    }
+
+    @Test
+    fun theReleasePublishesAndChecksEveryDesktopArtifact() {
+        val workflow = repoRoot.resolve(".github/workflows/publish.yml").readText()
+        val publishes = workflow.lines().filter { "./kotlin publish " in it }
+        assertEquals(5, publishes.size, "the comment, the attested publish, the upload and its two checks")
+        val modules = DesktopJni.PLATFORMS.map { DesktopJni.moduleName(it) } + DesktopJni.AGGREGATE_MODULE
+        publishes.forEach { line -> modules.forEach { assertTrue("-m $it " in "$line ", "a publish leaves out $it: $line") } }
+        assertTrue("./kotlin do checkDesktopJni" in workflow, "the release does not run checkDesktopJni")
+    }
+
+    /** A bundle of [platform] in the layout that [DesktopJni.link] writes, with a fake library. */
+    private fun bundle(platform: String, resources: File = scratch.resolve("resources-$platform")): File {
+        val library = DesktopJni.libraryFileName(platform)
+        val folder = resources.resolve("kiteffmpeg-native/$platform").apply { mkdirs() }
+        folder.resolve(library).writeText("not a library")
+        folder.resolve("manifest.txt").writeText("$library\n")
+        resources.resolve("META-INF/licenses/${DesktopJni.moduleName(platform)}").apply { mkdirs() }
+            .resolve("COPYING.LGPLv2.1").writeText("licence")
+        return resources
+    }
+}

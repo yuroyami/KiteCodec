@@ -1,0 +1,38 @@
+# The macOS x64 JNI library of KiteFFmpeg for the JVM, libkitecodec_jni.dylib, at kiteffmpeg-native/macos-x64/ in this jar.
+# kiteffmpeg-desktop-natives depends on it, and the JVM variant of kiteffmpeg depends on that module.
+# An app that ships for macOS x64 only can depend on this module alone. See docs/platforms.md.
+product: jvm/lib
+
+description: >-
+  The macOS x64 JNI library of KiteFFmpeg (libkitecodec_jni.dylib), with FFmpeg (LGPL), dav1d, libopus, LAME and libvpx
+  linked in. The JVM variant of kiteffmpeg brings it through kiteffmpeg-desktop-natives.
+
+apply:
+  - ../library.module-template.yaml
+
+settings:
+  publishing:
+    pom:
+      name: KiteFFmpeg natives for macOS x64
+      # The JNI library embeds compiled FFmpeg (LGPL), dav1d (BSD), libopus (BSD), LAME (LGPL) and libvpx (BSD).
+      # The complete corresponding source is attached to the matching v-tag GitHub release.
+      licenses:
+        - name: The Apache License, Version 2.0
+          url: https://www.apache.org/licenses/LICENSE-2.0.txt
+        - name: GNU Lesser General Public License, Version 2.1 or later (bundled FFmpeg)
+          url: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt
+        - name: BSD 2-Clause License (bundled dav1d)
+          url: https://code.videolan.org/videolan/dav1d/-/blob/master/COPYING
+        - name: BSD 3-Clause License (bundled libopus)
+          url: https://gitlab.xiph.org/xiph/opus/-/blob/v1.6.1/COPYING
+        - name: GNU Library General Public License, Version 2 or later (bundled LAME)
+          url: https://www.gnu.org/licenses/old-licenses/lgpl-2.0.txt
+        - name: BSD 3-Clause License (bundled libvpx)
+          url: https://chromium.googlesource.com/webm/libvpx/+/refs/tags/v1.17.0/LICENSE
+
+plugins:
+  # Links the library into kiteffmpeg-native/macos-x64/ of this jar. See build-plugins/desktop-jni.
+  desktop-jni:
+    enabled: true
+    platform: macos-x64
+    ffmpegTree: macos-x64

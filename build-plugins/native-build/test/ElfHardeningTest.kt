@@ -55,7 +55,7 @@ class ElfHardeningTest {
     fun theLocallyLinkedLinuxLibraryIsHardened() {
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "build-plugins").isDirectory }
             ?: return println("elf hardening: no repository root above the test")
-        val library = File(root, "build/tasks/_kiteffmpeg_jniLinuxX64@kiteffmpeg-native/link/lib/libkitecodec_jni.so")
+        val library = File(root, "build/tasks/_kiteffmpeg-natives-linux-x64_jni@desktop-jni/link/lib/libkitecodec_jni.so")
         if (!library.isFile) return println("elf hardening: no local linux-x64 library to read")
         assertEquals(emptyList(), ElfHardening.read(library.readBytes()).missing)
     }

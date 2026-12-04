@@ -1,5 +1,5 @@
 # The plugin that builds the native parts of the kiteffmpeg module: the ffmpeg cinterop of each native
-# target, the desktop JNI libraries inside the JVM jar, the FFmpeg builds (`./kotlin do ...`) and the
+# target, the JNI boundary test libraries of the JVM, the FFmpeg builds (`./kotlin do ...`) and the
 # consistency checks (`./kotlin check ...`). The logic is in native-build.
 product: jvm/amper-plugin
 

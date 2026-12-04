@@ -36,7 +36,7 @@ FFmpeg binaries in its git tree. FFmpeg is NOT covered by this NOTICE or by
 KiteFFmpeg's Apache-2.0 licence.
 
 Since 2026-08-22, KiteFFmpeg's PUBLISHED ARTIFACTS (the per-target
-klibs, the JVM jar's bundled native library, and the Android AAR's JNI
+klibs, the native libraries of the desktop JVM jars, and the Android AAR's JNI
 libraries) EMBED compiled FFmpeg with the dav1d AV1 decoder. From 0.3.0 to 0.5.1
 the `web` zip of the wasmJs publication (kite.mjs and kite.wasm) embeds compiled
 FFmpeg too, without dav1d, and carries the LGPL text under licenses/. After 0.5.1
@@ -44,7 +44,9 @@ the kiteffmpeg-web and kiteffmpeg-web-async jars carry the same files, and after
 0.6.0 they embed dav1d as well. Those FFmpeg
 portions remain LGPL-2.1-or-later (dav1d: BSD-2-Clause); the artifact POMs
 declare all three licences, the JVM jar carries the licence texts under
-META-INF/licenses/kiteffmpeg-ffmpeg/, and the complete corresponding FFmpeg
+META-INF/licenses/kiteffmpeg-ffmpeg/, each desktop JVM jar of a platform
+(kiteffmpeg-natives-<platform>, since #290) carries them under
+META-INF/licenses/kiteffmpeg-natives-<platform>/, and the complete corresponding FFmpeg
 source is attached to the GitHub release that FFMPEG_ASSET_TAG names in
 .github/workflows/publish.yml, beside the prebuilt binaries (ffmpeg-n9.0.2-r3 from
 KiteFFmpeg 0.5.0 and 0.5.1, ffmpeg-n9.0.2-r2 for 0.4.0, ffmpeg-n9.0.2 for 0.3.0). Those
@@ -112,16 +114,16 @@ carry FFmpeg alone.
                   except the web jars; it is the MP3 encoder)
   libvpx          BSD-3-Clause        https://www.webmproject.org
                   (1.17.0, bundled in the macOS, Linux and Windows artifacts only:
-                  their native klibs, the JVM jar's native libraries and their
+                  their native klibs, the desktop JVM jars' native libraries and their
                   release zips. It is the VP9 encoder. Its VP8 encoder and its
                   decoders are not built. Google's patent grant comes with it)
   zlib            zlib                https://zlib.net
                   (linked from the platform SDK or the system, not bundled, except on
-                  Windows: the JNI library of the JVM jar and every mingwX64 app that
+                  Windows: the Windows JNI library of the JVM and every mingwX64 app that
                   links kiteffmpeg take MSYS2's libz.a statically)
   GNU libiconv    LGPL-2.0-or-later   https://www.gnu.org/software/libiconv/
                   (1.16, from the MSYS2 mingw-w64 sysroot that Kotlin/Native ships,
-                  bundled in the Windows JNI library of the JVM jar and linked
+                  bundled in the Windows JNI library of the JVM and linked
                   statically into every mingwX64 app that links kiteffmpeg, where FFmpeg's
                   subtitle charset conversion calls it; its licence is the Library
                   GPL version 2, and its source is

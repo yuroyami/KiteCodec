@@ -158,71 +158,6 @@ tasks:
       archiveDir: ${taskOutputDir}/android_x64
       defFile: ${taskOutputDir}/def/ffmpeg.def
 
-  jniMacosArm64:
-    action: !io.github.yuroyami.kiteffmpeg.plugin.linkDesktopJni
-      platformDirectory: macos-arm64
-      repoRoot: ${project.rootDir}
-      kotlinVersion: ${pluginSettings.kotlinVersion}
-      jniSources: ${project.rootDir}/native/kitecodec-jni
-      handleSources: ${project.rootDir}/native/kitecodec-handles
-      cSources: ${project.rootDir}/native/kitecodec-c/src
-      cInclude: ${project.rootDir}/native/kitecodec-c/include
-      ffmpegTree: ${project.rootDir}/native-libs/lgpl/macos-arm64
-      linkDir: ${taskOutputDir}/link
-      resourcesDir: ${taskOutputDir}/resources
-
-  jniMacosX64:
-    action: !io.github.yuroyami.kiteffmpeg.plugin.linkDesktopJni
-      platformDirectory: macos-x64
-      repoRoot: ${project.rootDir}
-      kotlinVersion: ${pluginSettings.kotlinVersion}
-      jniSources: ${project.rootDir}/native/kitecodec-jni
-      handleSources: ${project.rootDir}/native/kitecodec-handles
-      cSources: ${project.rootDir}/native/kitecodec-c/src
-      cInclude: ${project.rootDir}/native/kitecodec-c/include
-      ffmpegTree: ${project.rootDir}/native-libs/lgpl/macos-x64
-      linkDir: ${taskOutputDir}/link
-      resourcesDir: ${taskOutputDir}/resources
-
-  jniLinuxX64:
-    action: !io.github.yuroyami.kiteffmpeg.plugin.linkDesktopJni
-      platformDirectory: linux-x64
-      repoRoot: ${project.rootDir}
-      kotlinVersion: ${pluginSettings.kotlinVersion}
-      jniSources: ${project.rootDir}/native/kitecodec-jni
-      handleSources: ${project.rootDir}/native/kitecodec-handles
-      cSources: ${project.rootDir}/native/kitecodec-c/src
-      cInclude: ${project.rootDir}/native/kitecodec-c/include
-      ffmpegTree: ${project.rootDir}/native-libs/lgpl/linux-x64
-      linkDir: ${taskOutputDir}/link
-      resourcesDir: ${taskOutputDir}/resources
-
-  jniLinuxArm64:
-    action: !io.github.yuroyami.kiteffmpeg.plugin.linkDesktopJni
-      platformDirectory: linux-arm64
-      repoRoot: ${project.rootDir}
-      kotlinVersion: ${pluginSettings.kotlinVersion}
-      jniSources: ${project.rootDir}/native/kitecodec-jni
-      handleSources: ${project.rootDir}/native/kitecodec-handles
-      cSources: ${project.rootDir}/native/kitecodec-c/src
-      cInclude: ${project.rootDir}/native/kitecodec-c/include
-      ffmpegTree: ${project.rootDir}/native-libs/lgpl/linux-arm64
-      linkDir: ${taskOutputDir}/link
-      resourcesDir: ${taskOutputDir}/resources
-
-  jniWindowsX64:
-    action: !io.github.yuroyami.kiteffmpeg.plugin.linkDesktopJni
-      platformDirectory: windows-x64
-      repoRoot: ${project.rootDir}
-      kotlinVersion: ${pluginSettings.kotlinVersion}
-      jniSources: ${project.rootDir}/native/kitecodec-jni
-      handleSources: ${project.rootDir}/native/kitecodec-handles
-      cSources: ${project.rootDir}/native/kitecodec-c/src
-      cInclude: ${project.rootDir}/native/kitecodec-c/include
-      ffmpegTree: ${project.rootDir}/native-libs/lgpl/mingw-x64
-      linkDir: ${taskOutputDir}/link
-      resourcesDir: ${taskOutputDir}/resources
-
   jniHarness:
     action: !io.github.yuroyami.kiteffmpeg.plugin.linkJniHarness
       repoRoot: ${project.rootDir}
@@ -266,16 +201,6 @@ tasks:
   codecContract:
     action: !io.github.yuroyami.kiteffmpeg.plugin.compareCodecContract
       transcriptDir: ${project.rootDir}/build/contract-transcripts
-
-  desktopJni:
-    action: !io.github.yuroyami.kiteffmpeg.plugin.checkDesktopJni
-      platforms: [ macos-arm64, macos-x64, linux-x64, linux-arm64, windows-x64 ]
-      resourcesDirs:
-        - ${tasks.jniMacosArm64.action.resourcesDir}
-        - ${tasks.jniMacosX64.action.resourcesDir}
-        - ${tasks.jniLinuxX64.action.resourcesDir}
-        - ${tasks.jniLinuxArm64.action.resourcesDir}
-        - ${tasks.jniWindowsX64.action.resourcesDir}
 
   # Bakes of native-libs/. Only the commands below run them.
   bakeDav1dMacosArm64:
@@ -959,16 +884,6 @@ generated:
     - defFile: ${tasks.ffmpegInteropAndroidNativeX64.action.defFile}
       fragment: "@androidNativeX64"
   resources:
-    - directory: ${tasks.jniMacosArm64.action.resourcesDir}
-      fragment: "@jvm"
-    - directory: ${tasks.jniMacosX64.action.resourcesDir}
-      fragment: "@jvm"
-    - directory: ${tasks.jniLinuxX64.action.resourcesDir}
-      fragment: "@jvm"
-    - directory: ${tasks.jniLinuxArm64.action.resourcesDir}
-      fragment: "@jvm"
-    - directory: ${tasks.jniWindowsX64.action.resourcesDir}
-      fragment: "@jvm"
     - directory: ${tasks.jniHarness.action.resourcesDir}
       fragment:
         modifier: "@jvm"
@@ -986,8 +901,6 @@ commands:
     performedBy: ffmpegRecipes
   - name: compareCodecContract
     performedBy: codecContract
-  - name: checkDesktopJni
-    performedBy: desktopJni
   - name: buildDav1dForMacosArm64
     performedBy: bakeDav1dMacosArm64
   - name: buildOpusForMacosArm64

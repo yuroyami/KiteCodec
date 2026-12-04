@@ -2,7 +2,6 @@ package io.github.yuroyami.kiteffmpeg.plugin
 
 import io.github.yuroyami.kiteffmpeg.buildtools.Bakes
 import io.github.yuroyami.kiteffmpeg.buildtools.BuildLog
-import io.github.yuroyami.kiteffmpeg.buildtools.BundleHostJniTask
 import io.github.yuroyami.kiteffmpeg.buildtools.CompileKiteFFmpegCTask
 import io.github.yuroyami.kiteffmpeg.buildtools.ExecOperations
 import io.github.yuroyami.kiteffmpeg.buildtools.FFmpegInterop
@@ -18,11 +17,9 @@ import io.github.yuroyami.kiteffmpeg.buildtools.ensureKonanSysroot
 import io.github.yuroyami.kiteffmpeg.buildtools.handleTree
 import io.github.yuroyami.kiteffmpeg.buildtools.helperBuildDefines
 import io.github.yuroyami.kiteffmpeg.buildtools.hostIsArm64Mac
-import io.github.yuroyami.kiteffmpeg.buildtools.hostIsWindows
 import io.github.yuroyami.kiteffmpeg.buildtools.jdkIncludeDir
 import io.github.yuroyami.kiteffmpeg.buildtools.jniTree
 import io.github.yuroyami.kiteffmpeg.buildtools.konanDataDir
-import io.github.yuroyami.kiteffmpeg.buildtools.konanJniLinkTools
 import io.github.yuroyami.kiteffmpeg.buildtools.StaticLinkFlags
 import io.github.yuroyami.kiteffmpeg.buildtools.macosJniLinkFlags
 import java.io.File
@@ -90,108 +87,6 @@ fun prepareFFmpegInterop(
                 "machine. Run `./kotlin do buildFFmpegFor${triple.commandSuffix}` for a self-contained one.",
         )
     }
-}
-
-/**
- * Links the JNI library of one desktop JVM platform and lays it out at `kiteffmpeg-native/<platform>/`,
- * where `JniLibrary.jvm.kt` reads it from the JVM jar.
- *
- * A platform is skipped, with a message, when its FFmpeg tree is missing or this host cannot link it
- * (both macOS libraries need an arm64 Mac, which links the Intel one with `-arch x86_64`). `./kotlin do checkDesktopJni` fails while any platform is missing, so a
- * release cannot ship without one.
- */
-@TaskAction
-fun linkDesktopJni(
-    platformDirectory: String,
-    repoRoot: String,
-    kotlinVersion: String,
-    @Input jniSources: Path,
-    @Input handleSources: Path,
-    @Input cSources: Path,
-    @Input cInclude: Path,
-    @Input(inferTaskDependency = false) ffmpegTree: Path,
-    @Output linkDir: Path,
-    @Output resourcesDir: Path,
-) {
-    val resources = resourcesDir.toFile().apply { deleteRecursively(); mkdirs() }
-    val tree = ffmpegTree.toFile()
-    val isMac = platformDirectory in MACOS_JNI_PLATFORMS
-    val recipe = LinkKiteFFmpegJniTask.DESKTOP_JNI_RECIPES.firstOrNull { it.platformDirectory == platformDirectory }
-    require(isMac || recipe != null) { "No JNI recipe for $platformDirectory." }
-    val skipReason = when {
-        !tree.resolve("lib").isDirectory ->
-            "no FFmpeg tree at $tree (run `./kotlin do buildFFmpegFor${tripleOf(konanTargetOf(platformDirectory)).commandSuffix}`)"
-        isMac && !hostIsArm64Mac() -> "the macOS libraries link on an arm64 Mac only"
-        !isMac && hostIsWindows() -> "the desktop cross links run on macOS and Linux hosts"
-        else -> null
-    }
-    if (skipReason != null) {
-        BuildLog.lifecycle("[KiteFFmpeg] the JVM jar carries no $platformDirectory JNI library: $skipReason.")
-        return
-    }
-
-    checkJniRegistration(jniSources.toFile())
-    val konanTarget = konanTargetOf(platformDirectory)
-    ensureKonanSysroot(konanTarget, kotlinVersion)
-    val work = linkDir.toFile()
-    val paths = FFmpegPaths(tree.resolve("include").absolutePath, tree.resolve("lib").absolutePath, isStaticVendored = true)
-    val helperDir = work.resolve("c/$konanTarget")
-    compileHelper(konanTarget, cSources.toFile(), cInclude.toFile(), paths, helperDir)
-
-    val jdkInclude = jdkIncludeDir()
-    val jni = jniSources.toFile()
-    val handles = handleSources.toFile()
-    val link = LinkKiteFFmpegJniTask(ExecOperations()).apply {
-        name = "linkKiteFFmpegJni-$platformDirectory"
-        temporaryDir = work.resolve("tmp")
-        this.jniSources.from(jniTree(jni))
-        this.jniSources.from(handleTree(handles))
-        opaqueIncludeDir.set(cInclude.toFile())
-        helperArchive.from(helperDir.resolve(CompileKiteFFmpegCTask.ARCHIVE_NAME))
-        ffmpegLibDir.set(tree.resolve("lib"))
-        libSearchDirs.set(emptyList())
-        if (isMac) {
-            compiler.set("/usr/bin/clang")
-            extraIncludeDirs.set(listOf(jdkInclude.absolutePath, jdkInclude.resolve("darwin").absolutePath))
-            // Apple clang builds for the host by default; the Intel library names its architecture.
-            val arch = if (konanTarget == "macos_x64") listOf("-arch", "x86_64") else emptyList()
-            linkFlags.set(arch + macosJniLinkFlags(StaticLinkFlags.bundledLinkFlags(tree.resolve("lib"))))
-            exportControlFile.set(jni.resolve("exports.macos"))
-            exportControlKind.set(LinkKiteFFmpegJniTask.ExportControlKind.MACHO_EXPORTED_SYMBOLS)
-            outputDirectory.set(work.resolve("lib"))
-            outputLibrary.set(work.resolve("lib/libkitecodec_jni.dylib"))
-            symbolsLibrary.set(work.resolve("symbols/$platformDirectory/libkitecodec_jni.dylib"))
-            strip.set(LinkKiteFFmpegJniTask.MACHO_STRIP)
-        } else {
-            val desktop = checkNotNull(recipe)
-            val tools = konanJniLinkTools(desktop.konanTargetName)
-            compiler.set(tools.clang)
-            extraIncludeDirs.set(listOf(jdkInclude.absolutePath))
-            jniPlatformHeader.set(LinkKiteFFmpegJniTask.jniPlatformHeader(desktop))
-            // The bundled archives follow the tree. They come after the libav* group, because
-            // libavcodec draws on them.
-            linkFlags.set(
-                LinkKiteFFmpegJniTask.desktopLinkFlags(desktop, tools.flags, StaticLinkFlags.bundledLinkFlags(tree.resolve("lib"))),
-            )
-            if (desktop.isWindows) {
-                exportControlFile.set(jni.resolve("exports.def"))
-                exportControlKind.set(LinkKiteFFmpegJniTask.ExportControlKind.PE_MODULE_DEFINITION)
-            } else {
-                exportControlFile.set(jni.resolve("exports.map"))
-                exportControlKind.set(LinkKiteFFmpegJniTask.ExportControlKind.ELF_VERSION_SCRIPT)
-            }
-            outputDirectory.set(work.resolve("lib"))
-            outputLibrary.set(work.resolve("lib/${desktop.libraryFileName}"))
-            symbolsLibrary.set(work.resolve("symbols/$platformDirectory/${desktop.libraryFileName}"))
-            strip.set(LinkKiteFFmpegJniTask.JniStrip.Linker)
-        }
-    }
-    link.link()
-    BundleHostJniTask().apply {
-        jniLibrary.set(link.outputLibrary.get().asFile)
-        this.platformDirectory.set(platformDirectory)
-        outputDir.set(resources)
-    }.bundle()
 }
 
 /**
@@ -310,9 +205,6 @@ fun linkJniHarness(
     )
 }
 
-internal const val MACOS_JNI_PLATFORM = "macos-arm64"
-internal const val MACOS_X64_JNI_PLATFORM = "macos-x64"
-internal val MACOS_JNI_PLATFORMS = setOf(MACOS_JNI_PLATFORM, MACOS_X64_JNI_PLATFORM)
 internal const val HARNESS_PROPERTIES = "kiteffmpeg-jni-harness.properties"
 
 private fun macosHarnessLink(
@@ -350,9 +242,3 @@ private fun macosHarnessLink(
 internal fun tripleOf(konanTarget: String): TargetTriple =
     TargetTriple.entries.firstOrNull { it.konanTargetName == konanTarget }
         ?: error("No FFmpeg target is named $konanTarget.")
-
-internal fun konanTargetOf(platformDirectory: String): String = when (platformDirectory) {
-    MACOS_JNI_PLATFORM -> "macos_arm64"
-    MACOS_X64_JNI_PLATFORM -> "macos_x64"
-    else -> LinkKiteFFmpegJniTask.DESKTOP_JNI_RECIPES.first { it.platformDirectory == platformDirectory }.konanTargetName
-}

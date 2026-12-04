@@ -8,6 +8,10 @@
 #   ./scripts/linux-jni-probe.sh                 # linux/arm64 against the published 0.0.9 jar
 #   ./scripts/linux-jni-probe.sh linux/amd64     # the x64 library
 #   KITE_JNI_JAR=/path/to.jar ./scripts/linux-jni-probe.sh
+#   KITE_JNI_NATIVES_JAR=/path/to/kiteffmpeg-natives-linux-x64.jar ./scripts/linux-jni-probe.sh linux/amd64
+#
+# Since #290 the library comes in its own jar, kiteffmpeg-natives-linux-<arch>. The script adds that
+# jar when it exists. Earlier versions carry the library in the kiteffmpeg-jvm jar.
 set -euo pipefail
 
 PLATFORM="${1:-linux/arm64}"
@@ -15,11 +19,15 @@ VERSION="${KITE_JNI_VERSION:-0.0.9}"
 JAR="${KITE_JNI_JAR:-$HOME/.m2/repository/io/github/yuroyami/kiteffmpeg-jvm/$VERSION/kiteffmpeg-jvm-$VERSION.jar}"
 IMAGE="${KITE_JDK_IMAGE:-eclipse-temurin:21-jdk}"
 [ -f "$JAR" ] || { echo "no jar at $JAR" >&2; exit 1; }
+ARCH="${PLATFORM#linux/}"
+[ "$ARCH" = amd64 ] && ARCH=x64
+NATIVES_JAR="${KITE_JNI_NATIVES_JAR:-$HOME/.m2/repository/io/github/yuroyami/kiteffmpeg-natives-linux-$ARCH/$VERSION/kiteffmpeg-natives-linux-$ARCH-$VERSION.jar}"
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/cp"
 cp "$JAR" "$WORK/cp/"
+if [ -f "$NATIVES_JAR" ]; then cp "$NATIVES_JAR" "$WORK/cp/"; fi
 # The Maven cache of the Kotlin Toolchain, which has the dependencies after any JVM build.
 case "$(uname -s)" in
   Darwin) M2_CACHE="$HOME/Library/Caches/JetBrains/Kotlin/.m2.cache" ;;

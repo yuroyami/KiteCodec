@@ -1,4 +1,5 @@
-# Publishes kiteffmpeg, kiteffmpeg-android-natives, kiteffmpeg-web and kiteffmpeg-web-async to Maven
+# Publishes kiteffmpeg, kiteffmpeg-android-natives, the desktop JNI artifacts (kiteffmpeg-desktop-natives
+# and the five kiteffmpeg-natives-<platform>), kiteffmpeg-web and kiteffmpeg-web-async to Maven
 # Central (Central Portal, with the Kotlin Toolchain). Since 2026-08-22 there is no Gradle plugin:
 # FFmpeg is embedded INSIDE the native klibs, so the fetch step below unpacks ALL 13 triples' zips
 # (dav1d inside every one) into native-libs/ before publishing, and cinterop embeds them.
@@ -7,7 +8,7 @@
 # v-tag no longer publishes anything by itself. The repository secrets below were set on
 # 2026-08-22, so this workflow IS runnable; publishing from the maintainer's machine remains
 # equally valid, with the same credentials in the four KOTLIN_TOOLCHAIN_* variables:
-#   ./kotlin publish mavenCentral -m kiteffmpeg -m kiteffmpeg-android-natives -m kiteffmpeg-web -m kiteffmpeg-web-async
+#   ./kotlin publish mavenCentral -m kiteffmpeg -m kiteffmpeg-android-natives -m kiteffmpeg-desktop-natives -m kiteffmpeg-natives-macos-arm64 -m kiteffmpeg-natives-macos-x64 -m kiteffmpeg-natives-linux-x64 -m kiteffmpeg-natives-linux-arm64 -m kiteffmpeg-natives-windows-x64 -m kiteffmpeg-web -m kiteffmpeg-web-async
 # Either path releases the deployment once the Central Portal has validated it (publishingMode: auto
 # in library.module-template.yaml). A workflow run with the release input off stays staged instead,
 # for a human Publish click.
@@ -146,25 +147,32 @@ jobs:
       # so a refusal stops the run early. It is written again once the web jars exist.
       - name: Bill of materials for the embedded FFmpeg and dav1d
         run: ./scripts/native-sbom.sh --archives build/prebuilt-ffmpeg
-      # The JVM jar carries a JNI library for macOS arm64, macOS x64, Linux x64, Linux arm64 and
-      # Windows x64. The Intel Mac library links with `-arch x86_64` on the arm64 runner. The last three are cross-linked here with konan's toolchain from the linux-x64, linux-arm64
-      # and mingw-x64 trees fetched above. The Android natives jar carries one library per ABI,
-      # linked with the NDK from the Android trees. Both checks fail while a library is missing,
-      # and the JVM jar is read back before anything is uploaded.
+      # Each desktop platform has its own JVM jar with one JNI library: kiteffmpeg-natives-macos-arm64,
+      # -macos-x64, -linux-x64, -linux-arm64 and -windows-x64 (#290). The Intel Mac library links
+      # with `-arch x86_64` on the arm64 runner. The last three are cross-linked here with konan's
+      # toolchain from the linux-x64, linux-arm64 and mingw-x64 trees fetched above. The Android
+      # natives jar carries one library per ABI, linked with the NDK from the Android trees. Both
+      # checks fail while a library is missing. Then each desktop jar is read back before anything
+      # is uploaded, and the kiteffmpeg-jvm jar must carry no library.
       - name: Link the JNI libraries and check the jars
         run: |
           set -euo pipefail
           ANDROID_NDK_HOME="$(bash .github/scripts/pinned-ndk.sh)"; export ANDROID_NDK_HOME
-          ./kotlin build -m kiteffmpeg -m kiteffmpeg-android-natives -p jvm
+          ./kotlin build -m kiteffmpeg -m kiteffmpeg-android-natives -m kiteffmpeg-desktop-natives -p jvm
           # `do` is a command of the kotlin script here, not the shell keyword.
           # shellcheck disable=SC1010
           ./kotlin do checkDesktopJni && ./kotlin check androidJni
-          jar="$(find build/tasks -name 'kiteffmpeg-jvm*.jar' -not -name '*sources*' | head -1)"
           for lib in macos-arm64/libkitecodec_jni.dylib macos-x64/libkitecodec_jni.dylib linux-x64/libkitecodec_jni.so \
                      linux-arm64/libkitecodec_jni.so windows-x64/kitecodec_jni.dll; do
-            unzip -l "${jar}" "kiteffmpeg-native/${lib}" > /dev/null \
-              || { echo "::error::${jar} carries no kiteffmpeg-native/${lib}" >&2; exit 1; }
+            platform="${lib%%/*}"
+            jar="build/tasks/_kiteffmpeg-natives-${platform}_jarJvm/kiteffmpeg-natives-${platform}-jvm.jar"
+            found="$(unzip -Z1 "${jar}" | grep '^kiteffmpeg-native/.*[^/]$' | grep -v '/manifest.txt$' || true)"
+            [ "${found}" = "kiteffmpeg-native/${lib}" ] \
+              || { echo "::error::${jar} must carry kiteffmpeg-native/${lib} only, and it carries: ${found:-nothing}" >&2; exit 1; }
           done
+          jvm="$(find build/tasks -name 'kiteffmpeg-jvm*.jar' -not -name '*sources*' | head -1)"
+          inside="$(unzip -Z1 "${jvm}" | grep -c '^kiteffmpeg-native/' || true)"
+          [ "${inside}" = 0 ] || { echo "::error::${jvm} carries ${inside} kiteffmpeg-native/ entries" >&2; exit 1; }
       # The web codec module, kite.mjs and kite.wasm, links with emscripten against a web FFmpeg
       # built here from the tag being published, with the same patches as the native trees, and
       # goes to the root of the kiteffmpeg-web jar. The two modules whose byte sources may answer
@@ -246,7 +254,7 @@ jobs:
           source "${RUNNER_TEMP}/emsdk/emsdk_env.sh"
           export KITEFFMPEG_EMSCRIPTEN_LLVM_BIN="${EMSDK}/upstream/bin"
           . scripts/test-signing-key.sh
-          ./kotlin publish mavenLocal -m kiteffmpeg -m kiteffmpeg-android-natives -m kiteffmpeg-web -m kiteffmpeg-web-async
+          ./kotlin publish mavenLocal -m kiteffmpeg -m kiteffmpeg-android-natives -m kiteffmpeg-desktop-natives -m kiteffmpeg-natives-macos-arm64 -m kiteffmpeg-natives-macos-x64 -m kiteffmpeg-natives-linux-x64 -m kiteffmpeg-natives-linux-arm64 -m kiteffmpeg-natives-windows-x64 -m kiteffmpeg-web -m kiteffmpeg-web-async
           mkdir -p build/attest
           ./scripts/attestation-subjects.sh maven > build/attest/maven.sha256
           ./scripts/attestation-subjects.sh release > build/attest/release.sha256
@@ -334,7 +342,7 @@ jobs:
           source "${RUNNER_TEMP}/emsdk/emsdk_env.sh"
           export KITEFFMPEG_EMSCRIPTEN_LLVM_BIN="${EMSDK}/upstream/bin"
           . scripts/test-signing-key.sh
-          ./kotlin publish mavenLocal -m kiteffmpeg -m kiteffmpeg-android-natives -m kiteffmpeg-web -m kiteffmpeg-web-async
+          ./kotlin publish mavenLocal -m kiteffmpeg -m kiteffmpeg-android-natives -m kiteffmpeg-desktop-natives -m kiteffmpeg-natives-macos-arm64 -m kiteffmpeg-natives-macos-x64 -m kiteffmpeg-natives-linux-x64 -m kiteffmpeg-natives-linux-arm64 -m kiteffmpeg-natives-windows-x64 -m kiteffmpeg-web -m kiteffmpeg-web-async
           ./scripts/attestation-subjects.sh maven > "${RUNNER_TEMP}/maven-here.sha256"
           if ! diff -u "${RUNNER_TEMP}/attested/maven.sha256" "${RUNNER_TEMP}/maven-here.sha256"; then
             echo "::error::this runner built other bytes than the attested ones; nothing was uploaded" >&2
@@ -358,7 +366,7 @@ jobs:
             sed -i '' 's/publishingMode: auto/publishingMode: manual/' library.module-template.yaml
             grep -q 'publishingMode: manual' library.module-template.yaml
           fi
-          ./kotlin publish mavenCentral -m kiteffmpeg -m kiteffmpeg-android-natives -m kiteffmpeg-web -m kiteffmpeg-web-async
+          ./kotlin publish mavenCentral -m kiteffmpeg -m kiteffmpeg-android-natives -m kiteffmpeg-desktop-natives -m kiteffmpeg-natives-macos-arm64 -m kiteffmpeg-natives-macos-x64 -m kiteffmpeg-natives-linux-x64 -m kiteffmpeg-natives-linux-arm64 -m kiteffmpeg-natives-windows-x64 -m kiteffmpeg-web -m kiteffmpeg-web-async
       # The same comparison once more, after the upload, from an emptied Maven Local. With the
       # release input off, a failure here means: drop the deployment on the portal.
       - name: The uploaded files are the attested ones
@@ -369,7 +377,7 @@ jobs:
           export KITEFFMPEG_EMSCRIPTEN_LLVM_BIN="${EMSDK}/upstream/bin"
           . scripts/test-signing-key.sh
           mv "$HOME/.m2/repository/io/github/yuroyami" "${RUNNER_TEMP}/before-upload"
-          ./kotlin publish mavenLocal -m kiteffmpeg -m kiteffmpeg-android-natives -m kiteffmpeg-web -m kiteffmpeg-web-async
+          ./kotlin publish mavenLocal -m kiteffmpeg -m kiteffmpeg-android-natives -m kiteffmpeg-desktop-natives -m kiteffmpeg-natives-macos-arm64 -m kiteffmpeg-natives-macos-x64 -m kiteffmpeg-natives-linux-x64 -m kiteffmpeg-natives-linux-arm64 -m kiteffmpeg-natives-windows-x64 -m kiteffmpeg-web -m kiteffmpeg-web-async
           ./scripts/attestation-subjects.sh maven > "${RUNNER_TEMP}/maven-again.sha256"
           if ! diff -u "${RUNNER_TEMP}/attested/maven.sha256" "${RUNNER_TEMP}/maven-again.sha256"; then
             echo "::error::the build gave other bytes after the upload than the attested ones" >&2

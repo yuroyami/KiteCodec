@@ -506,10 +506,10 @@ jobs:
           KITEFFMPEG_EXPECT_NO_GPU: "1"
         run: |
           set -euo pipefail
-          scripts/check-runtime-loaded-libraries.sh 'build/tasks/_kiteffmpeg_jniLinuxX64@kiteffmpeg-native/link/lib/libkitecodec_jni.so'
+          scripts/check-runtime-loaded-libraries.sh 'build/tasks/_kiteffmpeg-natives-linux-x64_jni@desktop-jni/link/lib/libkitecodec_jni.so'
           ./kotlin test -m kiteffmpeg -p jvm --include-classes='*LinuxHardwareFallbackTest'
-      # The desktop cross links run on macOS and Linux hosts only, so the Windows JNI library the
-      # jar ships is linked here, from the same prebuilt mingw-x64 tree, and the Windows job loads
+      # The desktop cross links run on macOS and Linux hosts only, so the Windows JNI library that
+      # kiteffmpeg-natives-windows-x64 ships is linked here, from the same prebuilt mingw-x64 tree, and the Windows job loads
       # it in a JVM (#203). The DLL must load on a machine without an NVIDIA or AMD driver, and on
       # a Windows N edition without Media Foundation, so it may not import their DLLs (#218).
       - name: Link the Windows JNI library
@@ -522,14 +522,14 @@ jobs:
           mkdir -p native-libs/lgpl/mingw-x64
           unzip -q "${asset}" -d native-libs/lgpl/mingw-x64
           rm -f "${asset}"
-          ./kotlin task ':kiteffmpeg:jniWindowsX64@kiteffmpeg-native'
-          dll='build/tasks/_kiteffmpeg_jniWindowsX64@kiteffmpeg-native/resources/kiteffmpeg-native/windows-x64/kitecodec_jni.dll'
+          ./kotlin task ':kiteffmpeg-natives-windows-x64:jni@desktop-jni'
+          dll='build/tasks/_kiteffmpeg-natives-windows-x64_jni@desktop-jni/resources/kiteffmpeg-native/windows-x64/kitecodec_jni.dll'
           test -f "${dll}"
           scripts/check-runtime-loaded-libraries.sh "${dll}"
       - uses: actions/upload-artifact@v7
         with:
           name: windows-x64-jni
-          path: build/tasks/_kiteffmpeg_jniWindowsX64@kiteffmpeg-native/resources/kiteffmpeg-native/windows-x64/
+          path: build/tasks/_kiteffmpeg-natives-windows-x64_jni@desktop-jni/resources/kiteffmpeg-native/windows-x64/
           if-no-files-found: error
           retention-days: 3
       # Kotlin/Native does not run on a Linux arm64 host, so the linux-arm64 JNI library is
@@ -546,12 +546,12 @@ jobs:
           unzip -q "${asset}" -d native-libs/lgpl/linux-arm64
           ./scripts/check-tree-patches.sh native-libs/lgpl/linux-arm64
           rm -f "${asset}"
-          ./kotlin task ':kiteffmpeg:jniLinuxArm64@kiteffmpeg-native'
-          test -f 'build/tasks/_kiteffmpeg_jniLinuxArm64@kiteffmpeg-native/resources/kiteffmpeg-native/linux-arm64/libkitecodec_jni.so'
+          ./kotlin task ':kiteffmpeg-natives-linux-arm64:jni@desktop-jni'
+          test -f 'build/tasks/_kiteffmpeg-natives-linux-arm64_jni@desktop-jni/resources/kiteffmpeg-native/linux-arm64/libkitecodec_jni.so'
       - uses: actions/upload-artifact@v7
         with:
           name: linux-arm64-jni
-          path: build/tasks/_kiteffmpeg_jniLinuxArm64@kiteffmpeg-native/resources/kiteffmpeg-native/linux-arm64/
+          path: build/tasks/_kiteffmpeg-natives-linux-arm64_jni@desktop-jni/resources/kiteffmpeg-native/linux-arm64/
           if-no-files-found: error
           retention-days: 3
       - name: Link sample
@@ -847,7 +847,7 @@ jobs:
           ANDROID_NDK_HOME="$(bash .github/scripts/pinned-ndk.sh)"; export ANDROID_NDK_HOME
           # The toolchain signs a mavenLocal publish too. This job has no release key, so it uses a throwaway one.
           . scripts/test-signing-key.sh
-          ./kotlin publish mavenLocal -m kiteffmpeg -m kiteffmpeg-android-natives
+          ./kotlin publish mavenLocal -m kiteffmpeg -m kiteffmpeg-android-natives -m kiteffmpeg-desktop-natives -m kiteffmpeg-natives-macos-arm64 -m kiteffmpeg-natives-macos-x64 -m kiteffmpeg-natives-linux-x64 -m kiteffmpeg-natives-linux-arm64 -m kiteffmpeg-natives-windows-x64
       # The consumer is a Gradle project, so this job installs Gradle for it. The library build
       # itself does not use Gradle.
       - uses: actions/setup-java@v6

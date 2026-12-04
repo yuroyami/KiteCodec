@@ -15,7 +15,7 @@ that the page loads.
 | `androidNativeArm32`, `androidNativeArm64`, `androidNativeX64` | FFmpeg inside the klib, for Kotlin/Native code on Android |
 | `iosArm64`, `iosSimulatorArm64`, `iosX64` | FFmpeg inside the klib |
 | `tvosArm64`, `tvosSimulatorArm64` | FFmpeg inside the klib |
-| `macosArm64` | FFmpeg inside the klib. Kotlin 2.5.0 removed `macosX64`, so Intel Macs use the JVM jar. |
+| `macosArm64` | FFmpeg inside the klib. Kotlin 2.5.0 removed `macosX64`, so Intel Macs use the JVM. |
 | `linuxX64`, `linuxArm64`, `mingwX64` | FFmpeg inside the klib |
 | `jvm` | The API, for Java 11 or later. FFmpeg and the JNI library come in one jar per platform: macOS arm64, macOS x64, Linux x64, Linux arm64 and Windows x64 ([The JVM](#the-jvm)). |
 | `wasmJs` | The API only. The page serves the FFmpeg module ([Getting started](getting-started.md#set-up-the-web)). |
@@ -37,7 +37,7 @@ The JVM looks for the JNI library in this order:
 3. The copy on the classpath for this operating system and processor, at
    `kiteffmpeg-native/<os>-<arch>/`, extracted once to a temporary directory.
 
-On a platform that the jar does not carry, and with neither property set, the first call throws
+On a platform that has no jar, and with neither property set, the first call throws
 `UnsatisfiedLinkError`, naming `os.name` and `os.arch` and the two properties. Only `amd64` or
 `x86_64` and `aarch64` or `arm64` on macOS, Linux and Windows name a bundle; any other processor,
 such as 32-bit ARM, RISC-V or 32-bit x86, gets that error rather than a library built for another

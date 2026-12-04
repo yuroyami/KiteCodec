@@ -39,13 +39,16 @@ Each line is something that bit someone. Delete a line when it stops being true.
   FFmpeg tree builds with `-p` for that platform only.
 - A toolchain publish builds every platform in one run, so a `./kotlin publish mavenLocal -m
   kiteffmpeg -m kiteffmpeg-android-natives` for the sibling player needs every FFmpeg tree, and an
-  arm64 Mac for the Apple platforms. The web codec module is the `kiteffmpeg-web` jar: add
+  arm64 Mac for the Apple platforms. Add `-m kiteffmpeg-desktop-natives` and the five
+  `-m kiteffmpeg-natives-<platform>` modules, or the JVM variant points at artifacts that `~/.m2`
+  does not have. The web codec module is the `kiteffmpeg-web` jar: add
   `-m kiteffmpeg-web` (and `-m kiteffmpeg-web-async`) when the player needs it from `~/.m2`.
 - The desktop JNI libraries for Linux x64, Linux arm64 and Windows x64 are cross-linked with konan
   whenever their FFmpeg trees exist, and the build writes the small platform JNI header itself, so
   Docker is not needed. Both macOS libraries link with Apple clang on an arm64 Mac, the Intel one
-  with `-arch x86_64`. `./kotlin do checkDesktopJni` fails unless the jar carries all five
-  libraries, and the publish workflow runs it before the upload.
+  with `-arch x86_64`. Each library has its own module, `kiteffmpeg-natives-<platform>`, and
+  `./kotlin do checkDesktopJni` fails unless each jar carries its one library. The publish
+  workflow runs it before the upload (#290).
 - The JNI libraries in the jars are stripped. Each link task keeps the unstripped copy under
   `build/tasks/<task>/link/symbols/<platform>/`, so read `nm` or a crash address there, not in
   the jar (#192). The ELF and Windows links run twice, once with `--strip-all`, and the Windows

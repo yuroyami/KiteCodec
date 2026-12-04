@@ -11,9 +11,11 @@ import java.nio.file.Files
  *    deliberately broken library, so it must beat everything else.
  * 2. `System.loadLibrary`, which reads `java.library.path`. This is how a packager (jpackage, a
  *    distro package, a Gradle run task) supplies its own copy without unpacking anything.
- * 3. The copy bundled in this jar under `native/<os>-<arch>/`, extracted into a temporary folder
- *    named after the bundle's hash, which every later launch reuses ([JniExtraction]).
- *    This is what makes `implementation("...:kiteffmpeg")` enough for a desktop app.
+ * 3. The copy at `kiteffmpeg-native/<os>-<arch>/` on the classpath, extracted into a temporary folder
+ *    named after the bundle's hash, which every later launch reuses ([JniExtraction]). The jar
+ *    `kiteffmpeg-natives-<os>-<arch>` carries it, and `kiteffmpeg` depends on all five of them
+ *    through `kiteffmpeg-desktop-natives` (#290). So `implementation("...:kiteffmpeg")` is enough
+ *    for a desktop app.
  */
 internal actual object JniLibrary {
     actual val isAndroid: Boolean = false
@@ -38,8 +40,8 @@ internal actual object JniLibrary {
         // dependencies it loads through @loader_path, so they must all sit in one directory
         // before the load; extracting only the library would fail at the first missing symbol.
         val platformDirectory = platformDirectory ?: throw UnsatisfiedLinkError(
-            "kitecodec_jni is not on java.library.path, and this build of kiteffmpeg carries no " +
-                "native library for os.name=${System.getProperty("os.name")}, " +
+            "kitecodec_jni is not on java.library.path, and kiteffmpeg has no native library for " +
+                "os.name=${System.getProperty("os.name")}, " +
                 "os.arch=${System.getProperty("os.arch")}; supply one with -Dkiteffmpeg.jni.path " +
                 "or -Djava.library.path.",
         )
@@ -49,15 +51,15 @@ internal actual object JniLibrary {
             ?.map { it.trim() }
             ?.filter { it.isNotEmpty() }
             ?: throw UnsatisfiedLinkError(
-                "kitecodec_jni is neither on java.library.path nor bundled at $directoryResource. " +
-                    "This build of kiteffmpeg carries no native library for $platformDirectory; " +
-                    "supply one with -Dkiteffmpeg.jni.path or -Djava.library.path.",
+                "kitecodec_jni is neither on java.library.path nor on the classpath at $directoryResource. " +
+                    "Add the artifact io.github.yuroyami:kiteffmpeg-natives-$platformDirectory, or " +
+                    "supply the library with -Dkiteffmpeg.jni.path or -Djava.library.path.",
             )
 
         val bundle = manifest.map { name ->
             val stream = JniLibrary::class.java.getResourceAsStream("$directoryResource/$name")
                 ?: throw UnsatisfiedLinkError(
-                    "the bundle manifest names $name but $directoryResource/$name is not in the jar.",
+                    "the bundle manifest names $name but $directoryResource/$name is not on the classpath.",
                 )
             JniExtraction.BundleFile(name, stream.use { it.readBytes() })
         }

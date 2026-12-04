@@ -5,7 +5,7 @@
 #
 # Every published artifact that runs native code embeds FFmpeg, the dav1d AV1 decoder, the libopus
 # encoder and the LAME MP3 encoder, linked statically: the per-target klibs, the native library in
-# the JVM jar and the JNI libraries in the Android AAR. The desktop ones (macOS, Linux and Windows)
+# each desktop JVM jar and the JNI libraries in the Android AAR. The desktop ones (macOS, Linux and Windows)
 # also embed the libvpx VP9 encoder. The Linux ones compile NVDEC, NVENC and VAAPI against the
 # nv-codec-headers and libva headers, and embed KiteFFmpeg's libva loader. The Windows one compiles
 # NVENC and AMF against the nv-codec-headers and AMF headers. All of them come from the prebuilt
@@ -421,7 +421,7 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
                 licenseConcluded: "NOASSERTION",
                 copyrightText: "NOASSERTION",
                 filesAnalyzed: false,
-                comment: ("Its klibs, the native library in its JVM jar and the JNI libraries in its Android AAR link the libraries below statically. "
+                comment: ("Its klibs, the native libraries in its JVM jars and the JNI libraries in its Android AAR link the libraries below statically. "
                     + (if ($web | length) > 0 then "Each web jar (or web zip, up to 0.5.1) links FFmpeg alone. " else "" end)
                     + "Each package names its own licence.")
             }]

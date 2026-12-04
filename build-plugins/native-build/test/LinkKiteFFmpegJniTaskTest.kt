@@ -177,20 +177,20 @@ class LinkKiteFFmpegJniTaskTest {
     }
 
     @Test
-    fun theJarStagesEveryDesktopRecipeAndAReleaseCheckDemandsThem() {
-        val pluginYaml = repoRoot().resolve("build-plugins/kiteffmpeg-native/plugin.yaml").readText()
-        val actions = repoRoot().resolve("build-plugins/kiteffmpeg-native/src/nativeTasks.kt").readText()
-        (listOf("macos-arm64") + LinkKiteFFmpegJniTask.DESKTOP_JNI_RECIPES.map { it.platformDirectory }).forEach { platform ->
-            assertSourceContains(pluginYaml, "platformDirectory: $platform")
+    fun eachDesktopRecipeLinksInItsOwnModuleAndAReleaseCheckDemandsIt() {
+        val pluginYaml = repoRoot().resolve("build-plugins/desktop-jni/plugin.yaml").readText()
+        val link = repoRoot().resolve("build-plugins/native-build/src/DesktopJni.kt").readText()
+        LinkKiteFFmpegJniTask.DESKTOP_JNI_RECIPES.forEach { recipe ->
+            assertSourceContains(
+                repoRoot().resolve("${DesktopJni.moduleName(recipe.platformDirectory)}/module.yaml").readText(),
+                "platform: ${recipe.platformDirectory}\n    ffmpegTree: ${recipe.ffmpegDirName}",
+            )
         }
-        listOf("MacosArm64", "LinuxX64", "LinuxArm64", "WindowsX64").forEach { suffix ->
-            assertSourceContains(pluginYaml, "- directory: ${'$'}{tasks.jni$suffix.action.resourcesDir}\n      fragment: \"@jvm\"")
-            assertSourceContains(pluginYaml, "- ${'$'}{tasks.jni$suffix.action.resourcesDir}")
-        }
-        assertSourceContains(pluginYaml, "- name: checkDesktopJni\n    performedBy: desktopJni")
-        assertSourceContains(actions, "jniPlatformHeader.set(LinkKiteFFmpegJniTask.jniPlatformHeader(desktop))")
-        assertSourceContains(actions, "exportControlFile.set(jni.resolve(\"exports.def\"))")
-        assertTrue("ExtractJdkHeadersTask" !in actions, "the desktop links must not need a container for JDK headers")
+        assertSourceContains(pluginYaml, "generated:\n  resources:\n    - directory: ${'$'}{tasks.jni.action.resourcesDir}")
+        assertSourceContains(pluginYaml, "- name: checkDesktopJni\n    performedBy: checkJni")
+        assertSourceContains(link, "jniPlatformHeader.set(LinkKiteFFmpegJniTask.jniPlatformHeader(desktop))")
+        assertSourceContains(link, "exportControlFile.set(jniSources.resolve(\"exports.def\"))")
+        assertTrue("ExtractJdkHeadersTask" !in link, "the desktop links must not need a container for JDK headers")
     }
 
     @Test
@@ -300,6 +300,7 @@ class LinkKiteFFmpegJniTaskTest {
     @Test
     fun theLinksCompileTheirOwnHelpersAndUseThePlatformExportControls() {
         val actions = repoRoot().resolve("build-plugins/kiteffmpeg-native/src/nativeTasks.kt").readText()
+        val desktop = repoRoot().resolve("build-plugins/native-build/src/DesktopJni.kt").readText()
         val android = repoRoot().resolve("build-plugins/android-jni/src/androidJniTasks.kt").readText()
         val androidYaml = repoRoot().resolve("build-plugins/android-jni/plugin.yaml").readText()
 
@@ -316,8 +317,8 @@ class LinkKiteFFmpegJniTaskTest {
         assertSourceContains(android, "checkJniRegistration(jniSources.toFile())")
 
         // macOS: Mach-O export list. The harness: the hermetic fake header and the corrupt descriptor.
-        assertSourceContains(actions, "exportControlFile.set(jni.resolve(\"exports.macos\"))")
-        assertSourceContains(actions, "exportControlKind.set(LinkKiteFFmpegJniTask.ExportControlKind.MACHO_EXPORTED_SYMBOLS)")
+        assertSourceContains(desktop, "exportControlFile.set(jniSources.resolve(\"exports.macos\"))")
+        assertSourceContains(desktop, "exportControlKind.set(LinkKiteFFmpegJniTask.ExportControlKind.MACHO_EXPORTED_SYMBOLS)")
         assertSourceContains(actions, "fakeHeaders.resolve(\"major_mismatch/kitecodec_ffmpeg_versions.h\")")
         assertSourceContains(actions, "ffmpegIncludeDirs.set(listOf(opaqueInclude.absolutePath, ffmpeg.includeDir))")
         assertSourceContains(actions, "compileKiteFFmpegCForJniMacosArm64MajorMismatch")
@@ -427,11 +428,11 @@ class LinkKiteFFmpegJniTaskTest {
 
     @Test
     fun theDesktopAndAndroidLinksStripAndKeepTheirSymbols() {
-        val actions = repoRoot().resolve("build-plugins/kiteffmpeg-native/src/nativeTasks.kt").readText()
+        val desktop = repoRoot().resolve("build-plugins/native-build/src/DesktopJni.kt").readText()
         val android = repoRoot().resolve("build-plugins/android-jni/src/androidJniTasks.kt").readText()
-        assertSourceContains(actions, "strip.set(LinkKiteFFmpegJniTask.MACHO_STRIP)")
-        assertSourceContains(actions, "strip.set(LinkKiteFFmpegJniTask.JniStrip.Linker)")
-        assertSourceContains(actions, "symbolsLibrary.set(work.resolve(\"symbols/${'$'}platformDirectory/")
+        assertSourceContains(desktop, "strip.set(LinkKiteFFmpegJniTask.MACHO_STRIP)")
+        assertSourceContains(desktop, "strip.set(LinkKiteFFmpegJniTask.JniStrip.Linker)")
+        assertSourceContains(desktop, "symbolsLibrary.set(linkDir.resolve(\"symbols/${'$'}platform/")
         assertSourceContains(android, "LinkKiteFFmpegJniTask.ndkStrip(androidNdkHome().absolutePath), \"--strip-unneeded\"")
         assertSourceContains(android, "symbolsLibrary.set(work.resolve(\"symbols/${'$'}abi/libkitecodec_jni.so\"))")
         assertEquals(

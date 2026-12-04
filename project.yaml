@@ -1,6 +1,7 @@
 modules:
   - build-plugins/abi-check
   - build-plugins/android-jni
+  - build-plugins/desktop-jni
   - build-plugins/dokka
   - build-plugins/kiteffmpeg-native
   - build-plugins/native-build
@@ -8,6 +9,12 @@ modules:
   - kiteffmpeg
   - kiteffmpeg-android-check
   - kiteffmpeg-android-natives
+  - kiteffmpeg-desktop-natives
+  - kiteffmpeg-natives-linux-arm64
+  - kiteffmpeg-natives-linux-x64
+  - kiteffmpeg-natives-macos-arm64
+  - kiteffmpeg-natives-macos-x64
+  - kiteffmpeg-natives-windows-x64
   - kiteffmpeg-sample
   - kiteffmpeg-sample-linux
   - kiteffmpeg-sample-macos
@@ -20,6 +27,7 @@ modules:
 plugins:
   - //build-plugins/abi-check
   - //build-plugins/android-jni
+  - //build-plugins/desktop-jni
   - //build-plugins/dokka
   - //build-plugins/kiteffmpeg-native
   - //build-plugins/web-package

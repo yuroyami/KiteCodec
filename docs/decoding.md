@@ -772,8 +772,8 @@ try {
 ## Platforms
 
 Decoding works on Kotlin/Native, the JVM, Android and `wasmJs`. Native code calls FFmpeg through
-cinterop, and the JVM and Android call it through JNI. The JVM jar carries the library for macOS
-arm64, Linux x64, Linux arm64 and Windows x64. On any other platform, the first call throws
+cinterop, and the JVM and Android call it through JNI. The JVM has the library for macOS
+arm64, macOS x64, Linux x64, Linux arm64 and Windows x64, one jar per platform. On any other platform, the first call throws
 `UnsatisfiedLinkError`, as [Platform support](platforms.md) describes.
 
 The low-level decoder API also takes an exact FFmpeg decoder name. On Android,

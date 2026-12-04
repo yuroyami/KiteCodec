@@ -294,7 +294,7 @@ open class LinkKiteFFmpegJniTask(
         val sixteenKibPages: Boolean,
     )
 
-    /** One desktop JVM platform whose JNI library the jar carries beside the macOS one. */
+    /** One desktop JVM platform besides macOS, whose JNI library its `kiteffmpeg-natives-<platform>` jar carries. */
     data class DesktopJniRecipe(
         /** The jar resource directory `JniLibrary.jvm.kt` reads, such as `linux-x64`. */
         val platformDirectory: String,
@@ -396,8 +396,8 @@ open class LinkKiteFFmpegJniTask(
         )
 
         /**
-         * The JVM platforms besides macOS arm64 whose JNI library the jar carries. Each is
-         * cross-linked with konan's toolchain ([konanJniLinkTools]), which works from any host,
+         * The JVM platforms besides macOS, each with its `kiteffmpeg-natives-<platform>` jar. Each
+         * is cross-linked with konan's toolchain ([konanJniLinkTools]), which works from any host,
          * so the publish workflow links all three on its macOS runner.
          */
         val DESKTOP_JNI_RECIPES: List<DesktopJniRecipe> = listOf(

@@ -173,8 +173,8 @@ listener.close()
 
 ## A native crash shows addresses instead of FFmpeg's function names
 
-The JNI libraries in the JVM jar and in `kiteffmpeg-android-natives` carry no symbol tables. This
-makes the JVM jar's libraries about 11 MB smaller, unpacked. So a JVM crash log
+The JNI libraries in the desktop JVM jars and in `kiteffmpeg-android-natives` carry no symbol tables.
+This makes the desktop libraries about 11 MB smaller, unpacked. So a JVM crash log
 (`hs_err_pid*.log`) or an Android tombstone shows FFmpeg's frames as `libkitecodec_jni.so+0x...`
 addresses.
 

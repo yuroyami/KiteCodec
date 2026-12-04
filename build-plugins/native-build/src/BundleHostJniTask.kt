@@ -25,7 +25,7 @@ open class BundleHostJniTask : BuildStep() {
 
     init {
         group = "kiteffmpeg"
-        description = "Bundles the desktop JNI library and its non-system dependencies for the jvm jar."
+        description = "Bundles the desktop JNI library and its non-system dependencies for its platform jar."
     }
 
     /**

@@ -4,13 +4,11 @@ import io.github.yuroyami.kiteffmpeg.buildtools.Bakes
 import io.github.yuroyami.kiteffmpeg.buildtools.BuildFFmpegTask
 import io.github.yuroyami.kiteffmpeg.buildtools.BuildFailure
 import io.github.yuroyami.kiteffmpeg.buildtools.BuildLog
-import io.github.yuroyami.kiteffmpeg.buildtools.BundleHostJniTask
 import io.github.yuroyami.kiteffmpeg.buildtools.CheckCinteropCouplingTask
 import io.github.yuroyami.kiteffmpeg.buildtools.CheckFFmpegRecipesTask
 import io.github.yuroyami.kiteffmpeg.buildtools.CheckReleaseTargetMirrorTask
 import io.github.yuroyami.kiteffmpeg.buildtools.CheckWasmBindingMirrorTask
 import io.github.yuroyami.kiteffmpeg.buildtools.CompareCodecContractTask
-import io.github.yuroyami.kiteffmpeg.buildtools.ElfHardening
 import io.github.yuroyami.kiteffmpeg.buildtools.checkJniRegistration
 import java.io.File
 import java.nio.file.Path
@@ -140,38 +138,4 @@ fun compareCodecContract(transcriptDir: String) {
         jvmTranscript.set(jvm)
         macosArm64Transcript.set(macos)
     }.compare()
-}
-
-/**
- * Fails unless every desktop JVM platform has its JNI library. A release runs this before it publishes,
- * so the JVM jar cannot ship without one of them.
- */
-@TaskAction(ExecutionAvoidance.Disabled)
-fun checkDesktopJni(
-    platforms: List<String>,
-    @Input resourcesDirs: List<Path>,
-) {
-    val found = resourcesDirs.flatMap { dir ->
-        dir.toFile().resolve(BundleHostJniTask.RESOURCE_ROOT).listFiles().orEmpty()
-            .filter { it.resolve(BundleHostJniTask.MANIFEST_NAME).isFile }
-            .map { it.name }
-    }.toSet()
-    val missing = platforms.filterNot { it in found }
-    if (missing.isNotEmpty()) {
-        throw BuildFailure(
-            "The JVM jar has no JNI library for ${missing.joinToString()}. Bake the FFmpeg trees of those " +
-                "platforms, and link macos-arm64 and macos-x64 on an arm64 Mac.",
-        )
-    }
-    // A Linux library must keep the hardening its link asks for, which no test can see (#224).
-    val weak = resourcesDirs.flatMap { dir ->
-        dir.toFile().resolve(BundleHostJniTask.RESOURCE_ROOT).listFiles().orEmpty()
-            .filter { it.name.startsWith("linux-") }
-            .flatMap { platform -> platform.listFiles().orEmpty().filter { it.name.endsWith(".so") } }
-    }.mapNotNull { library ->
-        val missing = ElfHardening.read(library.readBytes()).missing
-        if (missing.isEmpty()) null else "${library.parentFile.name}/${library.name} lacks ${missing.joinToString()}"
-    }
-    if (weak.isNotEmpty()) throw BuildFailure("The JVM jar carries an unhardened JNI library: ${weak.joinToString("; ")}")
-        BuildLog.lifecycle("[KiteFFmpeg] the JVM jar carries JNI libraries for ${platforms.joinToString()}")
 }

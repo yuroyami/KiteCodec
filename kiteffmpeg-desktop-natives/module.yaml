@@ -1,0 +1,26 @@
+# The desktop JNI libraries of KiteFFmpeg for the JVM. This jar is empty: the module depends on the five
+# kiteffmpeg-natives-<platform> modules, and the JVM variant of kiteffmpeg depends on it. An app that ships
+# for one platform excludes this module and depends on that platform's module instead. See docs/platforms.md.
+product: jvm/lib
+
+description: >-
+  The desktop JNI libraries of KiteFFmpeg for macOS arm64, macOS x64, Linux x64, Linux arm64 and Windows x64.
+  This artifact carries nothing itself and depends on the five kiteffmpeg-natives-<platform> artifacts.
+
+apply:
+  - ../library.module-template.yaml
+
+dependencies:
+  - //kiteffmpeg-natives-macos-arm64
+  - //kiteffmpeg-natives-macos-x64
+  - //kiteffmpeg-natives-linux-x64
+  - //kiteffmpeg-natives-linux-arm64
+  - //kiteffmpeg-natives-windows-x64
+
+settings:
+  publishing:
+    pom:
+      name: KiteFFmpeg desktop natives
+      licenses:
+        - name: The Apache License, Version 2.0
+          url: https://www.apache.org/licenses/LICENSE-2.0.txt
