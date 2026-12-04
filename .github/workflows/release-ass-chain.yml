@@ -71,9 +71,9 @@ jobs:
           - { target: mingw-x64,            task: MingwX64 }
           - { target: wasm32,               task: Wasm32 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The Kotlin Toolchain downloads, and the konan toolchains that the Linux and Windows chains use.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/Library/Caches/JetBrains/Kotlin
@@ -121,7 +121,7 @@ jobs:
       - name: Package
         run: bash scripts/package-ass-chain.sh ${{ matrix.target }}
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ass-chain-${{ matrix.target }}
           path: |
@@ -137,8 +137,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: ass-chain-linux-x64
           path: dist
@@ -157,7 +157,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Archive the four pinned checkouts
         run: |
           set -euo pipefail
@@ -185,7 +185,7 @@ jobs:
           archive harfbuzz "$HARFBUZZ_TAG" https://github.com/harfbuzz/harfbuzz.git
           archive libass "$LIBASS_TAG" https://github.com/libass/libass.git
           ls -l dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ass-chain-sources
           path: |
@@ -204,13 +204,13 @@ jobs:
       id-token: write      # OIDC token for the provenance attestation
       attestations: write  # store the attestation
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: assets
           merge-multiple: true
       # Which run and commit built each zip, as the FFmpeg release attests its binaries (#226).
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: assets/*.zip
       - name: Attach the chains to the release

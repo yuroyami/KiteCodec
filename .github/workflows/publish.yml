@@ -91,7 +91,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Assert version match
         run: |
           # The `version:` line under `publishing:` (the one under `kotlin:` is the Kotlin version).
@@ -126,9 +126,9 @@ jobs:
       contents: read
       attestations: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The Kotlin Toolchain downloads (JDK, Kotlin/Native, Node), and konan's LLVM and sysroots.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/Library/Caches/JetBrains/Kotlin
@@ -203,7 +203,7 @@ jobs:
           unzip -q -o "${web}" kite.mjs kite.wasm -d build/kite-web
           unzip -q -o "${web_async}" kite-jspi.mjs kite-jspi.wasm kite-asyncify.mjs kite-asyncify.wasm -d build/kite-web-async
       # JSPI needs a recent engine, and the runner's own Node may be older.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - name: Web tests against the modules in the web jars
@@ -219,7 +219,7 @@ jobs:
             --web-zip "build/web-jars/kiteffmpeg-web-${{ inputs.version }}.jar" \
             --web-zip "build/web-jars/kiteffmpeg-web-async-${{ inputs.version }}.jar"
       - name: Keep the bill of materials
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: native-sbom-${{ inputs.version }}
           path: build/sbom/
@@ -230,7 +230,7 @@ jobs:
       - name: Debug symbols of the JNI libraries
         run: ./scripts/jni-symbols-zip.sh "build/jni-symbols/kiteffmpeg-${{ inputs.version }}-jni-symbols.zip"
       - name: Keep the debug symbols
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jni-symbols-${{ inputs.version }}
           path: build/jni-symbols/
@@ -259,13 +259,13 @@ jobs:
             exit 1
           fi
       - name: Keep the list of files to attest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: attestation-subjects-${{ inputs.version }}
           path: build/attest/subjects-*.sha256
           if-no-files-found: error
       - name: Keep the list of Maven files for the upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: maven-list-${{ inputs.version }}
           path: build/attest/maven.sha256
@@ -282,7 +282,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: attestation-subjects-${{ inputs.version }}
           path: subjects
@@ -309,8 +309,8 @@ jobs:
       contents: read
       attestations: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         with:
           path: |
             ~/Library/Caches/JetBrains/Kotlin
@@ -322,7 +322,7 @@ jobs:
         uses: ./.github/actions/publish-inputs
         with:
           token: ${{ github.token }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: maven-list-${{ inputs.version }}
           path: ${{ runner.temp }}/attested
@@ -386,7 +386,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: jni-symbols-${{ inputs.version }}
           path: jni-symbols

@@ -73,7 +73,7 @@ runs:
     # and both jobs of publish.yml link the same bytes.
     - name: Cache the web FFmpeg build
       id: ffmpeg-web
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: native-libs/lgpl/wasm32
         key: ffmpeg-wasm32-lgpl-n9.1-emcc-7.0.1-${{ hashFiles('build-plugins/native-build/src/BuildFFmpegWasmTask.kt', 'native/patches/ffmpeg/*.patch') }}

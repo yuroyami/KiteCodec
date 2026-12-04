@@ -65,10 +65,10 @@ jobs:
     # Sized for a cold-cache build of the vendored tree from source. Matches the vendored-lgpl job.
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The Kotlin Toolchain keeps its JDK, Kotlin/Native and Node in the first folder. Kotlin/Native
       # keeps its LLVM and per-target sysroots in ~/.konan.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/Library/Caches/JetBrains/Kotlin
@@ -91,7 +91,7 @@ jobs:
         run: brew install nasm meson ninja svt-av1 aom libvpx opus lame webp freetype harfbuzz fribidi libass ffmpeg jq
       - name: Cache the vendored FFmpeg and dav1d builds
         id: ffmpeg-vendored
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             native-libs/lgpl/macos-arm64
@@ -202,7 +202,7 @@ jobs:
         run: scripts/e2e.sh "$(find build/tasks -name 'kiteffmpeg-sample-macos.kexe' -type f | head -1)"
       - name: Upload build reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-macos-arm64
           path: |
@@ -218,8 +218,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         with:
           path: |
             ~/Library/Caches/JetBrains/Kotlin
@@ -275,7 +275,7 @@ jobs:
         run: python3 scripts/web-tests/run.py --platform js --platform wasmJs --platform wasmJsBrowser
       - name: Upload build reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-ffmpeg-identity-gate
           path: |
@@ -293,8 +293,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         with:
           path: |
             ~/Library/Caches/JetBrains/Kotlin
@@ -319,7 +319,7 @@ jobs:
       # version as well as the build recipe, the source patches and the FFmpeg tag.
       - name: Cache the web FFmpeg build
         id: ffmpeg-web
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: native-libs/lgpl/wasm32
           key: ffmpeg-wasm32-lgpl-n9.1-emcc-${{ steps.emscripten.outputs.version }}-${{ hashFiles('build-plugins/native-build/src/BuildFFmpegWasmTask.kt', 'native/patches/ffmpeg/*.patch') }}
@@ -335,7 +335,7 @@ jobs:
           # shellcheck disable=SC1010
           ./kotlin do linkKiteFFmpegWasmModule
       # JSPI needs a recent engine, and the runner's own Node may be older.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - name: Check the asynchronous codec modules (node)
@@ -354,7 +354,7 @@ jobs:
         run: python3 scripts/web-tests/run.py --platform worker --require-modules
       - name: Upload build reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-web-codec-module
           path: |
@@ -368,8 +368,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cache/JetBrains/Kotlin
@@ -427,7 +427,7 @@ jobs:
           rm -f "${asset}"
           ./kotlin task ':kiteffmpeg:jniWindowsX64@kiteffmpeg-native'
           test -f 'build/tasks/_kiteffmpeg_jniWindowsX64@kiteffmpeg-native/resources/kiteffmpeg-native/windows-x64/kitecodec_jni.dll'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-x64-jni
           path: build/tasks/_kiteffmpeg_jniWindowsX64@kiteffmpeg-native/resources/kiteffmpeg-native/windows-x64/
@@ -439,7 +439,7 @@ jobs:
         run: scripts/e2e.sh "$(find build/tasks -name 'kiteffmpeg-sample-linux.kexe' -type f | head -1)"
       - name: Upload build reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-linux-x64
           path: |
@@ -456,7 +456,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install clang, the sanitizer runtime and FFmpeg
         run: |
           sudo apt-get update
@@ -496,8 +496,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         with:
           path: |
             ~/Library/Caches/JetBrains/Kotlin
@@ -517,7 +517,7 @@ jobs:
       # a change to either invalidates both trees together.
       - name: Cache the vendored FFmpeg and dav1d builds
         id: ffmpeg-vendored
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             native-libs/lgpl/macos-arm64
@@ -545,7 +545,7 @@ jobs:
         run: scripts/e2e.sh "$(find build/tasks -name 'kiteffmpeg-sample-macos.kexe' -type f | head -1)"
       - name: Upload build reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-vendored-lgpl
           path: |
@@ -566,8 +566,8 @@ jobs:
           - { abi: arm32, triple: android-arm32, task: AndroidArm32, platform: androidNativeArm32 }
           - { abi: x64,   triple: android-x64,   task: AndroidX64,   platform: androidNativeX64 }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cache/JetBrains/Kotlin
@@ -578,7 +578,7 @@ jobs:
       # The NDK cross-compile of FFmpeg takes ~6 min per ABI, so cache the resulting static libs
       # and only rebuild when the build recipes (codec set, flags) or the patches change.
       # Both trees and both sources: dav1d installs to native-libs/deps/<triple>/dav1d.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: ffmpeg-android
         with:
           path: |
@@ -602,7 +602,7 @@ jobs:
         run: ./kotlin build -m kiteffmpeg -p ${{ matrix.platform }}
       - name: Upload build reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-android-${{ matrix.abi }}
           path: |
@@ -637,8 +637,8 @@ jobs:
             toolchainCache: ~/Library/Caches/JetBrains/Kotlin
             triples: macos-arm64 macos-x64 ios-arm64 ios-simulator-arm64 ios-x64 tvos-arm64 tvos-simulator-arm64 linux-x64 linux-arm64 mingw-x64 android-arm64 android-arm32 android-x64
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         with:
           path: |
             ${{ matrix.toolchainCache }}
@@ -675,11 +675,11 @@ jobs:
           ./kotlin publish mavenLocal -m kiteffmpeg -m kiteffmpeg-android-natives
       # The consumer is a Gradle project, so this job installs Gradle for it. The library build
       # itself does not use Gradle.
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           gradle-version: 9.8.1
       - name: Generate throwaway consumer project
@@ -746,7 +746,7 @@ jobs:
           echo "$out" | grep -q "KITECODEC_SMOKE avutil="
       - name: Upload build reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-consumer-e2e-${{ matrix.label }}
           path: |
@@ -765,8 +765,8 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         with:
           path: |
             ~/AppData/Local/JetBrains/Kotlin
@@ -812,7 +812,7 @@ jobs:
       # The windows-x64 JNI library, which the Linux job linked from the same tree, loaded in a JVM
       # with the JNI boundary harness and the contract suite (#203). A Windows host does not link
       # the desktop libraries itself, so the tests take it through kiteffmpeg.jni.path.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: windows-x64-jni
           path: windows-x64-jni
@@ -841,7 +841,7 @@ jobs:
           }
       - name: Upload build reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-windows-x64
           path: |

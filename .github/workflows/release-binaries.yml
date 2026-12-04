@@ -67,7 +67,7 @@ jobs:
           - { abi: arm32, triple: android-arm32, task: AndroidArm32 }
           - { abi: x64,   triple: android-x64,   task: AndroidX64 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # meson + ninja + nasm are dav1d's build system and assembler (nasm for the x64 ABI).
       - name: Install build deps
         run: sudo apt-get update && sudo apt-get install -y meson ninja-build nasm
@@ -87,7 +87,7 @@ jobs:
       - name: Package
         run: bash .github/scripts/package-ffmpeg.sh "${{ github.event.inputs.ffmpeg_version }}" lgpl ${{ matrix.triple }}
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ffmpeg-lgpl-${{ matrix.triple }}
           path: |
@@ -113,7 +113,7 @@ jobs:
           - { triple: macos-arm64,          task: MacosArm64 }
           - { triple: macos-x64,            task: MacosX64 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # meson/ninja are dav1d's build system; nasm assembles the x86_64 asm for BOTH dav1d and
       # FFmpeg on the two Intel triples, so it is installed unconditionally.
       - name: Install build deps
@@ -135,7 +135,7 @@ jobs:
       - name: Package
         run: bash .github/scripts/package-ffmpeg.sh "${{ github.event.inputs.ffmpeg_version }}" lgpl ${{ matrix.triple }}
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ffmpeg-lgpl-${{ matrix.triple }}
           path: |
@@ -160,7 +160,7 @@ jobs:
           - { triple: linux-arm64, task: LinuxArm64 }
           - { triple: mingw-x64,   task: MingwX64 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # nasm assembles FFmpeg's and dav1d's x86 asm; meson/ninja are dav1d's build system.
       # clang is the --host-cc that compiles configure's host-side probe tools.
       - name: Install build deps
@@ -183,7 +183,7 @@ jobs:
       - name: Package
         run: bash .github/scripts/package-ffmpeg.sh "${{ github.event.inputs.ffmpeg_version }}" lgpl ${{ matrix.triple }}
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ffmpeg-lgpl-${{ matrix.triple }}
           path: |
@@ -209,11 +209,11 @@ jobs:
       attestations: write  # store the attestation
     steps:
       # For the patches the source offer carries, which live in this repository (#187).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: source
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: ffmpeg-*
           path: dist
@@ -275,11 +275,11 @@ jobs:
       - name: List release assets
         run: ls -l dist/
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*.zip
       - name: Publish to the ${{ github.event.inputs.release_tag }} release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ github.event.inputs.release_tag }}
           name: KiteFFmpeg ${{ github.event.inputs.release_tag }}

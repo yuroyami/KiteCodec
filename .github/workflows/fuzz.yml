@@ -68,7 +68,7 @@ jobs:
     # the instrumented build of the helper layer.
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # clang-18 is ubuntu-24.04's default clang. libclang-rt-18-dev is the package that actually
       # carries libclang_rt.fuzzer.a, and it is the whole reason this job can exist: without it the
       # link fails exactly as it does on macOS, and run-fuzz.sh's preflight says so and exits 3
@@ -109,7 +109,7 @@ jobs:
       # makes after reading the new inputs, never a side effect of CI.
       - name: Upload crash artifacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fuzz-artifacts
           path: fuzz-artifacts/**
@@ -123,7 +123,7 @@ jobs:
     # three minutes each.
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The job above links the prebuilt tree, which has no instrumentation. This one builds FFmpeg
       # from the same recipe and patches with ASan and libFuzzer's coverage on (#205), so libFuzzer
       # steers through the patched readers and ASan sees a stray read inside them.
@@ -146,7 +146,7 @@ jobs:
           rm -f "${asset}"
       - name: Cache the instrumented FFmpeg
         id: sanitized-ffmpeg
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/sanitized-ffmpeg
           key: ffmpeg-sanitized-linux-x64-${{ env.FFMPEG_ASSET_TAG }}-clang-18-${{ hashFiles('native/patches/ffmpeg/*.patch', 'scripts/build-sanitized-ffmpeg.sh') }}
@@ -169,7 +169,7 @@ jobs:
         run: ./native/kitecodec-c/scripts/run-fuzz.sh
       - name: Upload crash artifacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fuzz-artifacts-instrumented
           path: fuzz-artifacts-instrumented/**
