@@ -142,7 +142,7 @@ jobs:
   test-linux:
     name: Test linux-x64
     needs: chains
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -162,7 +162,7 @@ jobs:
   # applied, the way the chain builds it.
   sources:
     name: Source archives
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -205,7 +205,7 @@ jobs:
   release:
     name: Attach to ${{ github.event.inputs.release_tag }}
     needs: [chains, test-linux, sources]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: write

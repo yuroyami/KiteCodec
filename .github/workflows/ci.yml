@@ -758,7 +758,7 @@ jobs:
           path: |
             native-libs/lgpl/${{ matrix.triple }}
             native-libs/deps/${{ matrix.triple }}
-          key: ffmpeg-${{ matrix.triple }}-lgpl-n9.1-api24-${{ hashFiles('build-plugins/native-build/src/BuildFFmpegTask.kt', 'build-plugins/native-build/src/BuildDav1dTask.kt', 'build-plugins/native-build/src/BuildOpusTask.kt', 'build-plugins/native-build/src/BuildLameTask.kt', 'build-plugins/native-build/src/BuildVpxTask.kt', 'build-plugins/native-build/src/VendoredTarball.kt', 'build-plugins/native-build/src/ArchiveMembers.kt', 'build-plugins/native-build/src/MesonCrossFile.kt', 'native/patches/ffmpeg/*.patch') }}
+          key: ffmpeg-${{ matrix.triple }}-lgpl-n9.1-api24-${{ hashFiles('.github/android-ndk-version.txt', 'build-plugins/native-build/src/BuildFFmpegTask.kt', 'build-plugins/native-build/src/BuildDav1dTask.kt', 'build-plugins/native-build/src/BuildOpusTask.kt', 'build-plugins/native-build/src/BuildLameTask.kt', 'build-plugins/native-build/src/BuildVpxTask.kt', 'build-plugins/native-build/src/VendoredTarball.kt', 'build-plugins/native-build/src/ArchiveMembers.kt', 'build-plugins/native-build/src/MesonCrossFile.kt', 'native/patches/ffmpeg/*.patch') }}
       - name: Install the dav1d build tools
         if: steps.ffmpeg-android.outputs.cache-hit != 'true'
         run: |

@@ -289,6 +289,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Every Android build of CI and of a release now uses NDK 31.0.16996043, named in
+  `.github/android-ndk-version.txt` (#295). The jobs of the two release workflows that run on
+  Linux move to `ubuntu-26.04`. The corpus replay job stays on `ubuntu-24.04`, because it builds
+  against that release's own FFmpeg. The cache key of the Android trees in CI now holds the NDK
+  pin, so a new NDK builds them again. NDK 30.0.16248370 is the fallback when a bake, a link or the
+  phone check fails with NDK 31. No Android tree has been baked with NDK 31 yet.
 - A live HLS playlist, whose length is unknown, now recovers from `cancelRead()` (#299). The read
   in flight fails with `FFmpegError.ReadCancelled`, the source moves to `ReadState.NeedsSeek`, and
   a seek makes it read again. Before, the cancel acted as `interrupt()` and ended the source, so a

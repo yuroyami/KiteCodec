@@ -4,6 +4,9 @@
 # Before this the jobs took whatever the image called its latest NDK, so the three Android trees
 # of one release were built by two NDKs nine minutes apart, and a new image changed the binaries
 # with no commit.
+#
+# NDK 30.0.16248370 is the fallback of NDK 31 (#295). When a bake, a JNI link, an androidNative link
+# or the phone check fails with NDK 31, write the old version back into the file.
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 version="$(tr -d '[:space:]' < "$repo/.github/android-ndk-version.txt")"

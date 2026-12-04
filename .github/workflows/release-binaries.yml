@@ -58,7 +58,7 @@ env:
 jobs:
   android:
     name: android ${{ matrix.abi }} (lgpl)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -159,7 +159,7 @@ jobs:
   # into ~/.konan/dependencies before it compiles anything.
   linux-portable:
     name: ${{ matrix.triple }} (lgpl)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -215,7 +215,7 @@ jobs:
     name: publish release
     needs: [android, apple, linux-portable]
     if: always() && !cancelled()
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: write      # create/update the release + upload assets
