@@ -19,10 +19,19 @@ public class TranscodeProgress(
      * [VideoFramePath.Memory] when the transcode encodes no video.
      */
     public val videoFramePath: VideoFramePath = VideoFramePath.Memory,
+    /**
+     * The video encoder that the transcode opened, or null when it encodes no video. With no
+     * encoder named in the spec, it says which encoder of the platform's list opened (#218).
+     */
+    public val videoEncoder: EncoderId? = null,
 ) {
     @Deprecated("Kept for callers compiled before videoFramePath existed.", level = DeprecationLevel.HIDDEN)
     public constructor(framesEncoded: Long, outputMicros: Long, percent: Double?) :
         this(framesEncoded, outputMicros, percent, VideoFramePath.Memory)
+
+    @Deprecated("Kept for callers compiled before videoEncoder existed.", level = DeprecationLevel.HIDDEN)
+    public constructor(framesEncoded: Long, outputMicros: Long, percent: Double?, videoFramePath: VideoFramePath) :
+        this(framesEncoded, outputMicros, percent, videoFramePath, null)
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -30,7 +39,8 @@ public class TranscodeProgress(
         return framesEncoded == other.framesEncoded &&
             outputMicros == other.outputMicros &&
             percent == other.percent &&
-            videoFramePath == other.videoFramePath
+            videoFramePath == other.videoFramePath &&
+            videoEncoder == other.videoEncoder
     }
 
     override fun hashCode(): Int {
@@ -38,11 +48,13 @@ public class TranscodeProgress(
         result = 31 * result + outputMicros.hashCode()
         result = 31 * result + percent.hashCode()
         result = 31 * result + videoFramePath.hashCode()
+        result = 31 * result + videoEncoder.hashCode()
         return result
     }
 
     override fun toString(): String =
-        "TranscodeProgress(framesEncoded=$framesEncoded, outputMicros=$outputMicros, percent=$percent, videoFramePath=$videoFramePath)"
+        "TranscodeProgress(framesEncoded=$framesEncoded, outputMicros=$outputMicros, percent=$percent, " +
+            "videoFramePath=$videoFramePath, videoEncoder=$videoEncoder)"
 
     /** Returns a copy of this value with the given properties replaced. */
     public fun copy(
@@ -50,14 +62,23 @@ public class TranscodeProgress(
         outputMicros: Long = this.outputMicros,
         percent: Double? = this.percent,
         videoFramePath: VideoFramePath = this.videoFramePath,
-    ): TranscodeProgress = TranscodeProgress(framesEncoded, outputMicros, percent, videoFramePath)
+        videoEncoder: EncoderId? = this.videoEncoder,
+    ): TranscodeProgress = TranscodeProgress(framesEncoded, outputMicros, percent, videoFramePath, videoEncoder)
+
+    @Deprecated("Kept for callers compiled before videoEncoder existed.", level = DeprecationLevel.HIDDEN)
+    public fun copy(
+        framesEncoded: Long = this.framesEncoded,
+        outputMicros: Long = this.outputMicros,
+        percent: Double? = this.percent,
+        videoFramePath: VideoFramePath = this.videoFramePath,
+    ): TranscodeProgress = TranscodeProgress(framesEncoded, outputMicros, percent, videoFramePath, videoEncoder)
 
     @Deprecated("Kept for callers compiled before videoFramePath existed.", level = DeprecationLevel.HIDDEN)
     public fun copy(
         framesEncoded: Long = this.framesEncoded,
         outputMicros: Long = this.outputMicros,
         percent: Double? = this.percent,
-    ): TranscodeProgress = TranscodeProgress(framesEncoded, outputMicros, percent, videoFramePath)
+    ): TranscodeProgress = TranscodeProgress(framesEncoded, outputMicros, percent, videoFramePath, videoEncoder)
 }
 
 /**

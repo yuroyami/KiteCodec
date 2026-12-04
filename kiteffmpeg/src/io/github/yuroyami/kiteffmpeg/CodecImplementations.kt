@@ -46,6 +46,40 @@ public value class EncoderId(public val name: String) {
         public val HevcNvenc: EncoderId = EncoderId("hevc_nvenc")
         public val Av1Nvenc: EncoderId = EncoderId("av1_nvenc")
 
+        /** AMD's H.264 encoder through AMF. The Windows builds carry it; it works where an AMD GPU and its driver are. */
+        public val H264Amf: EncoderId = EncoderId("h264_amf")
+
+        /** AMD's HEVC encoder through AMF. The Windows builds carry it; it works where an AMD GPU and its driver are. */
+        public val HevcAmf: EncoderId = EncoderId("hevc_amf")
+
+        /** AMD's AV1 encoder through AMF. The Windows builds carry it; it works where an AMD GPU encodes AV1. */
+        public val Av1Amf: EncoderId = EncoderId("av1_amf")
+
+        /**
+         * The H.264 encoder of Windows Media Foundation, in the Windows builds. With the option
+         * `hw_encoding=1` it takes the GPU's encoder, and without it Microsoft's software one.
+         * Windows N editions have no Media Foundation.
+         */
+        public val H264Mf: EncoderId = EncoderId("h264_mf")
+
+        /** The HEVC encoder of Windows Media Foundation, as [H264Mf]. It takes no 10-bit pictures. */
+        public val HevcMf: EncoderId = EncoderId("hevc_mf")
+
+        /** The AV1 encoder of Windows Media Foundation, as [H264Mf]. It works where the GPU encodes AV1. */
+        public val Av1Mf: EncoderId = EncoderId("av1_mf")
+
+        /**
+         * The H.264 encoder of VA-API, in the Linux builds. It takes only hardware frames, so
+         * [Transcoder] uploads each picture to the device first.
+         */
+        public val H264Vaapi: EncoderId = EncoderId("h264_vaapi")
+
+        /** The HEVC encoder of VA-API, as [H264Vaapi]. */
+        public val HevcVaapi: EncoderId = EncoderId("hevc_vaapi")
+
+        /** The AV1 encoder of VA-API, as [H264Vaapi]. It works where the GPU encodes AV1. */
+        public val Av1Vaapi: EncoderId = EncoderId("av1_vaapi")
+
         /** Android's VP8 hardware encoder. The Android builds carry it; it works where the device has one. */
         public val Vp8MediaCodec: EncoderId = EncoderId("vp8_mediacodec")
 

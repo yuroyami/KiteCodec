@@ -37,6 +37,20 @@ public sealed class FFmpegError(public val code: Int, public val message: String
     /** The bound FFmpeg build has no such encoder (`AVERROR_ENCODER_NOT_FOUND`). */
     public class EncoderNotFound(code: Int, message: String) : FFmpegError(code, message)
 
+    /**
+     * The build carries the encoder, but it did not open on this machine (#218). A hardware encoder
+     * fails this way without its GPU or driver, such as `h264_nvenc` without an NVIDIA card. An
+     * encoder named in the spec gives it with that one encoder. A [Transcoder] with no encoder named
+     * tries a list of encoders for its platform, and gives it when none opened, with each encoder
+     * in the order it tried them. [code] is the FFmpeg error of the last one.
+     */
+    public class EncoderUnavailable(
+        code: Int,
+        message: String,
+        /** The encoders that did not open, in the order they were tried. */
+        public val encoders: List<EncoderId>,
+    ) : FFmpegError(code, message)
+
     /** The bound FFmpeg build has no such decoder (`AVERROR_DECODER_NOT_FOUND`). */
     public class DecoderNotFound(code: Int, message: String) : FFmpegError(code, message)
 
@@ -162,6 +176,7 @@ public sealed class FFmpegError(public val code: Int, public val message: String
         is InvalidData -> InvalidData(code, message)
         is InvalidArgument -> InvalidArgument(code, message)
         is EncoderNotFound -> EncoderNotFound(code, message)
+        is EncoderUnavailable -> EncoderUnavailable(code, message, encoders)
         is DecoderNotFound -> DecoderNotFound(code, message)
         is DemuxerNotFound -> DemuxerNotFound(code, message)
         is MuxerNotFound -> MuxerNotFound(code, message)

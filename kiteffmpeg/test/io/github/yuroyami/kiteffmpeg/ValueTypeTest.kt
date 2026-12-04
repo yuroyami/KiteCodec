@@ -74,8 +74,25 @@ class ValueTypeTest {
         assertNotEquals(memory, device)
         assertEquals(memory, device.copy(videoFramePath = VideoFramePath.Memory))
         assertEquals(
-            "TranscodeProgress(framesEncoded=30, outputMicros=1200000, percent=0.5, videoFramePath=Device)",
+            "TranscodeProgress(framesEncoded=30, outputMicros=1200000, percent=0.5, videoFramePath=Device, videoEncoder=null)",
             device.toString(),
+        )
+    }
+
+    @Test
+    fun transcodeProgressCarriesItsVideoEncoder() {
+        val memory = TranscodeProgress(framesEncoded = 30, outputMicros = 1_200_000, percent = 0.5)
+        assertEquals(null, memory.videoEncoder)
+        val named = memory.copy(videoEncoder = EncoderId.H264Vaapi)
+        assertNotEquals(memory, named)
+        assertEquals(named, named.copy())
+        assertEquals(named.hashCode(), named.copy().hashCode())
+        assertEquals(memory, named.copy(videoEncoder = null))
+        assertEquals(EncoderId.H264Vaapi, named.copy(videoFramePath = VideoFramePath.Device).videoEncoder)
+        assertEquals(
+            "TranscodeProgress(framesEncoded=30, outputMicros=1200000, percent=0.5, videoFramePath=Memory, " +
+                "videoEncoder=EncoderId(name=h264_vaapi))",
+            named.toString(),
         )
     }
 }
