@@ -112,7 +112,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `HardwareAccel.D3d11va` keep their names, so most calls compile unchanged. `entries`, `valueOf`
   and `ordinal` are gone, and a `when` over `HardwareAccel` needs an `else` branch, because the set
   of device types is open. `name` now answers FFmpeg's name, such as `videotoolbox`, not
-  `VideoToolbox`. On the JVM, the compiled name of `MediaSource.openDecoder` and
+  `VideoToolbox`. A device type that KiteFFmpeg cannot attach fails at open with
+  `FFmpegError.Unsupported`, which names the device type. On the JVM, the compiled name of `MediaSource.openDecoder` and
   `AsyncMediaSource.openDecoder` changes, so a compiled caller of either must compile again.
   Before, the enum could not take a new accelerator without a break, and a caller could not name
   a device type that it did not list (#287).

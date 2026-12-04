@@ -528,7 +528,7 @@ public actual class MediaSource internal constructor(
             throw FFmpegException(
                 FFmpegError.Unsupported(
                     0,
-                    "the web backend has no hardware decoding, so $hardware cannot be honoured. " +
+                    "the web backend has no hardware decoding, so ${hardware.name} cannot be honoured. " +
                         "Open the decoder without one, or ask the browser to decode instead.",
                 ),
             )

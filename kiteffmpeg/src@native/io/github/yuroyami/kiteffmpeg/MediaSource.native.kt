@@ -938,6 +938,7 @@ private class DecoderState(
                     HardwareAccel.VideoToolbox -> check0(ffkmp_codecctx_use_videotoolbox(codecCtx), "videotoolbox device attach")
                     HardwareAccel.D3d11va -> check0(ffkmp_codecctx_use_d3d11va(codecCtx), "d3d11va device attach")
                     null -> Unit
+                    else -> throw unattachableHardware(accel)
                 }
                 check0(ffkmp_codecctx_open(codecCtx, codec), "avcodec_open2")
             } catch (t: Throwable) {

@@ -638,6 +638,7 @@ public actual class StreamDecoder internal constructor(
                     HardwareAccel.D3d11va ->
                         check0(ffkmp_codecctx_use_d3d11va(codecCtx), "d3d11va device attach")
                     null -> Unit
+                    else -> throw unattachableHardware(hardware)
                 }
                 check0(ffkmp_codecctx_open(codecCtx, codec), "avcodec_open2")
                 // Construction allocates the landing frame. Keep it inside this ownership guard

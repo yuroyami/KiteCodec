@@ -133,4 +133,25 @@ class HwaccelContractTest {
             assertIs<FFmpegError.Unsupported>(refusal.error, "the refusal was ${refusal.error} (code ${refusal.error.code})")
         }
     }
+
+    /** A device type that KiteFFmpeg cannot attach fails typed at open, never decodes in software (#287). */
+    @Test
+    fun aDeviceTypeThatKiteFFmpegCannotAttachIsRefusedTypedAtOpen() {
+        val path = materializeContractMedia(ContractMedia.bytes, ContractMedia.sha256)
+        MediaSource.open(path).use { src ->
+            val stream = src.primaryVideo ?: error("the contract clip has no video stream")
+            val refusal = assertFailsWith<FFmpegException> {
+                src.openDecoder(stream, hardware = HardwareAccel("no_such_device")).close()
+            }
+            assertIs<FFmpegError.Unsupported>(refusal.error, "the refusal was ${refusal.error} (code ${refusal.error.code})")
+            assertTrue("no_such_device" in refusal.error.message, "the refusal does not name the device type: ${refusal.error.message}")
+        }
+    }
+
+    @Test
+    fun aHardwareAccelIsTheDeviceTypeNameOfFFmpeg() {
+        assertEquals("videotoolbox", HardwareAccel.VideoToolbox.name)
+        assertEquals("d3d11va", HardwareAccel.D3d11va.name)
+        assertEquals(HardwareAccel.VideoToolbox, HardwareAccel("videotoolbox"))
+    }
 }

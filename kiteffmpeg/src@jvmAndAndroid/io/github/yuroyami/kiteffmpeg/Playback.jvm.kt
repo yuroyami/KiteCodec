@@ -364,6 +364,7 @@ public actual class StreamDecoder internal constructor(
                         HardwareAccel.D3d11va ->
                             check0(Internals.codecCtxUseD3d11va(context), "d3d11va device attach")
                         null -> Unit
+                        else -> throw unattachableHardware(hardware)
                     }
                     check0(Internals.codecCtxOpen(context, codec), "avcodec_open2")
                     return StreamDecoder(stream, context, corruptData)

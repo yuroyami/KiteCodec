@@ -39,3 +39,12 @@ public value class HardwareAccel(public val name: String) {
         public val D3d11va: HardwareAccel = HardwareAccel("d3d11va")
     }
 }
+
+/** The typed refusal of a device type that no backend of KiteFFmpeg can attach (#287). */
+internal fun unattachableHardware(hardware: HardwareAccel): FFmpegException = FFmpegException(
+    FFmpegError.Unsupported(
+        FFmpegError.AVERROR_PATCHWELCOME,
+        "KiteFFmpeg cannot attach the hardware device type '${hardware.name}'. " +
+            "It attaches ${HardwareAccel.VideoToolbox.name} and ${HardwareAccel.D3d11va.name}.",
+    ),
+)

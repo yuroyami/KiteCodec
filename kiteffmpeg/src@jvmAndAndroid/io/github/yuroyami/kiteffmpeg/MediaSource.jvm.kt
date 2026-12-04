@@ -666,10 +666,11 @@ private class DecoderState(val stream: StreamInfo, var context: Long) {
                 try {
                     check0(Internals.codecCtxFromPar(context, parameters), "avcodec_parameters_to_context")
                     stream.packetTimeBaseOption?.let { check0(Internals.codecCtxSetOpt(context, "pkt_timebase", it), "av_opt_set ('pkt_timebase')") }
-                    when ((route as? HardwareVideoRoute.Accel)?.accel) {
+                    when (val accel = (route as? HardwareVideoRoute.Accel)?.accel) {
                         HardwareAccel.VideoToolbox -> check0(Internals.codecCtxUseVideoToolbox(context), "videotoolbox device attach")
                         HardwareAccel.D3d11va -> check0(Internals.codecCtxUseD3d11va(context), "d3d11va device attach")
                         null -> Unit
+                        else -> throw unattachableHardware(accel)
                     }
                     check0(Internals.codecCtxOpen(context, codec), "avcodec_open2")
                     return DecoderState(stream, context)
