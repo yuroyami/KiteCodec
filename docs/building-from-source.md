@@ -55,12 +55,14 @@ Kotlin/Native links against its own glibc 2.19 sysroot.
 
 ## Build the FFmpeg trees
 
-The commands expect git checkouts of FFmpeg at `vendor/ffmpeg` and of dav1d at `vendor/dav1d`. Every
-FFmpeg build compiles dav1d first, so clone both before anything else:
+The commands expect git checkouts of FFmpeg at `vendor/ffmpeg` and of dav1d at `vendor/dav1d`, and
+the release tarballs of libopus and LAME under `vendor/opus` and `vendor/lame`. Every FFmpeg build
+compiles dav1d, libopus and LAME first, so fetch all four before anything else:
 
 ```bash
 git clone --depth 1 --branch n9.1 https://github.com/FFmpeg/FFmpeg.git vendor/ffmpeg
 git clone --depth 1 --branch 1.5.5 https://code.videolan.org/videolan/dav1d.git vendor/dav1d
+bash .github/scripts/fetch-pinned-tarballs.sh   # libopus and LAME, checked against their SHA-256
 
 ./kotlin do buildFFmpegForMacosArm64
 # or all thirteen native targets:
@@ -68,12 +70,12 @@ git clone --depth 1 --branch 1.5.5 https://code.videolan.org/videolan/dav1d.git 
 ```
 
 Each checkout must hold exactly the commit that its tag names, with nothing changed, added or
-ignored in it. Otherwise the build stops before it compiles anything, and
+ignored in it, and each tarball must have the SHA-256 that its build task pins. Otherwise the build stops before it compiles anything, and
 [Troubleshooting](troubleshooting.md#vendored-build-prerequisites) says what to do.
 
-You need `make`, a C toolchain and `nasm` (for the x86_64 assembly), and dav1d's build needs `meson`
-and `ninja`. On macOS, run `brew install nasm meson ninja`. No other third-party library is needed
-on any target.
+You need `make`, a C toolchain and `nasm` (for the x86_64 assembly), and the dav1d and libopus builds
+need `meson` and `ninja`. On macOS, run `brew install nasm meson ninja`. No other third-party
+library is needed on any target.
 
 Configure, make and install run in a temporary directory. The command records the configure line in
 `lib/kiteffmpeg/ffmpeg-configure.txt`, checks the install, and only then replaces the tree under

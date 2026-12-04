@@ -134,22 +134,22 @@ open class BuildFFmpegTask : BuildStep() {
             val patches = orderedPatches(sourcePatches.files)
             patches.forEach { patchFile -> runIn(scratchSource.toFile(), patchCommand(patchFile)) }
 
-            // The deps tree rides to the scratch exactly like the FFmpeg source does: this
+            // The deps trees ride to the scratch exactly like the FFmpeg source does: this
             // checkout path can contain a '#', and pkg-config shell-escapes it in emitted -I/-L
             // flags while configure hands them to the compiler unevaluated, which no compiler
             // survives. Inside the scratch there is no '#' to escape.
-            val dav1dRoot = dav1dRoot(target).let { real ->
-                val copied = scratch.resolve("deps").toFile()
-                real.copyRecursively(copied, overwrite = true)
-                copied
+            val deps = BUNDLED_DEPS.associateWith { name ->
+                depRoot(target, name).copyRecursively(scratch.resolve("deps/$name").toFile(), overwrite = true)
+                scratch.resolve("deps/$name").toFile()
             }
             val configureArgs = configureArguments(
                 target = target,
                 license = license,
                 installPrefix = scratchInstall.toAbsolutePath().toString(),
-                dav1dRoot = dav1dRoot,
+                dav1dRoot = deps.getValue("dav1d"),
+                lameRoot = deps.getValue("lame"),
             )
-            val env = configureEnv(target, dav1dRoot)
+            val env = configureEnv(deps)
             val configureOutput = mutableListOf<String>()
             runIn(
                 scratchBuild.toFile(),
@@ -175,6 +175,7 @@ open class BuildFFmpegTask : BuildStep() {
             ExternalLibraries.writeRecord(libraries, scratchInstall)
             verifyInstall(scratchInstall, target)
             bundleThirdPartyArchives(target, license, scratchInstall.toFile())
+            bundleLicenses(deps, scratchInstall)
             verifyInstall(scratchInstall, target)
             replaceOutputTree(scratchInstall, outputDir.toPath(), target)
             succeeded = true
@@ -211,6 +212,7 @@ open class BuildFFmpegTask : BuildStep() {
             sdkPath = { "/stub/sdk" },
             ndkToolchainBin = { stubNdkToolchainBin() },
             dav1dRoot = File("/stub/dav1d"),
+            lameRoot = File("/stub/lame"),
             konanBin = { stubKonan },
         )
         return recipeFingerprint(args)
@@ -240,6 +242,7 @@ open class BuildFFmpegTask : BuildStep() {
         sdkPath: (String) -> String = ::xcrunSdkPath,
         ndkToolchainBin: () -> File = ::ndkToolchainBin,
         dav1dRoot: File,
+        lameRoot: File,
         konanBin: (TargetTriple) -> KonanTools = ::konanCrossTools,
     ): List<String> {
         require(license != FFmpegLicense.GPL) {
@@ -257,21 +260,53 @@ open class BuildFFmpegTask : BuildStep() {
         // forced even on cross builds; configureEnv points it at the deps tree and nothing else.
         // The decoder pin makes the intent survive class policy changes like the hwaccel pins do.
         val dav1dArgs = listOf("--enable-libdav1d", "--enable-decoder=libdav1d", "--pkg-config=pkg-config")
-        return sharedCoreArgs() + profileArgs + dav1dArgs + listOf("--prefix=$installPrefix")
+        return sharedCoreArgs() + profileArgs + dav1dArgs + encoderLibraryArgs(lameRoot) + listOf("--prefix=$installPrefix")
     }
 
     /**
-     * The cross-built dav1d install for [target]. MANDATORY since the axis died (owner decision
-     * 2026-08-22): every KiteFFmpeg FFmpeg carries the dav1d AV1 software decoder,
-     * because FFmpeg has no native software AV1 decoder and a build without one plays zero AV1.
+     * libopus and LAME, in every tree since #220: the encoders FFmpeg has no native equivalent of
+     * in quality (Opus) or at all (MP3). A codec cannot be an optional module, so the decision
+     * recorded in CLAUDE.md makes both mandatory, as dav1d is.
+     *
+     * The decoder class compiles whole, so `--enable-libopus` would also add a `libopus` decoder.
+     * It is turned off by name, and FFmpeg's own Opus decoder stays the only one. LAME has no
+     * decoder in FFmpeg. configure finds libopus through pkg-config and LAME only through the
+     * compiler, so the LAME folders ride `--extra-cflags` and `--extra-ldflags`.
      */
-    private fun dav1dRoot(target: TargetTriple): File {
-        val root = outputDir.get().asFile.parentFile.parentFile.resolve("deps/${target.dirName}/dav1d")
-        require(root.resolve("lib/libdav1d.a").isFile) {
-            "native-libs/deps/${target.dirName}/dav1d/lib/libdav1d.a does not exist, and dav1d is " +
-                "mandatory in every KiteFFmpeg FFmpeg. Run `./kotlin do buildDav1dFor${target.commandSuffix}` first."
+    private fun encoderLibraryArgs(lameRoot: File): List<String> = listOf(
+        "--enable-libopus", "--enable-encoder=libopus", "--disable-decoder=libopus",
+        "--enable-libmp3lame", "--enable-encoder=libmp3lame",
+        "--extra-cflags=-I${lameRoot.resolve("include").absolutePath}",
+        "--extra-ldflags=-L${lameRoot.resolve("lib").absolutePath}",
+    )
+
+    /**
+     * The cross-built install of the bundled library [name] for [target]. Every one is MANDATORY:
+     * dav1d since the axis died (owner decision 2026-08-22), because FFmpeg has no native software
+     * AV1 decoder and a build without one plays zero AV1, and libopus and LAME since #220.
+     */
+    private fun depRoot(target: TargetTriple, name: String): File {
+        val root = outputDir.get().asFile.parentFile.parentFile.resolve("deps/${target.dirName}/$name")
+        val archive = BUNDLED_ARCHIVES.getValue(name)
+        require(root.resolve("lib/$archive").isFile) {
+            "native-libs/deps/${target.dirName}/$name/lib/$archive does not exist, and $name is " +
+                "mandatory in every KiteFFmpeg FFmpeg. Run `./kotlin do build${BUNDLED_COMMANDS.getValue(name)}For${target.commandSuffix}` first."
         }
         return root
+    }
+
+    /**
+     * Copies the licence texts of libopus and LAME into `lib/kiteffmpeg` of the tree, so the
+     * release zip carries the notice of each library linked into it. dav1d's comes from its
+     * checkout when the zip is packaged.
+     */
+    private fun bundleLicenses(deps: Map<String, File>, install: Path) {
+        val evidence = install.resolve("lib/kiteffmpeg").also(Files::createDirectories)
+        BUNDLED_LICENSES.forEach { (name, file) ->
+            val text = deps.getValue(name).resolve(file)
+            check(text.isFile) { "the $name install has no $file; bake it again" }
+            text.copyTo(evidence.resolve(file).toFile(), overwrite = true)
+        }
     }
 
     /**
@@ -279,10 +314,10 @@ open class BuildFFmpegTask : BuildStep() {
      * `lib/`, so `native-libs/<license>/<target>` is self-contained and has exactly the layout the
      * published release zip does.
      *
-     * Since the portable profiles this means exactly one archive: the cross-built `libdav1d.a`
-     * from the deps tree, mandatory in every bake. `make install` only installs FFmpeg's own
-     * libraries, so without this copy the tree links only on the machine that baked the dav1d
-     * build.
+     * Since the portable profiles this means the cross-built archives from the deps trees:
+     * `libdav1d.a`, and `libopus.a` and `libmp3lame.a` since #220, all mandatory in every bake.
+     * `make install` only installs FFmpeg's own libraries, so without this copy the tree links
+     * only on the machine that baked the deps.
      */
     private fun bundleThirdPartyArchives(target: TargetTriple, license: FFmpegLicense, outputDir: File) {
         val wanted = StaticLinkFlags.thirdPartyArchives(target, license)
@@ -327,9 +362,9 @@ open class BuildFFmpegTask : BuildStep() {
     }
 
     /** Where the static archives live: the cross-built deps tree, nothing host-managed. */
-    private fun thirdPartySearchDirs(target: TargetTriple): List<File> = listOf(
-        outputDir.get().asFile.parentFile.parentFile.resolve("deps/${target.dirName}/dav1d/lib"),
-    ) + when (target) {
+    private fun thirdPartySearchDirs(target: TargetTriple): List<File> = BUNDLED_DEPS.map { name ->
+        outputDir.get().asFile.parentFile.parentFile.resolve("deps/${target.dirName}/$name/lib")
+    } + when (target) {
         TargetTriple.LinuxX64 -> listOf(
             File("/usr/lib/x86_64-linux-gnu"), File("/usr/lib"), File("/usr/local/lib"),
         )
@@ -341,11 +376,14 @@ open class BuildFFmpegTask : BuildStep() {
 
     /**
      * Environment for configure/make. PKG_CONFIG_LIBDIR (not PATH) so the host's own .pc files
-     * can never leak into any target's link, macOS included: the only pkg-config lookup any
-     * profile makes is dav1d, and its deps tree is the whole pkg-config universe.
+     * can never leak into any target's link, macOS included: the only pkg-config lookups any
+     * profile makes are dav1d and libopus, and their deps trees are the whole pkg-config universe.
      */
-    private fun configureEnv(target: TargetTriple, dav1dRoot: File): Map<String, String> =
-        mapOf("PKG_CONFIG_LIBDIR" to dav1dRoot.resolve("lib/pkgconfig").absolutePath)
+    private fun configureEnv(deps: Map<String, File>): Map<String, String> = mapOf(
+        "PKG_CONFIG_LIBDIR" to listOf("dav1d", "opus").joinToString(File.pathSeparator) { name ->
+            deps.getValue(name).resolve("lib/pkgconfig").absolutePath
+        },
+    )
 
     /** The codec/filter core both profiles share. */
     private fun sharedCoreArgs(): List<String> = listOf(
@@ -455,7 +493,10 @@ open class BuildFFmpegTask : BuildStep() {
         // needs only libswresample, which aresample already needs.
         // gblur and avgblur joined on 2026-11-26 (#222): they blur as boxblur does, under the
         // LGPL and with no library.
-        "--enable-filter=buffer,buffersink,abuffer,abuffersink,trim,setpts,setparams,scale,pad,overlay,hue,unsharp,vignette,colorbalance,colorlevels,curves,lut,format,colorchannelmixer,split,null,atrim,asetpts,asetrate,aresample,volume,atempo,adelay,afade,amix,anull,aformat,loop,tpad,yadif,bwdif,loudnorm,ebur128,alimiter,crop,transpose,hflip,vflip,fps,drawbox,fade,setsar,setdar,pan,gblur,avgblur",
+        // rotate joined on 2026-12-04 (#222): a turn by any angle, which transpose (quarter
+        // turns only) cannot do. It needs no library. HDR to SDR needs no tonemap filter, because
+        // scale converts PQ and HLG to BT.709 (HdrToSdrScaleContractTest).
+        "--enable-filter=buffer,buffersink,abuffer,abuffersink,trim,setpts,setparams,scale,pad,overlay,hue,unsharp,vignette,colorbalance,colorlevels,curves,lut,format,colorchannelmixer,split,null,atrim,asetpts,asetrate,aresample,volume,atempo,adelay,afade,amix,anull,aformat,loop,tpad,yadif,bwdif,loudnorm,ebur128,alimiter,crop,transpose,hflip,vflip,fps,drawbox,fade,setsar,setdar,pan,gblur,avgblur,rotate",
 
         "--enable-pthreads",
         "--enable-pic",
@@ -671,9 +712,9 @@ open class BuildFFmpegTask : BuildStep() {
      * The reduced desktop profile for Linux and Windows (decision W-D4).
      *
      * Software codecs, the desktop compression libraries the sysroots actually carry, and nothing
-     * that needs a cross-built third-party library. What it costs against the macOS desktop
-     * profile, stated rather than hidden: no libsvtav1/libvpx/libaom/libopus/libmp3lame ENCODERS,
-     * no libwebp, no libass and no drawtext. Decoding is untouched, because the read side is wide
+     * that needs a cross-built third-party library beyond the ones every tree bundles (dav1d,
+     * libopus and LAME). What it costs, stated rather than hidden: no libsvtav1/libvpx/libaom
+     * ENCODERS, no libwebp, no libass and no drawtext. Decoding is untouched, because the read side is wide
      * by class in [sharedCoreArgs] and needs no third-party library at all, so the 17.5 conformance
      * matrix plays in full.
      *
@@ -1061,6 +1102,21 @@ open class BuildFFmpegTask : BuildStep() {
 
         /** Homebrew's prefix on Apple silicon; Intel Macs use /usr/local (override via the property). */
         const val DEFAULT_HOMEBREW_PREFIX = "/opt/homebrew"
+
+        /** The libraries built into `native-libs/deps/<target>/<name>` and bundled into every tree. */
+        val BUNDLED_DEPS: List<String> = listOf("dav1d", "opus", "lame")
+
+        /** The static archive of each of [BUNDLED_DEPS]. */
+        val BUNDLED_ARCHIVES: Map<String, String> =
+            mapOf("dav1d" to "libdav1d.a", "opus" to "libopus.a", "lame" to "libmp3lame.a")
+
+        /** The command name of each of [BUNDLED_DEPS], as in `buildOpusFor<Target>`. */
+        private val BUNDLED_COMMANDS: Map<String, String> =
+            mapOf("dav1d" to "Dav1d", "opus" to "Opus", "lame" to "Lame")
+
+        /** The licence text that each deps tree carries and that the bake copies into `lib/kiteffmpeg`. */
+        val BUNDLED_LICENSES: Map<String, String> =
+            mapOf("opus" to BuildOpusTask.LICENSE_FILE, "lame" to BuildLameTask.LICENSE_FILE)
 
         /** The six libav* archives every profile must produce; a partial install must never ship. */
         val REQUIRED_LIBS = listOf(

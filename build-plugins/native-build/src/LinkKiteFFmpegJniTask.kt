@@ -350,12 +350,12 @@ open class LinkKiteFFmpegJniTask(
         )
 
         /** The exact Android link recipe after the objects and opaque helper archive.
-         *  [dav1d] follows the tree-presence truth: true exactly when the vendored tree
-         *  bundles libdav1d.a, which libavcodec then draws symbols from. */
-        fun androidLinkFlags(recipe: AndroidAbiRecipe, dav1d: Boolean = false): List<String> = listOf(
+         *  [bundled] follows the tree-presence truth: the `-l` flags of the archives the vendored
+         *  tree bundles, which libavcodec then draws symbols from ([StaticLinkFlags.bundledLinkFlags]). */
+        fun androidLinkFlags(recipe: AndroidAbiRecipe, bundled: List<String> = emptyList()): List<String> = listOf(
             "--target=${recipe.ndkTarget}",
             "-lavformat", "-lavcodec", "-lavfilter", "-lavutil", "-lswscale", "-lswresample",
-        ) + (if (dav1d) listOf("-ldav1d") else emptyList()) + listOf(
+        ) + bundled + listOf(
             "-lmediandk", "-landroid", "-llog", "-lz", "-ldl", "-lm",
             "-Wl,-z,defs", "-Wl,-z,noexecstack", "-Wl,-z,relro", "-Wl,-z,now",
             "-Wl,--gc-sections", "-Wl,--exclude-libs,ALL",
@@ -427,8 +427,8 @@ open class LinkKiteFFmpegJniTask(
 
         /**
          * The link flags after the objects for a desktop cross link: konan's [toolchainFlags],
-         * FFmpeg's archives, dav1d when the tree bundles it, then what those archives need from
-         * the platform. The platform libraries are the ones the tree's own pkg-config files name.
+         * FFmpeg's archives, the [bundled] archives that the tree carries, then what those archives
+         * need from the platform. The platform libraries are the ones the tree's own pkg-config files name.
          *
          * On ELF, `--no-undefined` makes a missing archive a link error, because `-shared` would
          * otherwise leave the symbol for the loader to miss on a user's machine. On Windows,
@@ -443,9 +443,8 @@ open class LinkKiteFFmpegJniTask(
          * `--no-insert-timestamp` leaves the PE header's link time at zero, so two links give the
          * same DLL and the publish run's second build matches the attested files.
          */
-        fun desktopLinkFlags(recipe: DesktopJniRecipe, toolchainFlags: List<String>, dav1d: Boolean): List<String> {
-            val ffmpeg = listOf("-lavformat", "-lavcodec", "-lavfilter", "-lavutil", "-lswscale", "-lswresample") +
-                if (dav1d) listOf("-ldav1d") else emptyList()
+        fun desktopLinkFlags(recipe: DesktopJniRecipe, toolchainFlags: List<String>, bundled: List<String>): List<String> {
+            val ffmpeg = listOf("-lavformat", "-lavcodec", "-lavfilter", "-lavutil", "-lswscale", "-lswresample") + bundled
             return if (recipe.isWindows) {
                 toolchainFlags + "-Wl,-Bstatic" + ffmpeg + listOf(
                     "-liconv", "-lz", "-lm", "-lpthread",

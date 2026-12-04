@@ -6,6 +6,7 @@ import io.github.yuroyami.kiteffmpeg.buildtools.CompileKiteFFmpegCTask
 import io.github.yuroyami.kiteffmpeg.buildtools.ExecOperations
 import io.github.yuroyami.kiteffmpeg.buildtools.FFmpegPaths
 import io.github.yuroyami.kiteffmpeg.buildtools.LinkKiteFFmpegJniTask
+import io.github.yuroyami.kiteffmpeg.buildtools.StaticLinkFlags
 import io.github.yuroyami.kiteffmpeg.buildtools.androidNdkHome
 import io.github.yuroyami.kiteffmpeg.buildtools.checkJniRegistration
 import io.github.yuroyami.kiteffmpeg.buildtools.compileHelper
@@ -67,7 +68,7 @@ fun linkAndroidJni(
         compiler.set(LinkKiteFFmpegJniTask.ndkClang(androidNdkHome().absolutePath))
         extraIncludeDirs.set(emptyList())
         libSearchDirs.set(emptyList())
-        linkFlags.set(LinkKiteFFmpegJniTask.androidLinkFlags(recipe, dav1d = tree.resolve("lib/libdav1d.a").exists()))
+        linkFlags.set(LinkKiteFFmpegJniTask.androidLinkFlags(recipe, StaticLinkFlags.bundledLinkFlags(tree.resolve("lib"))))
         exportControlFile.set(jni.resolve("exports.map"))
         exportControlKind.set(LinkKiteFFmpegJniTask.ExportControlKind.ELF_VERSION_SCRIPT)
         outputDirectory.set(resources.resolve("lib"))

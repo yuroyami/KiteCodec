@@ -60,23 +60,27 @@ VideoEncoderSpec(
 
 The `buildFFmpegFor<Target>` tasks compile FFmpeg from source. They fail early when something they need is missing.
 
-**1. The source checkouts.** The task expects git checkouts of FFmpeg at `vendor/ffmpeg` and of dav1d at `vendor/dav1d`, and stops with the clone command for whichever is missing:
+**1. The sources.** The task expects git checkouts of FFmpeg at `vendor/ffmpeg` and of dav1d at `vendor/dav1d`, and the release tarballs of libopus and LAME under `vendor/opus` and `vendor/lame`. It stops with the command for whichever is missing:
 
 ```bash
 git clone --depth 1 --branch n9.1 https://github.com/FFmpeg/FFmpeg.git vendor/ffmpeg
 git clone --depth 1 --branch 1.5.5 https://code.videolan.org/videolan/dav1d.git vendor/dav1d
+bash .github/scripts/fetch-pinned-tarballs.sh   # libopus and LAME, checked against their SHA-256
 ```
+
+A tarball whose SHA-256 differs from the pin in `BuildOpusTask.kt` or `BuildLameTask.kt` stops the build, and the message names both digests. Delete the file and fetch it again. libopus and LAME carry no patches.
 
 Each checkout must hold exactly the commit its tag names upstream, which the build task pins beside the tag, with nothing changed, added or ignored in it. The output carries the tag's name and records only the patches the build applied, so a build from anything else would name a release it is not. A checkout at another commit, one with a change in it, and a directory that is part of another repository rather than a checkout of its own all stop the build before it compiles anything, and the message lists what git reports. Move a change to FFmpeg into a patch under `native/patches/ffmpeg`, and set the checkout's changes aside with `git -C vendor/ffmpeg stash push --all`. A change to libass goes under `native/patches/libass` the same way. The web build of dav1d applies the patches under `native/patches/dav1d`. The native dav1d builds and the rest of the libass chain carry no patches.
 
-**2. Build tools.** `make`, a C toolchain (clang/gcc) and `nasm` (x86 assembly: configure fails without it on x86 targets). dav1d's build, which every FFmpeg build runs first, also needs `meson` and `ninja`:
+**2. Build tools.** `make`, a C toolchain (clang/gcc) and `nasm` (x86 assembly: configure fails without it on x86 targets). The dav1d and libopus builds, which every FFmpeg build runs first, also need `meson` and `ninja`:
 
 ```bash
 brew install nasm meson ninja
 ```
 
-**3. That is the whole list.** No third-party encoder or text library is linked on any target,
-so configure never asks the host package manager for one.
+**3. That is the whole list.** The only encoder libraries are libopus and LAME, which the build
+compiles itself, and no text library is linked on any target. So configure never asks the host
+package manager for one.
 Apple targets use SDK zlib plus VideoToolbox/AudioToolbox from the SDK; Linux and Windows use
 konan's own sysroot; Android uses the NDK. There are no GPL tasks.
 

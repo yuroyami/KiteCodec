@@ -36,12 +36,14 @@ release.
 ## Vendored libraries
 
 The published artifacts embed native libraries that this repository builds from pinned upstream
-tags:
+tags, or from release tarballs pinned by SHA-256:
 
 | Library | Pin | Where it is |
 |---|---|---|
 | FFmpeg | `n9.1` (`BuildFFmpegTask.kt`) | every published artifact, the web jars included |
 | dav1d | `1.5.5` (`BuildDav1dTask.kt`) | every published artifact, the web jars included |
+| libopus | `1.6.1` (`BuildOpusTask.kt`) | every published artifact except the web jars |
+| LAME | `3.100` (`BuildLameTask.kt`) | every published artifact except the web jars |
 | libass | `0.17.5` (`BuildAssChainTask.kt`) | the `ass-chain-<target>.zip` release assets, which KitePlayer's `kiteplayer-libass` module embeds |
 | FreeType | `VER-2-15-0` (`BuildAssChainTask.kt`) | the same assets |
 | HarfBuzz | `15.2.0` (`BuildAssChainTask.kt`) | the same assets |
@@ -75,6 +77,6 @@ not go unnoticed. `scripts/check-upstream-pins.sh` runs the same comparison on y
 
 ## Hardening notes for integrators
 
-- The published artifacts embed a pinned FFmpeg (`n9.1`, with a small encoder and filter set) plus dav1d, so your exposure is exactly what the artifact version names, and you can audit it from that. There is no download step and no checksum for a consumer to verify or bypass.
+- The published artifacts embed a pinned FFmpeg (`n9.1`, with a small encoder and filter set) plus dav1d, libopus and LAME, so your exposure is exactly what the artifact version names, and you can audit it from that. There is no download step and no checksum for a consumer to verify or bypass.
 - Keep the KiteFFmpeg version fresh: FFmpeg regularly fixes parsing CVEs, and since FFmpeg ships inside the artifact, picking up such a fix means bumping KiteFFmpeg.
 - Sandbox or isolate the process that parses fully untrusted input where your platform allows it.

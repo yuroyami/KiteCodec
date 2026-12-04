@@ -30,7 +30,7 @@ class MacosDeploymentFloorTest {
     @Test
     fun theDav1dAndChainBuildsAndTheMacosJniLinkPassTheFloor() {
         val root = File(checkNotNull(System.getProperty("kiteffmpeg.repo.root")))
-        listOf("BuildDav1dTask.kt", "BuildAssChainTask.kt").forEach { name ->
+        listOf("BuildDav1dTask.kt", "BuildOpusTask.kt", "BuildLameTask.kt", "BuildAssChainTask.kt").forEach { name ->
             val text = root.resolve("build-plugins/native-build/src/$name").readText()
             assertTrue(
                 "BuildFFmpegTask.macosDeploymentEnv(target)" in text,
@@ -38,7 +38,7 @@ class MacosDeploymentFloorTest {
             )
         }
         val script = root.resolve("build-plugins/native-build/src/JniSupport.kt").readText()
-        val start = script.indexOf("fun macosJniLinkFlags(): List<String> = listOf(")
+        val start = script.indexOf("fun macosJniLinkFlags(bundled: List<String>): List<String> = listOf(")
         assertTrue(start >= 0, "JniSupport.kt no longer declares macosJniLinkFlags")
         val flags = script.substring(start, script.indexOf(")\n", start))
         assertTrue(

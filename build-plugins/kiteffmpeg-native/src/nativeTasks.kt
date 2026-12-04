@@ -23,6 +23,7 @@ import io.github.yuroyami.kiteffmpeg.buildtools.jdkIncludeDir
 import io.github.yuroyami.kiteffmpeg.buildtools.jniTree
 import io.github.yuroyami.kiteffmpeg.buildtools.konanDataDir
 import io.github.yuroyami.kiteffmpeg.buildtools.konanJniLinkTools
+import io.github.yuroyami.kiteffmpeg.buildtools.StaticLinkFlags
 import io.github.yuroyami.kiteffmpeg.buildtools.macosJniLinkFlags
 import java.io.File
 import java.nio.file.Path
@@ -152,7 +153,7 @@ fun linkDesktopJni(
             extraIncludeDirs.set(listOf(jdkInclude.absolutePath, jdkInclude.resolve("darwin").absolutePath))
             // Apple clang builds for the host by default; the Intel library names its architecture.
             val arch = if (konanTarget == "macos_x64") listOf("-arch", "x86_64") else emptyList()
-            linkFlags.set(arch + macosJniLinkFlags())
+            linkFlags.set(arch + macosJniLinkFlags(StaticLinkFlags.bundledLinkFlags(tree.resolve("lib"))))
             exportControlFile.set(jni.resolve("exports.macos"))
             exportControlKind.set(LinkKiteFFmpegJniTask.ExportControlKind.MACHO_EXPORTED_SYMBOLS)
             outputDirectory.set(work.resolve("lib"))
@@ -165,9 +166,10 @@ fun linkDesktopJni(
             compiler.set(tools.clang)
             extraIncludeDirs.set(listOf(jdkInclude.absolutePath))
             jniPlatformHeader.set(LinkKiteFFmpegJniTask.jniPlatformHeader(desktop))
-            // dav1d follows the tree. It comes after the libav* group, because libavcodec draws on it.
+            // The bundled archives follow the tree. They come after the libav* group, because
+            // libavcodec draws on them.
             linkFlags.set(
-                LinkKiteFFmpegJniTask.desktopLinkFlags(desktop, tools.flags, dav1d = tree.resolve("lib/libdav1d.a").exists()),
+                LinkKiteFFmpegJniTask.desktopLinkFlags(desktop, tools.flags, StaticLinkFlags.bundledLinkFlags(tree.resolve("lib"))),
             )
             if (desktop.isWindows) {
                 exportControlFile.set(jni.resolve("exports.def"))
@@ -335,7 +337,7 @@ private fun macosHarnessLink(
         compiler.set("/usr/bin/clang")
         extraIncludeDirs.set(listOf(jdkInclude.absolutePath, jdkInclude.resolve("darwin").absolutePath))
         libSearchDirs.set(emptyList())
-        linkFlags.set(macosJniLinkFlags())
+        linkFlags.set(macosJniLinkFlags(StaticLinkFlags.bundledLinkFlags(ffmpegLib)))
         exportControlFile.set(exportControl)
         exportControlKind.set(LinkKiteFFmpegJniTask.ExportControlKind.MACHO_EXPORTED_SYMBOLS)
         outputDirectory.set(output.parentFile)

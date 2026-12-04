@@ -23,9 +23,31 @@ fun bakeDav1d(target: String, repoRoot: String, kotlinVersion: String, @Output o
     expectTree(outputDir)
 }
 
-/** Bakes the LGPL FFmpeg of one target into `native-libs/lgpl/<target>`. dav1d comes first. */
+/** Bakes libopus for one target into `native-libs/deps/<target>/opus`. */
 @TaskAction(ExecutionAvoidance.Disabled)
-fun bakeFFmpeg(target: String, repoRoot: String, kotlinVersion: String, @Input dav1dTree: Path, @Output outputDir: Path) {
+fun bakeOpus(target: String, repoRoot: String, kotlinVersion: String, @Output outputDir: Path) {
+    Bakes.opus(File(repoRoot), triple(target), kotlinVersion)
+    expectTree(outputDir)
+}
+
+/** Bakes LAME's libmp3lame for one target into `native-libs/deps/<target>/lame`. */
+@TaskAction(ExecutionAvoidance.Disabled)
+fun bakeLame(target: String, repoRoot: String, kotlinVersion: String, @Output outputDir: Path) {
+    Bakes.lame(File(repoRoot), triple(target), kotlinVersion)
+    expectTree(outputDir)
+}
+
+/** Bakes the LGPL FFmpeg of one target into `native-libs/lgpl/<target>`. dav1d, libopus and LAME come first. */
+@TaskAction(ExecutionAvoidance.Disabled)
+fun bakeFFmpeg(
+    target: String,
+    repoRoot: String,
+    kotlinVersion: String,
+    @Input dav1dTree: Path,
+    @Input opusTree: Path,
+    @Input lameTree: Path,
+    @Output outputDir: Path,
+) {
     Bakes.ffmpeg(File(repoRoot), triple(target), kotlinVersion = kotlinVersion)
     expectTree(outputDir)
 }

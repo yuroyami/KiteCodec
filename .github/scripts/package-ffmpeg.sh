@@ -3,20 +3,24 @@
 #
 #   package-ffmpeg.sh <ffmpeg-version> <license> <target-triple> [ffmpeg-source-dir] [dav1d-source-dir]
 #
-# dav1d is MANDATORY (2026-08-22): there is no flavour axis; every zip carries
-# lib/libdav1d.a and the packaging refuses a tree without it.
+# dav1d is MANDATORY (2026-08-22), and libopus and LAME since #220: there is no flavour axis;
+# every zip carries lib/libdav1d.a, lib/libopus.a and lib/libmp3lame.a, and the packaging refuses
+# a tree without one of them.
 #
 # Zips the {include,lib} tree at native-libs/<license>/<triple> (NOT the parent dir, so the archive
 # root is {include,lib}, which is the layout the build reads from native-libs/<license>/<triple>) into
 # dist/ffmpeg-<version>-<license>-<triple>.zip plus a matching .sha256. Every profile
-# is portable (2026-08-22): nothing is bundled from the runner; the mandatory dav1d archive is
-# already inside the tree, put there by BuildFFmpegTask.
+# is portable (2026-08-22): nothing is bundled from the runner; the mandatory dav1d, libopus and
+# LAME archives are already inside the tree, put there by BuildFFmpegTask.
 #
 # LGPL compliance: every zip additionally carries, at the archive root,
 #   - COPYING.LGPLv2.1 (always) and COPYING.GPLv2 + COPYING.GPLv3 (gpl profile),
 #   - LICENSE.md from the FFmpeg source tree,
 #   - COPYING.dav1d, dav1d's COPYING from the checkout the bake built, whose BSD-2-Clause terms
 #     require its notice in every binary redistribution (#225),
+#   - COPYING.opus and COPYING.lame, the licences of libopus (BSD-3-Clause, which also requires
+#     its notice) and LAME (LGPL-2.0-or-later), which the bake copied into lib/kiteffmpeg from the
+#     release tarballs it built,
 #   - a generated BUILD-INFO.txt (tag, commit, configure line, the libraries outside FFmpeg
 #     that configure enabled, build date, target, license profile, source-code URL).
 # The FFmpeg source tree defaults to vendor/ffmpeg, where the release workflow clones it.
@@ -88,6 +92,20 @@ fi
 libraries_line="$(grep '^External libraries: ' "${libraries_record}" | tr -d '\r')"
 hardware_line="$(grep '^Hardware acceleration libraries: ' "${libraries_record}" | tr -d '\r')"
 
+# The libopus and LAME releases the bake built, as its input record names them: <version>@<sha256>.
+bake_inputs="${src}/.kiteffmpeg-bake-inputs.txt"
+bundled_release() {
+  local found
+  found="$(sed -n "s/^value $1=\([^@]*@[0-9a-f]\{64\}\)\$/\1/p" "${bake_inputs}" 2>/dev/null || true)"
+  if [ -z "${found}" ] || [[ "${found}" == *$'\n'* ]]; then
+    echo "::error::${bake_inputs} names no single $1 release; bake the tree again" >&2
+    exit 1
+  fi
+  echo "${found}"
+}
+opus_release="$(bundled_release opus)"
+lame_release="$(bundled_release lame)"
+
 # --- stage the license texts + build info ---------------------------------------------------
 if [ ! -d "${ffmpeg_src}" ]; then
   echo "::error::FFmpeg source tree not found at ${ffmpeg_src} (needed for license texts + build info)" >&2
@@ -114,6 +132,15 @@ if [ ! -f "${dav1d_src}/COPYING" ]; then
   exit 1
 fi
 cp "${dav1d_src}/COPYING" "${stage}/COPYING.dav1d"
+for bundled in COPYING.opus COPYING.lame; do
+  if [ ! -f "${src}/lib/kiteffmpeg/${bundled}" ]; then
+    echo "::error::${src}/lib/kiteffmpeg/${bundled} missing, cannot ship a compliant zip (bake the tree again)" >&2
+    exit 1
+  fi
+  cp "${src}/lib/kiteffmpeg/${bundled}" "${stage}/${bundled}"
+done
+# Every licence text the stage holds goes into the zip.
+legal_files+=("COPYING.dav1d" "COPYING.opus" "COPYING.lame")
 
 commit="$(git -C "${ffmpeg_src}" rev-parse HEAD 2>/dev/null || echo "unknown")"
 
@@ -129,6 +156,8 @@ Build date (UTC): $(date -u +"%Y-%m-%dT%H:%M:%SZ")
 Configure:        ${configure_line}
 ${libraries_line}
 ${hardware_line}
+libopus:          ${opus_release%@*} (opus-${opus_release%@*}.tar.gz, SHA-256 ${opus_release#*@})
+LAME:             ${lame_release%@*} (lame-${lame_release%@*}.tar.gz, SHA-256 ${lame_release#*@})
 
 FFmpeg is licensed under the LGPL v2.1 or later; builds with --enable-gpl are covered by the
 GPL instead. See the bundled COPYING.* files and LICENSE.md. This build is the source-code tree
@@ -137,6 +166,11 @@ ones lib/kiteffmpeg/ffmpeg-patches.txt lists. The complete corresponding source 
 those patches. Both are assets of the KiteFFmpeg release this zip came from, as
 ffmpeg-${version}-source.tar.gz and ffmpeg-${version}-patches.tar.gz, and the patches are also
 in native/patches/ffmpeg of the KiteFFmpeg repository.
+
+LAME is licensed under the LGPL v2 or later (COPYING.lame). Its complete corresponding source is
+lame-${lame_release%@*}.tar.gz with no changes, an asset of the same KiteFFmpeg release. libopus is
+BSD-3-Clause (COPYING.opus) and is built unchanged from the release named above. dav1d is
+BSD-2-Clause (COPYING.dav1d).
 EOF
 
 # --- self-containment check -----------------------------------------------------------------
@@ -144,10 +178,12 @@ EOF
 # libdav1d.a, is copied into the tree's lib/ by BuildFFmpegTask itself. A zip without it would
 # ship an FFmpeg that plays zero AV1 in software, which is exactly the silent hole embedding it
 # closed, so its absence is fatal here.
-if [ ! -f "${src}/lib/libdav1d.a" ]; then
-  echo "::error::${src}/lib/libdav1d.a is missing; dav1d is mandatory (run buildDav1dFor<Target>, then rebake)" >&2
-  exit 1
-fi
+for archive in libdav1d libopus libmp3lame; do
+  if [ ! -f "${src}/lib/${archive}.a" ]; then
+    echo "::error::${src}/lib/${archive}.a is missing; it is mandatory in every tree (bake the tree again)" >&2
+    exit 1
+  fi
+done
 
 # --- zip + checksum -------------------------------------------------------------------------
 mkdir -p dist
@@ -157,6 +193,15 @@ rm -f "${dist_abs}/${asset}"
 
 ( cd "${src}" && zip -r -q "${dist_abs}/${asset}" include lib )
 ( cd "${stage}" && zip -q "${dist_abs}/${asset}" "${legal_files[@]}" BUILD-INFO.txt )
+# The zip must hold every licence text at its root. COPYING.dav1d was staged but never zipped
+# until #220, so check the archive itself rather than the stage.
+listing="$(unzip -Z1 "${dist_abs}/${asset}")"
+for f in "${legal_files[@]}" BUILD-INFO.txt; do
+  if ! grep -qx "${f}" <<<"${listing}"; then
+    echo "::error::${asset} holds no ${f} at its root" >&2
+    exit 1
+  fi
+done
 ( cd dist && { sha256sum "${asset}" 2>/dev/null || shasum -a 256 "${asset}"; } > "${asset}.sha256" )
 
 echo "packaged dist/${asset} (+ ${legal_files[*]} BUILD-INFO.txt)"

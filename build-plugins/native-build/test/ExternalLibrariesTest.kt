@@ -10,12 +10,14 @@ import kotlin.test.assertTrue
 
 class ExternalLibrariesTest {
 
-    // The banner of the macOS arm64 bake of FFmpeg 9.1, with configure's column padding.
+    // The banner of the macOS arm64 bake of FFmpeg 9.1 with libopus and LAME (#220), with
+    // configure's column padding.
     private val macosBanner = listOf(
         "threading support         pthreads",
         "",
         "External libraries:",
-        "libdav1d                zlib",
+        "libdav1d                libmp3lame              libopus",
+        "zlib",
         "",
         "External libraries providing hardware acceleration:",
         "audiotoolbox            videotoolbox",
@@ -27,7 +29,7 @@ class ExternalLibrariesTest {
     @Test
     fun theBannerGivesBothSectionsSorted() {
         val found = assertNotNull(ExternalLibraries.fromBanner(macosBanner))
-        assertEquals(listOf("libdav1d", "zlib"), found.libraries)
+        assertEquals(listOf("libdav1d", "libmp3lame", "libopus", "zlib"), found.libraries)
         assertEquals(listOf("audiotoolbox", "videotoolbox"), found.hardware)
         assertNull(ExternalLibraries.EXPECTED.getValue(TargetTriple.MacosArm64).mismatch(found))
     }
@@ -36,8 +38,8 @@ class ExternalLibrariesTest {
     fun configurePrintsAnEmptySectionAsNoLines() {
         val android = listOf(
             "External libraries:",
-            "jni                     mediacodec",
-            "libdav1d                zlib",
+            "jni                     libdav1d                libmp3lame",
+            "libopus                 mediacodec              zlib",
             "",
             "External libraries providing hardware acceleration:",
             "",

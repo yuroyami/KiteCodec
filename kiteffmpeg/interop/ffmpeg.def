@@ -18,10 +18,11 @@ headerFilter = kitecodec_helpers.h kitecodec_handles.h kitecodec_abi.h
 # arm64 the outline atomics helpers of the NDK compiler-rt, which the FFmpeg objects call.
 # ORDER IS LOAD-BEARING on ELF: dependents before dependencies. libkitecodec draws from all six
 # libav*; libavformat from libavcodec; libavfilter from swscale/swresample; everything from
-# libavutil; libavcodec from libdav1d, which is why dav1d is LAST. There is no libraryPaths entry
+# libavutil; libavcodec from libdav1d, libopus and libmp3lame, which is why those three are LAST.
+# None of the three draws from another. There is no libraryPaths entry
 # here: the directories are per konan target and per machine, so the kiteffmpeg-native plugin adds
 # them to the copy of this file that it writes for each target.
-staticLibraries = libkitecodec.a libavformat.a libavcodec.a libavfilter.a libswscale.a libswresample.a libavutil.a libdav1d.a
+staticLibraries = libkitecodec.a libavformat.a libavcodec.a libavfilter.a libswscale.a libswresample.a libavutil.a libdav1d.a libopus.a libmp3lame.a
 # Platform flags only: the archives are embedded, so no -lav* here (a -l flag would make every
 # consumer link fail with "library not found"). What a STATIC libav* still draws from the
 # platform must be named, and these lines ride the klib to the consumer's link.

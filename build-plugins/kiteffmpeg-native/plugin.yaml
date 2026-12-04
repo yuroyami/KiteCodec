@@ -285,12 +285,28 @@ tasks:
       kotlinVersion: ${pluginSettings.kotlinVersion}
       outputDir: ${project.rootDir}/native-libs/deps/macos-arm64/dav1d
 
+  bakeOpusMacosArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeOpus
+      target: MacosArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/macos-arm64/opus
+
+  bakeLameMacosArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeLame
+      target: MacosArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/macos-arm64/lame
+
   bakeFFmpegMacosArm64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpeg
       target: MacosArm64
       repoRoot: ${project.rootDir}
       kotlinVersion: ${pluginSettings.kotlinVersion}
       dav1dTree: ${tasks.bakeDav1dMacosArm64.action.outputDir}
+      opusTree: ${tasks.bakeOpusMacosArm64.action.outputDir}
+      lameTree: ${tasks.bakeLameMacosArm64.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/macos-arm64
 
   bakeAssChainMacosArm64:
@@ -307,12 +323,28 @@ tasks:
       kotlinVersion: ${pluginSettings.kotlinVersion}
       outputDir: ${project.rootDir}/native-libs/deps/macos-x64/dav1d
 
+  bakeOpusMacosX64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeOpus
+      target: MacosX64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/macos-x64/opus
+
+  bakeLameMacosX64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeLame
+      target: MacosX64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/macos-x64/lame
+
   bakeFFmpegMacosX64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpeg
       target: MacosX64
       repoRoot: ${project.rootDir}
       kotlinVersion: ${pluginSettings.kotlinVersion}
       dav1dTree: ${tasks.bakeDav1dMacosX64.action.outputDir}
+      opusTree: ${tasks.bakeOpusMacosX64.action.outputDir}
+      lameTree: ${tasks.bakeLameMacosX64.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/macos-x64
 
   bakeDav1dIosArm64:
@@ -322,12 +354,28 @@ tasks:
       kotlinVersion: ${pluginSettings.kotlinVersion}
       outputDir: ${project.rootDir}/native-libs/deps/ios-arm64/dav1d
 
+  bakeOpusIosArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeOpus
+      target: IosArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/ios-arm64/opus
+
+  bakeLameIosArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeLame
+      target: IosArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/ios-arm64/lame
+
   bakeFFmpegIosArm64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpeg
       target: IosArm64
       repoRoot: ${project.rootDir}
       kotlinVersion: ${pluginSettings.kotlinVersion}
       dav1dTree: ${tasks.bakeDav1dIosArm64.action.outputDir}
+      opusTree: ${tasks.bakeOpusIosArm64.action.outputDir}
+      lameTree: ${tasks.bakeLameIosArm64.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/ios-arm64
 
   bakeAssChainIosArm64:
@@ -344,12 +392,28 @@ tasks:
       kotlinVersion: ${pluginSettings.kotlinVersion}
       outputDir: ${project.rootDir}/native-libs/deps/ios-simulator-arm64/dav1d
 
+  bakeOpusIosSimulatorArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeOpus
+      target: IosSimulatorArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/ios-simulator-arm64/opus
+
+  bakeLameIosSimulatorArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeLame
+      target: IosSimulatorArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/ios-simulator-arm64/lame
+
   bakeFFmpegIosSimulatorArm64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpeg
       target: IosSimulatorArm64
       repoRoot: ${project.rootDir}
       kotlinVersion: ${pluginSettings.kotlinVersion}
       dav1dTree: ${tasks.bakeDav1dIosSimulatorArm64.action.outputDir}
+      opusTree: ${tasks.bakeOpusIosSimulatorArm64.action.outputDir}
+      lameTree: ${tasks.bakeLameIosSimulatorArm64.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/ios-simulator-arm64
 
   bakeAssChainIosSimulatorArm64:
@@ -366,12 +430,28 @@ tasks:
       kotlinVersion: ${pluginSettings.kotlinVersion}
       outputDir: ${project.rootDir}/native-libs/deps/ios-x64/dav1d
 
+  bakeOpusIosX64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeOpus
+      target: IosX64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/ios-x64/opus
+
+  bakeLameIosX64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeLame
+      target: IosX64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/ios-x64/lame
+
   bakeFFmpegIosX64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpeg
       target: IosX64
       repoRoot: ${project.rootDir}
       kotlinVersion: ${pluginSettings.kotlinVersion}
       dav1dTree: ${tasks.bakeDav1dIosX64.action.outputDir}
+      opusTree: ${tasks.bakeOpusIosX64.action.outputDir}
+      lameTree: ${tasks.bakeLameIosX64.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/ios-x64
 
   bakeDav1dTvosArm64:
@@ -381,12 +461,28 @@ tasks:
       kotlinVersion: ${pluginSettings.kotlinVersion}
       outputDir: ${project.rootDir}/native-libs/deps/tvos-arm64/dav1d
 
+  bakeOpusTvosArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeOpus
+      target: TvosArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/tvos-arm64/opus
+
+  bakeLameTvosArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeLame
+      target: TvosArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/tvos-arm64/lame
+
   bakeFFmpegTvosArm64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpeg
       target: TvosArm64
       repoRoot: ${project.rootDir}
       kotlinVersion: ${pluginSettings.kotlinVersion}
       dav1dTree: ${tasks.bakeDav1dTvosArm64.action.outputDir}
+      opusTree: ${tasks.bakeOpusTvosArm64.action.outputDir}
+      lameTree: ${tasks.bakeLameTvosArm64.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/tvos-arm64
 
   bakeDav1dTvosSimulatorArm64:
@@ -396,12 +492,28 @@ tasks:
       kotlinVersion: ${pluginSettings.kotlinVersion}
       outputDir: ${project.rootDir}/native-libs/deps/tvos-simulator-arm64/dav1d
 
+  bakeOpusTvosSimulatorArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeOpus
+      target: TvosSimulatorArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/tvos-simulator-arm64/opus
+
+  bakeLameTvosSimulatorArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeLame
+      target: TvosSimulatorArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/tvos-simulator-arm64/lame
+
   bakeFFmpegTvosSimulatorArm64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpeg
       target: TvosSimulatorArm64
       repoRoot: ${project.rootDir}
       kotlinVersion: ${pluginSettings.kotlinVersion}
       dav1dTree: ${tasks.bakeDav1dTvosSimulatorArm64.action.outputDir}
+      opusTree: ${tasks.bakeOpusTvosSimulatorArm64.action.outputDir}
+      lameTree: ${tasks.bakeLameTvosSimulatorArm64.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/tvos-simulator-arm64
 
   bakeDav1dLinuxX64:
@@ -411,12 +523,28 @@ tasks:
       kotlinVersion: ${pluginSettings.kotlinVersion}
       outputDir: ${project.rootDir}/native-libs/deps/linux-x64/dav1d
 
+  bakeOpusLinuxX64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeOpus
+      target: LinuxX64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/linux-x64/opus
+
+  bakeLameLinuxX64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeLame
+      target: LinuxX64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/linux-x64/lame
+
   bakeFFmpegLinuxX64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpeg
       target: LinuxX64
       repoRoot: ${project.rootDir}
       kotlinVersion: ${pluginSettings.kotlinVersion}
       dav1dTree: ${tasks.bakeDav1dLinuxX64.action.outputDir}
+      opusTree: ${tasks.bakeOpusLinuxX64.action.outputDir}
+      lameTree: ${tasks.bakeLameLinuxX64.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/linux-x64
 
   bakeAssChainLinuxX64:
@@ -433,12 +561,28 @@ tasks:
       kotlinVersion: ${pluginSettings.kotlinVersion}
       outputDir: ${project.rootDir}/native-libs/deps/linux-arm64/dav1d
 
+  bakeOpusLinuxArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeOpus
+      target: LinuxArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/linux-arm64/opus
+
+  bakeLameLinuxArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeLame
+      target: LinuxArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/linux-arm64/lame
+
   bakeFFmpegLinuxArm64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpeg
       target: LinuxArm64
       repoRoot: ${project.rootDir}
       kotlinVersion: ${pluginSettings.kotlinVersion}
       dav1dTree: ${tasks.bakeDav1dLinuxArm64.action.outputDir}
+      opusTree: ${tasks.bakeOpusLinuxArm64.action.outputDir}
+      lameTree: ${tasks.bakeLameLinuxArm64.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/linux-arm64
 
   bakeAssChainLinuxArm64:
@@ -455,12 +599,28 @@ tasks:
       kotlinVersion: ${pluginSettings.kotlinVersion}
       outputDir: ${project.rootDir}/native-libs/deps/mingw-x64/dav1d
 
+  bakeOpusMingwX64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeOpus
+      target: MingwX64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/mingw-x64/opus
+
+  bakeLameMingwX64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeLame
+      target: MingwX64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/mingw-x64/lame
+
   bakeFFmpegMingwX64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpeg
       target: MingwX64
       repoRoot: ${project.rootDir}
       kotlinVersion: ${pluginSettings.kotlinVersion}
       dav1dTree: ${tasks.bakeDav1dMingwX64.action.outputDir}
+      opusTree: ${tasks.bakeOpusMingwX64.action.outputDir}
+      lameTree: ${tasks.bakeLameMingwX64.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/mingw-x64
 
   bakeAssChainMingwX64:
@@ -477,12 +637,28 @@ tasks:
       kotlinVersion: ${pluginSettings.kotlinVersion}
       outputDir: ${project.rootDir}/native-libs/deps/android-arm64/dav1d
 
+  bakeOpusAndroidArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeOpus
+      target: AndroidArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/android-arm64/opus
+
+  bakeLameAndroidArm64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeLame
+      target: AndroidArm64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/android-arm64/lame
+
   bakeFFmpegAndroidArm64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpeg
       target: AndroidArm64
       repoRoot: ${project.rootDir}
       kotlinVersion: ${pluginSettings.kotlinVersion}
       dav1dTree: ${tasks.bakeDav1dAndroidArm64.action.outputDir}
+      opusTree: ${tasks.bakeOpusAndroidArm64.action.outputDir}
+      lameTree: ${tasks.bakeLameAndroidArm64.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/android-arm64
 
   bakeAssChainAndroidArm64:
@@ -499,12 +675,28 @@ tasks:
       kotlinVersion: ${pluginSettings.kotlinVersion}
       outputDir: ${project.rootDir}/native-libs/deps/android-arm32/dav1d
 
+  bakeOpusAndroidArm32:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeOpus
+      target: AndroidArm32
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/android-arm32/opus
+
+  bakeLameAndroidArm32:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeLame
+      target: AndroidArm32
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/android-arm32/lame
+
   bakeFFmpegAndroidArm32:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpeg
       target: AndroidArm32
       repoRoot: ${project.rootDir}
       kotlinVersion: ${pluginSettings.kotlinVersion}
       dav1dTree: ${tasks.bakeDav1dAndroidArm32.action.outputDir}
+      opusTree: ${tasks.bakeOpusAndroidArm32.action.outputDir}
+      lameTree: ${tasks.bakeLameAndroidArm32.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/android-arm32
 
   bakeAssChainAndroidArm32:
@@ -521,12 +713,28 @@ tasks:
       kotlinVersion: ${pluginSettings.kotlinVersion}
       outputDir: ${project.rootDir}/native-libs/deps/android-x64/dav1d
 
+  bakeOpusAndroidX64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeOpus
+      target: AndroidX64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/android-x64/opus
+
+  bakeLameAndroidX64:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeLame
+      target: AndroidX64
+      repoRoot: ${project.rootDir}
+      kotlinVersion: ${pluginSettings.kotlinVersion}
+      outputDir: ${project.rootDir}/native-libs/deps/android-x64/lame
+
   bakeFFmpegAndroidX64:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpeg
       target: AndroidX64
       repoRoot: ${project.rootDir}
       kotlinVersion: ${pluginSettings.kotlinVersion}
       dav1dTree: ${tasks.bakeDav1dAndroidX64.action.outputDir}
+      opusTree: ${tasks.bakeOpusAndroidX64.action.outputDir}
+      lameTree: ${tasks.bakeLameAndroidX64.action.outputDir}
       outputDir: ${project.rootDir}/native-libs/lgpl/android-x64
 
   bakeAssChainAndroidX64:
@@ -701,70 +909,122 @@ commands:
     performedBy: desktopJni
   - name: buildDav1dForMacosArm64
     performedBy: bakeDav1dMacosArm64
+  - name: buildOpusForMacosArm64
+    performedBy: bakeOpusMacosArm64
+  - name: buildLameForMacosArm64
+    performedBy: bakeLameMacosArm64
   - name: buildFFmpegForMacosArm64
     performedBy: bakeFFmpegMacosArm64
   - name: buildAssChainForMacosArm64
     performedBy: bakeAssChainMacosArm64
   - name: buildDav1dForMacosX64
     performedBy: bakeDav1dMacosX64
+  - name: buildOpusForMacosX64
+    performedBy: bakeOpusMacosX64
+  - name: buildLameForMacosX64
+    performedBy: bakeLameMacosX64
   - name: buildFFmpegForMacosX64
     performedBy: bakeFFmpegMacosX64
   - name: buildDav1dForIosArm64
     performedBy: bakeDav1dIosArm64
+  - name: buildOpusForIosArm64
+    performedBy: bakeOpusIosArm64
+  - name: buildLameForIosArm64
+    performedBy: bakeLameIosArm64
   - name: buildFFmpegForIosArm64
     performedBy: bakeFFmpegIosArm64
   - name: buildAssChainForIosArm64
     performedBy: bakeAssChainIosArm64
   - name: buildDav1dForIosSimulatorArm64
     performedBy: bakeDav1dIosSimulatorArm64
+  - name: buildOpusForIosSimulatorArm64
+    performedBy: bakeOpusIosSimulatorArm64
+  - name: buildLameForIosSimulatorArm64
+    performedBy: bakeLameIosSimulatorArm64
   - name: buildFFmpegForIosSimulatorArm64
     performedBy: bakeFFmpegIosSimulatorArm64
   - name: buildAssChainForIosSimulatorArm64
     performedBy: bakeAssChainIosSimulatorArm64
   - name: buildDav1dForIosX64
     performedBy: bakeDav1dIosX64
+  - name: buildOpusForIosX64
+    performedBy: bakeOpusIosX64
+  - name: buildLameForIosX64
+    performedBy: bakeLameIosX64
   - name: buildFFmpegForIosX64
     performedBy: bakeFFmpegIosX64
   - name: buildDav1dForTvosArm64
     performedBy: bakeDav1dTvosArm64
+  - name: buildOpusForTvosArm64
+    performedBy: bakeOpusTvosArm64
+  - name: buildLameForTvosArm64
+    performedBy: bakeLameTvosArm64
   - name: buildFFmpegForTvosArm64
     performedBy: bakeFFmpegTvosArm64
   - name: buildDav1dForTvosSimulatorArm64
     performedBy: bakeDav1dTvosSimulatorArm64
+  - name: buildOpusForTvosSimulatorArm64
+    performedBy: bakeOpusTvosSimulatorArm64
+  - name: buildLameForTvosSimulatorArm64
+    performedBy: bakeLameTvosSimulatorArm64
   - name: buildFFmpegForTvosSimulatorArm64
     performedBy: bakeFFmpegTvosSimulatorArm64
   - name: buildDav1dForLinuxX64
     performedBy: bakeDav1dLinuxX64
+  - name: buildOpusForLinuxX64
+    performedBy: bakeOpusLinuxX64
+  - name: buildLameForLinuxX64
+    performedBy: bakeLameLinuxX64
   - name: buildFFmpegForLinuxX64
     performedBy: bakeFFmpegLinuxX64
   - name: buildAssChainForLinuxX64
     performedBy: bakeAssChainLinuxX64
   - name: buildDav1dForLinuxArm64
     performedBy: bakeDav1dLinuxArm64
+  - name: buildOpusForLinuxArm64
+    performedBy: bakeOpusLinuxArm64
+  - name: buildLameForLinuxArm64
+    performedBy: bakeLameLinuxArm64
   - name: buildFFmpegForLinuxArm64
     performedBy: bakeFFmpegLinuxArm64
   - name: buildAssChainForLinuxArm64
     performedBy: bakeAssChainLinuxArm64
   - name: buildDav1dForMingwX64
     performedBy: bakeDav1dMingwX64
+  - name: buildOpusForMingwX64
+    performedBy: bakeOpusMingwX64
+  - name: buildLameForMingwX64
+    performedBy: bakeLameMingwX64
   - name: buildFFmpegForMingwX64
     performedBy: bakeFFmpegMingwX64
   - name: buildAssChainForMingwX64
     performedBy: bakeAssChainMingwX64
   - name: buildDav1dForAndroidArm64
     performedBy: bakeDav1dAndroidArm64
+  - name: buildOpusForAndroidArm64
+    performedBy: bakeOpusAndroidArm64
+  - name: buildLameForAndroidArm64
+    performedBy: bakeLameAndroidArm64
   - name: buildFFmpegForAndroidArm64
     performedBy: bakeFFmpegAndroidArm64
   - name: buildAssChainForAndroidArm64
     performedBy: bakeAssChainAndroidArm64
   - name: buildDav1dForAndroidArm32
     performedBy: bakeDav1dAndroidArm32
+  - name: buildOpusForAndroidArm32
+    performedBy: bakeOpusAndroidArm32
+  - name: buildLameForAndroidArm32
+    performedBy: bakeLameAndroidArm32
   - name: buildFFmpegForAndroidArm32
     performedBy: bakeFFmpegAndroidArm32
   - name: buildAssChainForAndroidArm32
     performedBy: bakeAssChainAndroidArm32
   - name: buildDav1dForAndroidX64
     performedBy: bakeDav1dAndroidX64
+  - name: buildOpusForAndroidX64
+    performedBy: bakeOpusAndroidX64
+  - name: buildLameForAndroidX64
+    performedBy: bakeLameAndroidX64
   - name: buildFFmpegForAndroidX64
     performedBy: bakeFFmpegAndroidX64
   - name: buildAssChainForAndroidX64

@@ -1,6 +1,6 @@
 # Licensing
 
-KiteFFmpeg's own Kotlin code is **Apache-2.0**. The FFmpeg it links against is not. FFmpeg is **LGPL-2.1 or later**, or **GPL** when built with `--enable-gpl`. When you ship an app that embeds KiteFFmpeg, the FFmpeg license travels with your binary, and it carries obligations. This page is the practical guide to meeting them.
+KiteFFmpeg's own Kotlin code is **Apache-2.0**. The FFmpeg it links against is not. FFmpeg is **LGPL-2.1 or later**, or **GPL** when built with `--enable-gpl`. The LAME MP3 encoder that every native build links is **LGPL-2.0 or later**, which you can take as LGPL-2.1 or later, so the published artifacts as a whole stay under LGPL-2.1-or-later terms. When you ship an app that embeds KiteFFmpeg, the FFmpeg license travels with your binary, and it carries obligations. This page is the practical guide to meeting them.
 
 The FFmpeg mark in KiteFFmpeg's logo is third-party artwork, and the Apache-2.0 grant of the
 Kotlin code does not cover it. The
@@ -34,6 +34,8 @@ The LGPL flavor does **not** make your app open source. It does obligate you, wh
 3. **Offer the FFmpeg source code.** You must offer the *complete corresponding source* of the exact FFmpeg you built, including your own modifications. KiteFFmpeg builds FFmpeg from an upstream tag with its own patches applied, the ones under `native/patches/ffmpeg`, so the corresponding source is that tag plus those patches. KiteFFmpeg's FFmpeg releases attach both next to the binary zips: the upstream tarball (`ffmpeg-<version>-source.tar.gz`) and the patches with a README that says how to apply them (`ffmpeg-<version>-patches.tar.gz`). Pointing at those two release assets satisfies the offer, and it does not depend on a third-party URL staying alive. A URL to the upstream tag or commit also works in practice. The conservative reading of the license says the offer must remain valid, so host or link a copy that will.
 4. **Let users relink**, under LGPL-2.1 §6. Users must be able to substitute a modified FFmpeg and run your app with it. How hard that is depends on how you link.
 
+LAME, the MP3 encoder, is LGPL as well, and every published artifact except the web jars links it into the same native library. The four duties apply to it in the same way. Its license text is `COPYING.lame`. Its complete corresponding source is the unmodified release tarball `lame-<version>.tar.gz`, which each KiteFFmpeg FFmpeg release attaches beside the FFmpeg source. A user who relinks against a modified FFmpeg can relink against a modified LAME with the same material.
+
 ### Static and dynamic linking under §6
 
 - **Dynamic linking** satisfies §6 naturally, whether you link system dylibs and `.so` files or FFmpeg dylibs you bundle yourself. The user replaces the library file. **Prefer dynamic linking where it is practical.**
@@ -48,9 +50,10 @@ The prebuilt FFmpeg archives on KiteFFmpeg's GitHub Releases are named `ffmpeg-<
 
 - `COPYING.LGPLv2.1`.
 - `LICENSE.md` from the FFmpeg source tree, which is the per-component license map.
-- `BUILD-INFO.txt`, which records the FFmpeg tag and commit, the full `./configure` line, the target, the license profile, and the source-code URL for that exact build.
+- `COPYING.dav1d`, `COPYING.opus` and `COPYING.lame`, the license texts of dav1d, libopus and LAME.
+- `BUILD-INFO.txt`, which records the FFmpeg tag and commit, the full `./configure` line, the libopus and LAME releases with their SHA-256, the target, the license profile, and the source-code URL for that exact build.
 
-The release itself also carries `ffmpeg-<version>-source.tar.gz` and `ffmpeg-<version>-patches.tar.gz`. The tarball with the patches applied is the exact FFmpeg source those binaries were built from, so the source offer is self-contained on the same page as the binaries. The tarball alone is not: it lacks the patches.
+The release itself also carries `ffmpeg-<version>-source.tar.gz`, `ffmpeg-<version>-patches.tar.gz` and `lame-<version>.tar.gz`. The tarball with the patches applied is the exact FFmpeg source those binaries were built from, so the source offer is self-contained on the same page as the binaries. The tarball alone is not: it lacks the patches.
 
 Ship the license texts onward with your app. Use `BUILD-INFO.txt` plus the attached source tarball and patches to satisfy the source offer. Together they identify and provide the complete corresponding source.
 
@@ -75,6 +78,8 @@ self-contained artifact can only bundle what cross-compiles for all thirteen tar
 |---|---|---|
 | FFmpeg (libav\*) | LGPL-2.1+ | bundled in every published artifact |
 | dav1d | BSD-2-Clause | bundled in every published artifact, the web jars included; it is the software AV1 decoder |
+| libopus 1.6.1 | BSD-3-Clause | bundled in every published artifact except the web jars; it is the default Opus encoder. Its decoder and its DNN features are not built |
+| LAME 3.100 | LGPL-2.0-or-later (the Library GPL version 2) | bundled in every published artifact except the web jars, the libmp3lame library only; it is the MP3 encoder. Source: the `lame-<version>.tar.gz` release asset |
 | zlib | zlib license | linked from the platform SDK or the system, not bundled, except on Windows: the JNI library of the JVM jar and every `mingwX64` app that links kiteffmpeg take MSYS2's `libz.a` statically |
 | GNU libiconv 1.16 | LGPL-2.0-or-later (the Library GPL version 2) | bundled in the Windows JNI library of the JVM jar and linked statically into every `mingwX64` app that links kiteffmpeg, from the MSYS2 mingw-w64 sysroot Kotlin/Native ships, where FFmpeg's subtitle charset conversion calls it; source at <https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.16.tar.gz> |
 | compiler-rt (LLVM) | Apache-2.0 WITH LLVM-exception | bundled in the `androidNativeArm64` klib: the outline atomics helpers of the NDK compiler runtime |
@@ -86,8 +91,8 @@ them: "This software is based in part on the work of the Independent JPEG Group.
 KiteFFmpeg says it too. FFmpeg's `LICENSE.md` ships beside `COPYING.LGPLv2.1` in the jar, the AAR
 and the web jars, as `FFMPEG-LICENSE.md`.
 
-**Nothing else is linked into the FFmpeg archives.** No SVT-AV1, libvpx, libaom, libopus,
-libmp3lame, libwebp, FreeType, HarfBuzz, FriBidi or libass.
+**Nothing else is linked into the FFmpeg archives.** No SVT-AV1, libvpx, libaom, libwebp,
+FreeType, HarfBuzz, FriBidi or libass.
 
 **The libass chain is a separate release.** `scripts/package-ass-chain.sh` and the "Release libass
 chain" workflow publish `ass-chain-<target>.zip` assets holding static libass (ISC), HarfBuzz (MIT),
@@ -104,7 +109,8 @@ alive: `ass-chain-source-<name>-<tag>.tar.gz` for FriBidi, FreeType and HarfBuzz
 x264 and x265 appear only in a GPL tree you build yourself, and both are **GPL-2.0+**.
 
 Permissive components (BSD, zlib) only require you to reproduce their license text and copyright
-notice. FFmpeg's LGPL obligations are the ones with real work in them, and they are above.
+notice. libopus is one of them: ship `COPYING.opus`. The LGPL obligations of FFmpeg and LAME are
+the ones with real work in them, and they are above.
 
 ## Patents: a separate question
 
@@ -122,9 +128,9 @@ A practical summary for a commercial product: use hardware decode where you can,
 Before you ship an app that embeds KiteFFmpeg:
 
 - [ ] Know your flavor: LGPL (default) or GPL (`KITEFFMPEG_FFMPEG_LICENSE=gpl`). If GPL, confirm your whole app is GPL-3.0-compatible. If it is not, switch flavors.
-- [ ] Bundle the license texts: `COPYING.LGPLv2.1`, FFmpeg's `LICENSE.md`, and notices for the third-party components above. Add `COPYING.GPLv3` for the GPL flavor.
+- [ ] Bundle the license texts: `COPYING.LGPLv2.1`, FFmpeg's `LICENSE.md`, `COPYING.dav1d`, `COPYING.opus`, `COPYING.lame`, and notices for the other third-party components above. Add `COPYING.GPLv3` for the GPL flavor.
 - [ ] State in your app's about or licenses screen that it uses FFmpeg and the listed components.
-- [ ] Provide the source offer. Link or host the exact FFmpeg source your build used. `BUILD-INFO.txt` in the release zips records the tag, the commit, and the configure line.
+- [ ] Provide the source offer. Link or host the exact FFmpeg source your build used, and the LAME tarball. `BUILD-INFO.txt` in the release zips records the tag, the commit, the configure line and the LAME release.
 - [ ] Decide your §6 story: dynamic linking is easiest, or static linking plus an offer of relinkable object files. On Apple platforms, consider the App Store problem above.
 - [ ] If you ship software H.264 or HEVC decode in a large commercial app, read the [patent question](#patents-a-separate-question). Otherwise stay with hardware decode and AV1 or Opus.
 - [ ] Keep KiteFFmpeg's own Apache-2.0 `LICENSE` and `NOTICE` in your attribution set.

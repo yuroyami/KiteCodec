@@ -3,12 +3,12 @@
 # Writes the bill of materials for the native code that KiteFFmpeg's published artifacts embed,
 # as an SPDX 2.3 JSON document.
 #
-# Every published artifact that runs native code embeds FFmpeg and the dav1d AV1 decoder, linked
-# statically: the per-target klibs, the native library in the JVM jar and the JNI libraries in the
-# Android AAR. Both come from the prebuilt archives on this repository's FFmpeg release, one
-# archive for each target. For each archive the document records its download location and its
-# SHA-256 digest. For FFmpeg and for dav1d it records the version, the source repository and tag,
-# and the licence. For FFmpeg it also records each patch that the archives say was applied. For each
+# Every published artifact that runs native code embeds FFmpeg, the dav1d AV1 decoder, the libopus
+# encoder and the LAME MP3 encoder, linked statically: the per-target klibs, the native library in
+# the JVM jar and the JNI libraries in the Android AAR. All four come from the prebuilt archives on
+# this repository's FFmpeg release, one archive for each target. For each archive the document
+# records its download location and its SHA-256 digest. For each library it records the version,
+# the source (a repository and tag, or a release tarball and its digest) and the licence. For FFmpeg it also records each patch that the archives say was applied. For each
 # archive it also records the libraries outside FFmpeg that its configure enabled.
 #
 #   ./scripts/native-sbom.sh                  # writes build/sbom/kiteffmpeg-<VERSION>-native.spdx.json
@@ -28,7 +28,8 @@
 #     ExternalLibraries.EXPECTED in build-plugins/native-build names for its target, because the
 #     document then misses a library,
 #   - a dav1d that is not the tag BuildDav1dTask pins,
-#   - archives that disagree on the FFmpeg commit, the dav1d version or the patches,
+#   - a libopus or LAME release that is not the tarball BuildOpusTask or BuildLameTask pins,
+#   - archives that disagree on the FFmpeg commit, the dav1d, libopus or LAME version or the patches,
 #   - a patch that native/patches/ffmpeg does not hold at the same digest, because NOTICE promises
 #     every patch in this repository,
 #   - a web zip built from another FFmpeg version, commit or set of patches than the archives, or
@@ -80,6 +81,16 @@ ffmpeg_version=$(sed -n 's/^  FFMPEG_VERSION: *//p' "$WORKFLOW" | tr -d '\r' | s
 asset_tag=$(sed -n 's/^  FFMPEG_ASSET_TAG: *//p' "$WORKFLOW" | tr -d '\r' | single "FFMPEG_ASSET_TAG in publish.yml")
 dav1d_tag=$(sed -n 's/^ *const val DEFAULT_SOURCE_REF = "\(.*\)"$/\1/p' \
     "$ROOT/build-plugins/native-build/src/BuildDav1dTask.kt" | single "the dav1d tag in BuildDav1dTask")
+# The release tarball that a build task pins: "<version> <url> <sha256>".
+pinned_tarball() {
+    local file="$ROOT/build-plugins/native-build/src/$1.kt" v u h
+    v=$(sed -n 's/^ *version = "\(.*\)",$/\1/p' "$file" | single "the version in $1")
+    u=$(sed -n 's/^ *url = "\(.*\)",$/\1/p' "$file" | single "the url in $1")
+    h=$(sed -n 's/^ *sha256 = "\([0-9a-f]\{64\}\)",$/\1/p' "$file" | single "the sha256 in $1")
+    printf '%s %s %s' "$v" "$u" "$h"
+}
+read -r opus_version opus_url opus_sha <<<"$(pinned_tarball BuildOpusTask)"
+read -r lame_version lame_url lame_sha <<<"$(pinned_tarball BuildLameTask)"
 # The dirName of each TargetTriple entry, for example MacosArm64("macos-arm64", "MacosArm64").
 triples=$(awk '/^enum class TargetTriple/ { inside = 1; next }
     inside && /^    ;/ { exit }
@@ -178,13 +189,27 @@ for triple in $triples; do
     dav1d=$(strings -a "$work/$triple/lib/libdav1d.a" | { grep -xE "$dav1d_pattern" || true; } | sort -u)
     [ -n "$dav1d" ] || refuse "$asset holds a libdav1d.a that is not dav1d $dav1d_tag"
     [ "$(printf '%s\n' "$dav1d" | wc -l | tr -d ' ')" = 1 ] || refuse "$asset holds more than one dav1d version: $dav1d"
+    # The libopus and LAME releases that the bake built, as package-ffmpeg.sh records them.
+    opus=$(field "libopus" <<<"$info")
+    [ "$opus" = "$opus_version (opus-$opus_version.tar.gz, SHA-256 $opus_sha)" ] ||
+        refuse "$asset names libopus '${opus:-nothing}', but BuildOpusTask pins $opus_version at $opus_sha"
+    lame=$(field "LAME" <<<"$info")
+    [ "$lame" = "$lame_version (lame-$lame_version.tar.gz, SHA-256 $lame_sha)" ] ||
+        refuse "$asset names LAME '${lame:-nothing}', but BuildLameTask pins $lame_version at $lame_sha"
+    unzip -o -q "$archives/$asset" lib/libopus.a lib/libmp3lame.a -d "$work/$triple" ||
+        refuse "$asset holds no lib/libopus.a or no lib/libmp3lame.a"
+    # opus_get_version_string() answers this string, so it is inside the archive. grep reads the
+    # whole stream: an early exit would end strings with SIGPIPE, which pipefail reports.
+    opus_string=$(strings -a "$work/$triple/lib/libopus.a" | { grep -x "libopus $opus_version" || true; } | sort -u)
+    [ -n "$opus_string" ] || refuse "$asset holds a libopus.a that is not libopus $opus_version"
     rm -rf "${work:?}/$triple"
 
     jq -cn --arg asset "$asset" --arg triple "$triple" --arg url "$url" --arg digest "$digest" \
         --arg commit "$commit" --arg dav1d "$dav1d" --arg patches "$patches" \
+        --arg opus "$opus" --arg lame "$lame" \
         --arg libraries "$libraries" --arg hardware "$hardware" \
         '{asset: $asset, triple: $triple, url: $url, digest: $digest, libraries: $libraries, hardware: $hardware,
-          built: {commit: $commit, dav1d: $dav1d, patches: $patches}}' >> "$records"
+          built: {commit: $commit, dav1d: $dav1d, opus: $opus, lame: $lame, patches: $patches}}' >> "$records"
 done
 
 if [ "$(jq -c '.built' "$records" | sort -u | wc -l | tr -d ' ')" != 1 ]; then
@@ -243,6 +268,8 @@ mkdir -p "$(dirname "$out")"
 jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slurpfile web "$web_records" \
     --arg version "$version" --arg ffmpeg "$ffmpeg_version" --arg release "$asset_tag" \
     --arg commit "$commit" --arg dav1d_tag "$dav1d_tag" --arg dav1d "$dav1d" \
+    --arg opus_version "$opus_version" --arg opus_url "$opus_url" --arg opus_sha "$opus_sha" \
+    --arg lame_version "$lame_version" --arg lame_url "$lame_url" --arg lame_sha "$lame_sha" \
     --arg namespace "${namespace_id:-$(date -u +%Y%m%d%H%M%S)}" \
     --arg created "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
     def plain: sub("^n"; "");
@@ -250,14 +277,24 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
     def libraries: [
         {id: "ffmpeg", name: "FFmpeg", tag: $ffmpeg, version: ($ffmpeg | plain),
          source: "https://github.com/FFmpeg/FFmpeg", homepage: "https://ffmpeg.org",
+         download: "git+https://github.com/FFmpeg/FFmpeg@\($ffmpeg)",
          licence: "LGPL-2.1-or-later", cpe: "cpe:2.3:a:ffmpeg:ffmpeg:\($ffmpeg | plain):*:*:*:*:*:*:*",
          sourceInfo: ("Built from the \($ffmpeg) tag of https://github.com/FFmpeg/FFmpeg, commit \($commit), configured without --enable-gpl, --enable-nonfree or --enable-version3. "
              + (if ($patches | length) > 0 then "The files that are PATCH_APPLIED to this package were applied to the source before configure."
                 else "No patch was applied." end))},
         {id: "dav1d", name: "dav1d", tag: $dav1d_tag, version: $dav1d_tag,
          source: "https://code.videolan.org/videolan/dav1d.git", homepage: "https://code.videolan.org/videolan/dav1d",
+         download: "git+https://code.videolan.org/videolan/dav1d.git@\($dav1d_tag)",
          licence: "BSD-2-Clause", cpe: "cpe:2.3:a:videolan:dav1d:\($dav1d_tag):*:*:*:*:*:*:*",
-         sourceInfo: "Built from the \($dav1d_tag) tag of https://code.videolan.org/videolan/dav1d.git. The libdav1d.a in every archive reports \($dav1d)."}
+         sourceInfo: "Built from the \($dav1d_tag) tag of https://code.videolan.org/videolan/dav1d.git. The libdav1d.a in every archive reports \($dav1d)."},
+        {id: "libopus", name: "libopus", version: $opus_version, download: $opus_url, sha256: $opus_sha,
+         homepage: "https://opus-codec.org",
+         licence: "BSD-3-Clause", cpe: "cpe:2.3:a:opus-codec:opus:\($opus_version):*:*:*:*:*:*:*",
+         sourceInfo: "Built unchanged from the release tarball \($opus_url) (SHA-256 \($opus_sha)), without its DNN features. Only its encoder is used."},
+        {id: "lame", name: "LAME", version: $lame_version, download: $lame_url, sha256: $lame_sha,
+         homepage: "https://lame.sourceforge.io",
+         licence: "LGPL-2.0-or-later", cpe: "cpe:2.3:a:lame_project:lame:\($lame_version):*:*:*:*:*:*:*",
+         sourceInfo: "Built unchanged from the release tarball \($lame_url) (SHA-256 \($lame_sha)): the libmp3lame library only. The KiteFFmpeg release attaches the same tarball."}
     ];
     {
         spdxVersion: "SPDX-2.3",
@@ -285,7 +322,7 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
                 SPDXID: "SPDXRef-\(.id)",
                 name: .name,
                 versionInfo: .version,
-                downloadLocation: "git+\(.source)@\(.tag)",
+                downloadLocation: .download,
                 homepage: .homepage,
                 sourceInfo: .sourceInfo,
                 licenseDeclared: .licence,
@@ -304,7 +341,7 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
                 licenseConcluded: "NOASSERTION",
                 copyrightText: "NOASSERTION",
                 filesAnalyzed: false,
-                comment: "Static FFmpeg and dav1d libraries for \(.triple), built by the release-binaries workflow of this repository. Its BUILD-INFO.txt names the FFmpeg commit and the configure line. Its FFmpeg configure enabled these libraries outside FFmpeg: \(.libraries); for hardware acceleration: \(.hardware). Apart from dav1d, they come from the platform and are not in the archive."
+                comment: "Static FFmpeg, dav1d, libopus and LAME libraries for \(.triple), built by the release-binaries workflow of this repository. Its BUILD-INFO.txt names the FFmpeg commit, the configure line and the libopus and LAME releases. Its FFmpeg configure enabled these libraries outside FFmpeg: \(.libraries); for hardware acceleration: \(.hardware). Apart from dav1d, libopus and LAME, they come from the platform and are not in the archive."
             }]
             + [$web[] | {
                 SPDXID: "SPDXRef-\(.id)",

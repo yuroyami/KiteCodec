@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Compares each pinned native library with the newest release tag of its upstream repository.
 #
-# The pins come from the build recipes: FFmpeg and dav1d from their DEFAULT_SOURCE_REF, the libass
-# chain from BuildAssChainTask.SOURCES. The script prints a Markdown table with one row per library.
+# The pins come from the build recipes: FFmpeg and dav1d from their DEFAULT_SOURCE_REF, libopus and
+# LAME from the version of their PinnedTarball, the libass chain from BuildAssChainTask.SOURCES. The
+# script prints a Markdown table with one row per library. LAME has no git repository, so its
+# releases are the version folders of its SourceForge file list, read from the RSS feed.
 #
 # Exit code: 0 when every pin is the newest release, 2 when a pin is behind, 1 on an error (a pin
 # that the recipes do not hold, or an upstream that does not answer).
@@ -34,6 +36,13 @@ pins() {
     [ -n "$dav1d" ] || error "BuildDav1dTask.kt holds no DEFAULT_SOURCE_REF"
     printf 'FFmpeg\thttps://github.com/FFmpeg/FFmpeg.git\t%s\n' "$ffmpeg"
     printf 'dav1d\thttps://code.videolan.org/videolan/dav1d.git\t%s\n' "$dav1d"
+    local opus lame
+    opus=$(sed -n 's/^ *version = "\([^"]*\)",$/\1/p' "$src/BuildOpusTask.kt")
+    lame=$(sed -n 's/^ *version = "\([^"]*\)",$/\1/p' "$src/BuildLameTask.kt")
+    [ -n "$opus" ] || error "BuildOpusTask.kt holds no PinnedTarball version"
+    [ -n "$lame" ] || error "BuildLameTask.kt holds no PinnedTarball version"
+    printf 'libopus\thttps://gitlab.xiph.org/xiph/opus.git\tv%s\n' "$opus"
+    printf 'LAME\thttps://sourceforge.net/projects/lame/rss?path=/lame\t%s\n' "$lame"
     # PinnedSource("name", "url", "tag", "commit") entries, which span several lines.
     perl -0777 -ne 'while (/PinnedSource\(\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"/g) { print "$1\t$2\t$3\n" }' \
         "$src/BuildAssChainTask.kt"
@@ -44,6 +53,8 @@ release_pattern() {
     case "$1" in
         FFmpeg) echo '^n([0-9]+(\.[0-9]+)*)$' ;;
         fribidi) echo '^v([0-9]+\.[0-9]+\.[0-9]+)$' ;;
+        libopus) echo '^v([0-9]+\.[0-9]+(\.[0-9]+)?)$' ;;
+        LAME) echo '^([0-9]+\.[0-9]+(\.[0-9]+)?)$' ;;
         freetype) echo '^VER-([0-9]+-[0-9]+-[0-9]+)$' ;;
         dav1d | harfbuzz | libass) echo '^([0-9]+\.[0-9]+\.[0-9]+)$' ;;
         *) error "no release pattern for $1" ;;
@@ -61,12 +72,16 @@ upstream_tags() {
         file="$tags_from/$(echo "$1" | tr '[:upper:]' '[:lower:]')"
         [ -f "$file" ] || error "no tag file for $1 in $tags_from"
         cat "$file"
+    elif [ "$1" = LAME ]; then
+        # Each release is a folder: .../files/lame/<version>/<file>/download.
+        curl -fsSL --retry 3 "$2" | grep -oE '/files/lame/[0-9][0-9.]*/' | cut -d/ -f4 | sort -u ||
+            error "$2 did not answer"
     else
         git ls-remote --tags --refs "$2" | sed 's#.*refs/tags/##' || error "$2 did not answer"
     fi
 }
 
-expected="FFmpeg dav1d fribidi freetype harfbuzz libass"
+expected="FFmpeg dav1d libopus LAME fribidi freetype harfbuzz libass"
 all=$(pins)
 for name in $expected; do
     grep -q "^$name	" <<<"$all" || error "the recipes hold no pin for $name"

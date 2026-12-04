@@ -9,7 +9,8 @@ package io.github.yuroyami.kiteffmpeg.buildtools
  * nothing: every symbol it draws from outside itself must be named at the consumer's link.
  *
  * Since the portable profiles (owner decision 2026-08-22) every target's needs are platform
- * services plus exactly ONE third-party archive, the cross-built dav1d (mandatory):
+ * services plus the cross-built third-party archives, all mandatory: dav1d, and libopus and LAME
+ * since #220:
  *  - Apple (macOS, iOS and tvOS): SDK zlib plus the media frameworks the VideoToolbox/AudioToolbox
  *    codecs reference.
  *  - Linux: zlib, maths, dynamic loader, pthreads (all from the konan sysroot / OS).
@@ -33,11 +34,18 @@ object StaticLinkFlags {
     /**
      * Archive FILENAMES to bundle into the vendored tree's `lib/`, so it is self-contained.
      * OS/SDK-provided libraries (zlib, iconv) are deliberately excluded: they must come from the
-     * platform, not from a copy. Since the portable profiles this is dav1d only, and dav1d is
-     * MANDATORY since 2026-08-22.
+     * platform, not from a copy. These are dav1d (MANDATORY since 2026-08-22), libopus and LAME
+     * (since #220).
      */
     fun thirdPartyArchives(target: TargetTriple, license: FFmpegLicense): List<String> =
-        listOf("libdav1d.a")
+        BUNDLED_ARCHIVES
+
+    /** The bundled archives, in link order: libavcodec draws from each, and none from another. */
+    val BUNDLED_ARCHIVES: List<String> = listOf("libdav1d.a", "libopus.a", "libmp3lame.a")
+
+    /** The `-l` flag of each bundled archive that [libDir] holds, in link order. */
+    fun bundledLinkFlags(libDir: java.io.File): List<String> =
+        BUNDLED_ARCHIVES.filter { libDir.resolve(it).isFile }.map { "-l" + it.removePrefix("lib").removeSuffix(".a") }
 
     /**
      * Extra `-L` search paths for a LOCAL vendored build. Since the portable profiles no target
@@ -50,15 +58,16 @@ object StaticLinkFlags {
         isStaticVendored: Boolean,
     ): List<String> = emptyList()
 
-    /** The `-l` flags the final link needs: dav1d first (always carried), then platform basics. */
+    /** The `-l` flags the final link needs: the bundled archives first (always carried), then platform basics. */
     fun forTarget(
         target: TargetTriple,
         license: FFmpegLicense,
         isStaticVendored: Boolean,
     ): List<String> {
         if (!isStaticVendored) return emptyList()
-        // dav1d first: libavcodec draws from it, and GNU ld resolves static archives left to right.
-        return listOf("-ldav1d") + when {
+        // The bundled archives first: libavcodec draws from them, and GNU ld resolves static
+        // archives left to right.
+        return listOf("-ldav1d", "-lopus", "-lmp3lame") + when {
             target in APPLE_TARGETS -> listOf(
                 "-lz",
                 // Every Apple profile enables VideoToolbox (decode everywhere, encode outside the

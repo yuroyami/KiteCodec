@@ -54,13 +54,16 @@ for patch in "$ROOT"/native/patches/ffmpeg/*.patch; do
     echo "$(basename "$patch")  sha256=$(sha256_of "$patch")" >> "$record"
 done
 
-# The profile flags of the recipe, one per line, without its toolchain and its dav1d.
+# The profile flags of the recipe, one per line, without its toolchain and its libraries outside
+# FFmpeg: dav1d, libopus and LAME. The fuzzers decode, so they need none of them.
 python3 -I - "$RECIPE" > "$WORK/profile.txt" <<'EOF'
 import shlex, sys
 tokens = shlex.split(open(sys.argv[1]).read())[1:]
 toolchain = {"--cc", "--cxx", "--ar", "--nm", "--ranlib", "--host-cc", "--prefix", "--pkg-config",
              "--sysroot", "--arch", "--target-os", "--extra-cflags", "--extra-ldflags", "--extra-libs"}
-dropped = {"--enable-cross-compile", "--enable-libdav1d", "--enable-decoder=libdav1d"}
+dropped = {"--enable-cross-compile", "--enable-libdav1d", "--enable-decoder=libdav1d",
+           "--enable-libopus", "--enable-encoder=libopus", "--disable-decoder=libopus",
+           "--enable-libmp3lame", "--enable-encoder=libmp3lame"}
 for token in tokens:
     if token in dropped or token.split("=", 1)[0] in toolchain:
         continue

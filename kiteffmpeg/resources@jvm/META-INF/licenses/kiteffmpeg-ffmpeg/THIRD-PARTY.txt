@@ -1,5 +1,6 @@
-This artifact embeds compiled FFmpeg libraries (LGPL-2.1-or-later) and dav1d
-(BSD-2-Clause) inside its native library. KiteFFmpeg's own code is Apache-2.0.
+This artifact embeds compiled FFmpeg libraries (LGPL-2.1-or-later), dav1d (BSD-2-Clause),
+libopus (BSD-3-Clause) and LAME's libmp3lame (LGPL-2.0-or-later) inside its native library.
+KiteFFmpeg's own code is Apache-2.0.
 
 FFmpeg source (the exact tag this build was compiled from, with KiteFFmpeg's patches applied;
 the two together are the complete corresponding source):
@@ -12,7 +13,18 @@ dav1d 1.5.5: https://code.videolan.org/videolan/dav1d (BSD-2-Clause). It carries
 source obligation, but a binary redistribution must reproduce its copyright notice,
 conditions and disclaimer, which are in COPYING.dav1d beside this file.
 
-The bundled COPYING.LGPLv2.1 applies to the FFmpeg portions. Consumer obligations
+libopus 1.6.1: https://opus-codec.org (BSD-3-Clause), built unchanged from
+https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz. Like dav1d, it carries no source
+obligation, and its copyright notice, conditions and disclaimer are in COPYING.opus beside
+this file.
+
+LAME 3.100: https://lame.sourceforge.io (LGPL-2.0-or-later, the Library GPL version 2), built
+unchanged from lame-3.100.tar.gz. COPYING.lame beside this file is its licence. The same
+tarball is an asset of the KiteFFmpeg release that built the native libraries, which is the
+LAME source offer. LAME's LGPL terms are the same kind as FFmpeg's, so the obligations below
+cover both.
+
+The bundled COPYING.LGPLv2.1 applies to the FFmpeg portions, and COPYING.lame to LAME. Consumer obligations
 (notice, source offer, LGPL section 6) are summarised in the repository NOTICE and
 README: https://github.com/yuroyami/KiteFFmpeg
 

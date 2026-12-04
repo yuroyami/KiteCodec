@@ -103,23 +103,38 @@ class LinkKiteFFmpegJniTaskTest {
         val (linux, _, windows) = LinkKiteFFmpegJniTask.DESKTOP_JNI_RECIPES
         val toolchain = listOf("-target", "fake-triple")
         val ffmpeg = listOf("-lavformat", "-lavcodec", "-lavfilter", "-lavutil", "-lswscale", "-lswresample")
+        val bundled = listOf("-ldav1d", "-lopus", "-lmp3lame")
         assertEquals(
-            toolchain + ffmpeg + "-ldav1d" + listOf("-lz", "-lm", "-ldl", "-lpthread", "-Wl,--no-undefined") +
+            toolchain + ffmpeg + bundled + listOf("-lz", "-lm", "-ldl", "-lpthread", "-Wl,--no-undefined") +
                 listOf("-Wl,-z,noexecstack", "-Wl,-z,relro", "-Wl,-z,now", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2"),
-            LinkKiteFFmpegJniTask.desktopLinkFlags(linux, toolchain, dav1d = true),
+            LinkKiteFFmpegJniTask.desktopLinkFlags(linux, toolchain, bundled),
         )
         // Every library after -Bstatic comes from its static archive. The MinGW sysroot also
         // carries DLL import libraries for zlib, iconv and winpthreads, and a DLL importing them
         // does not load on a machine without MSYS2.
         assertEquals(
-            toolchain + "-Wl,-Bstatic" + ffmpeg + "-ldav1d" + listOf(
+            toolchain + "-Wl,-Bstatic" + ffmpeg + bundled + listOf(
                 "-liconv", "-lz", "-lm", "-lpthread",
                 "-lole32", "-luser32", "-lws2_32", "-lbcrypt",
                 "-static-libgcc", "-Wl,--no-insert-timestamp", "-Wl,--build-id",
             ),
-            LinkKiteFFmpegJniTask.desktopLinkFlags(windows, toolchain, dav1d = true),
+            LinkKiteFFmpegJniTask.desktopLinkFlags(windows, toolchain, bundled),
         )
-        assertTrue("-ldav1d" !in LinkKiteFFmpegJniTask.desktopLinkFlags(linux, toolchain, dav1d = false))
+        assertTrue("-ldav1d" !in LinkKiteFFmpegJniTask.desktopLinkFlags(linux, toolchain, emptyList()))
+    }
+
+    @Test
+    fun theBundledLinkFlagsFollowTheArchivesTheTreeHoldsInLinkOrder() {
+        val lib = java.nio.file.Files.createTempDirectory("kiteffmpeg-bundled").toFile()
+        try {
+            lib.resolve("libmp3lame.a").writeText("")
+            lib.resolve("libdav1d.a").writeText("")
+            assertEquals(listOf("-ldav1d", "-lmp3lame"), StaticLinkFlags.bundledLinkFlags(lib))
+            lib.resolve("libopus.a").writeText("")
+            assertEquals(listOf("-ldav1d", "-lopus", "-lmp3lame"), StaticLinkFlags.bundledLinkFlags(lib))
+        } finally {
+            lib.deleteRecursively()
+        }
     }
 
     @Test

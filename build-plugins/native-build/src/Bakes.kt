@@ -47,7 +47,7 @@ object Bakes {
     /** The Kotlin/Native version whose konan sysroots the Linux and Windows bakes compile against. */
     const val KOTLIN_VERSION: String = "2.5.0"
 
-    /** Bakes dav1d and then FFmpeg for [target], each only when it is not current. */
+    /** Bakes dav1d, libopus, LAME and then FFmpeg for [target], each only when it is not current. */
     fun ffmpeg(
         repoRoot: File,
         target: TargetTriple,
@@ -55,11 +55,21 @@ object Bakes {
         kotlinVersion: String = KOTLIN_VERSION,
     ) {
         dav1d(repoRoot, target, kotlinVersion)
+        opus(repoRoot, target, kotlinVersion)
+        lame(repoRoot, target, kotlinVersion)
         val task = ffmpegTask(repoRoot, target, selfContained)
         val output = task.outputDir.get().asFile
+        // The bundled libraries are inputs too: a new release of one must reach the tree that
+        // carries its archive, and FFmpeg's configure line does not change with it.
+        val bundled = listOf(
+            "dav1d=${BuildDav1dTask.DEFAULT_SOURCE_REF}@${BuildDav1dTask.DEFAULT_SOURCE_COMMIT}",
+            "opus=${BuildOpusTask.SOURCE.version}@${BuildOpusTask.SOURCE.sha256}",
+            "lame=${BuildLameTask.SOURCE.version}@${BuildLameTask.SOURCE.sha256}",
+        )
         val inputs = BakeStamp.inputs(
             task.name,
-            listOf(target.dirName, task.sourceRef.get(), task.sourceCommit.get(), "selfContained=$selfContained") + floors(target),
+            listOf(target.dirName, task.sourceRef.get(), task.sourceCommit.get(), "selfContained=$selfContained") +
+                floors(target) + bundled,
             task.sourcePatches.files,
         )
         val evidence = output.resolve(BuildFFmpegTask.CONFIGURE_EVIDENCE_RELATIVE_PATH)
@@ -69,7 +79,8 @@ object Bakes {
         } else {
             "it has no configure record"
         }
-        val required = BuildFFmpegTask.REQUIRED_LIBS.map { "lib/$it.a" } + "include/libavformat/avformat.h"
+        val required = BuildFFmpegTask.REQUIRED_LIBS.map { "lib/$it.a" } + "include/libavformat/avformat.h" +
+            StaticLinkFlags.BUNDLED_ARCHIVES.map { "lib/$it" }
         // A self-contained bake must have run as one: an older tree may link libraries of the host.
         val current = stale == null && if (selfContained) {
             output.resolve(BakeStamp.FILE_NAME).let { it.isFile && it.readText() == inputs }
@@ -96,6 +107,48 @@ object Bakes {
         val output = task.outputDir.get().asFile
         val inputs = BakeStamp.inputs(task.name, listOf(target.dirName, task.sourceRef.get(), task.sourceCommit.get()) + floors(target))
         if (BakeStamp.isCurrent(output, inputs, listOf("lib/libdav1d.a", "include/dav1d/dav1d.h"), "dav1d for ${target.dirName}")) return
+        ensureKonanSysroot(target.konanTargetName, kotlinVersion)
+        task.run()
+        BakeStamp.record(output, inputs)
+    }
+
+    /** Bakes libopus for [target] into `native-libs/deps/<target>/opus` (#220). */
+    fun opus(repoRoot: File, target: TargetTriple, kotlinVersion: String = KOTLIN_VERSION) {
+        val task = BuildOpusTask().apply {
+            name = "buildOpusFor${target.commandSuffix}"
+            this.target.set(target)
+            sourceTarball.set(repoRoot.resolve("vendor/opus/${BuildOpusTask.SOURCE.fileName}"))
+            outputDir.set(repoRoot.resolve("native-libs/deps/${target.dirName}/opus"))
+        }
+        val output = task.outputDir.get().asFile
+        val inputs = BakeStamp.inputs(
+            task.name,
+            listOf(target.dirName, BuildOpusTask.SOURCE.version, BuildOpusTask.SOURCE.sha256) +
+                BuildOpusTask.MESON_OPTIONS + floors(target),
+        )
+        val required = listOf("lib/libopus.a", "include/opus/opus.h", BuildOpusTask.LICENSE_FILE)
+        if (BakeStamp.isCurrent(output, inputs, required, "libopus for ${target.dirName}")) return
+        ensureKonanSysroot(target.konanTargetName, kotlinVersion)
+        task.run()
+        BakeStamp.record(output, inputs)
+    }
+
+    /** Bakes LAME's libmp3lame for [target] into `native-libs/deps/<target>/lame` (#220). */
+    fun lame(repoRoot: File, target: TargetTriple, kotlinVersion: String = KOTLIN_VERSION) {
+        val task = BuildLameTask().apply {
+            name = "buildLameFor${target.commandSuffix}"
+            this.target.set(target)
+            sourceTarball.set(repoRoot.resolve("vendor/lame/${BuildLameTask.SOURCE.fileName}"))
+            outputDir.set(repoRoot.resolve("native-libs/deps/${target.dirName}/lame"))
+        }
+        val output = task.outputDir.get().asFile
+        val inputs = BakeStamp.inputs(
+            task.name,
+            listOf(target.dirName, BuildLameTask.SOURCE.version, BuildLameTask.SOURCE.sha256, BuildLameTask.CFLAGS) +
+                floors(target),
+        )
+        val required = listOf("lib/libmp3lame.a", "include/lame/lame.h", BuildLameTask.LICENSE_FILE)
+        if (BakeStamp.isCurrent(output, inputs, required, "LAME for ${target.dirName}")) return
         ensureKonanSysroot(target.konanTargetName, kotlinVersion)
         task.run()
         BakeStamp.record(output, inputs)

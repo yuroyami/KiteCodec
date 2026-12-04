@@ -252,6 +252,11 @@ Do not reopen these without new evidence.
   rejected, because vendored crypto is a recurring security duty and TLS comes from the
   operating system; libplacebo rejected as a dependency, because its viewer-visible value is
   roughly 150 lines of shader we can author and it cannot follow the engine to the web.
+  Recorded exceptions, mandatory in every native tree: dav1d (2026-08-22), because FFmpeg has no
+  software AV1 decoder; libopus and LAME (#220), because FFmpeg's own Opus encoder is experimental
+  and it has no MP3 encoder, and no Kotlin encoder exists for either. Both build from a release
+  tarball pinned by SHA-256, carry no patches and stay out of the web build, which encodes nothing.
+  The libopus decoder stays off, so FFmpeg's own decoder keeps decoding Opus.
 - The C surface keeps the Java bridge adapter, the ABI and identity probe, the `get_format`
   callback, and FFmpeg itself. Everything that is a one-line forward becomes direct interop. The
   goal is no redundant C, not no C.

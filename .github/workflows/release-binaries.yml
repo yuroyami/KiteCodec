@@ -75,6 +75,9 @@ jobs:
         run: git clone --depth 1 --branch ${{ github.event.inputs.ffmpeg_version }} https://github.com/FFmpeg/FFmpeg.git vendor/ffmpeg
       - name: Clone dav1d ${{ github.event.inputs.dav1d_version }}
         run: git clone --depth 1 --branch ${{ github.event.inputs.dav1d_version }} https://code.videolan.org/videolan/dav1d.git vendor/dav1d
+      # libopus and LAME build from release tarballs, pinned by SHA-256 in their build tasks.
+      - name: Fetch the libopus and LAME tarballs
+        run: bash .github/scripts/fetch-pinned-tarballs.sh
       # The bake builds dav1d first since FFmpeg was embedded, so one command builds both.
       - name: Build FFmpeg (NDK, dav1d inside)
         env:
@@ -122,6 +125,9 @@ jobs:
         run: git clone --depth 1 --branch ${{ github.event.inputs.ffmpeg_version }} https://github.com/FFmpeg/FFmpeg.git vendor/ffmpeg
       - name: Clone dav1d ${{ github.event.inputs.dav1d_version }}
         run: git clone --depth 1 --branch ${{ github.event.inputs.dav1d_version }} https://code.videolan.org/videolan/dav1d.git vendor/dav1d
+      # libopus and LAME build from release tarballs, pinned by SHA-256 in their build tasks.
+      - name: Fetch the libopus and LAME tarballs
+        run: bash .github/scripts/fetch-pinned-tarballs.sh
       # The bake builds dav1d first since FFmpeg was embedded, so one command builds both.
       # KITEFFMPEG_FFMPEG_SELF_CONTAINED=true: a Release asset must link on a machine that has
       # nothing installed; with the portable profile the only bundleable archive is dav1d itself.
@@ -171,6 +177,9 @@ jobs:
         run: git clone --depth 1 --branch ${{ github.event.inputs.ffmpeg_version }} https://github.com/FFmpeg/FFmpeg.git vendor/ffmpeg
       - name: Clone dav1d ${{ github.event.inputs.dav1d_version }}
         run: git clone --depth 1 --branch ${{ github.event.inputs.dav1d_version }} https://code.videolan.org/videolan/dav1d.git vendor/dav1d
+      # libopus and LAME build from release tarballs, pinned by SHA-256 in their build tasks.
+      - name: Fetch the libopus and LAME tarballs
+        run: bash .github/scripts/fetch-pinned-tarballs.sh
       # The bake builds dav1d first since FFmpeg was embedded, so one command builds both
       # (dav1d cross-compiles with the same konan toolchain).
       - name: Build FFmpeg (dav1d inside)
@@ -249,6 +258,13 @@ jobs:
             > "ffmpeg-${{ github.event.inputs.ffmpeg_version }}-source.tar.gz.sha256")
       # Every binary is built from the tag above with KiteFFmpeg's patches applied, so the offer is
       # the tarball AND the patches; the tarball alone is not the source of what ships (#187).
+      # LAME is LGPL-2.0-or-later, so its source is offered beside FFmpeg's: the pinned tarball that
+      # every tree was built from, unpatched. libopus is BSD-3-Clause and carries no source obligation.
+      - name: Attach the LAME source tarball (source offer)
+        run: |
+          bash source/.github/scripts/fetch-pinned-tarballs.sh source
+          cp source/vendor/lame/*.tar.gz dist/
+          (cd dist && for f in lame-*.tar.gz; do shasum -a 256 "$f" > "$f.sha256"; done)
       - name: Pack the FFmpeg patches (source offer)
         run: |
           version="${{ github.event.inputs.ffmpeg_version }}"

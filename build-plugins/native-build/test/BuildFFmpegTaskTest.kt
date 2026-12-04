@@ -150,6 +150,7 @@ class BuildFFmpegTaskTest {
                 license = FFmpegLicense.LGPL,
                 installPrefix = "/scratch/install-arm64",
                 dav1dRoot = java.io.File("/stub/dav1d"),
+                lameRoot = java.io.File("/stub/lame"),
                 ndkToolchainBin = { toolchainBin.toFile() },
             )
             val x64 = task.configureArguments(
@@ -157,6 +158,7 @@ class BuildFFmpegTaskTest {
                 license = FFmpegLicense.LGPL,
                 installPrefix = "/scratch/install-x64",
                 dav1dRoot = java.io.File("/stub/dav1d"),
+                lameRoot = java.io.File("/stub/lame"),
                 ndkToolchainBin = { toolchainBin.toFile() },
             )
 
@@ -199,6 +201,7 @@ class BuildFFmpegTaskTest {
             license = FFmpegLicense.LGPL,
             installPrefix = "/scratch/install",
             dav1dRoot = java.io.File("/stub/dav1d"),
+            lameRoot = java.io.File("/stub/lame"),
             sdkPath = { "/SDK/${it}" },
         )
         val simulator = task.configureArguments(
@@ -206,6 +209,7 @@ class BuildFFmpegTaskTest {
             license = FFmpegLicense.LGPL,
             installPrefix = "/scratch/install",
             dav1dRoot = java.io.File("/stub/dav1d"),
+            lameRoot = java.io.File("/stub/lame"),
             sdkPath = { "/SDK/${it}" },
         )
 
@@ -233,6 +237,7 @@ class BuildFFmpegTaskTest {
                 "--enable-libdav1d",
                 "--enable-decoder=libdav1d",
                 "--pkg-config=pkg-config",
+            ) + ENCODER_LIBRARY_ARGUMENTS + listOf(
                 "--prefix=/scratch/install",
             ),
             device,
@@ -251,6 +256,7 @@ class BuildFFmpegTaskTest {
                 "--enable-libdav1d",
                 "--enable-decoder=libdav1d",
                 "--pkg-config=pkg-config",
+            ) + ENCODER_LIBRARY_ARGUMENTS + listOf(
                 "--prefix=/scratch/install",
             ),
             simulator,
@@ -262,6 +268,7 @@ class BuildFFmpegTaskTest {
                 license = FFmpegLicense.GPL,
                 installPrefix = "/must-not-resolve",
                 dav1dRoot = java.io.File("/stub/dav1d"),
+                lameRoot = java.io.File("/stub/lame"),
                 sdkPath = { error("GPL refusal must happen before SDK resolution") },
             )
         }
@@ -280,14 +287,14 @@ class BuildFFmpegTaskTest {
             license = FFmpegLicense.LGPL,
             installPrefix = "/scratch/install",
             dav1dRoot = java.io.File("/stub/dav1d"),
+            lameRoot = java.io.File("/stub/lame"),
             sdkPath = { "/SDK/${it}" },
         )
         val apple = listOf("--disable-autodetect", "--enable-zlib", "--enable-videotoolbox", "--enable-audiotoolbox")
         val hwaccel = "--enable-hwaccel=h264_videotoolbox,hevc_videotoolbox,av1_videotoolbox"
         val tail = listOf(
             "--enable-cross-compile", "--enable-libdav1d", "--enable-decoder=libdav1d", "--pkg-config=pkg-config",
-            "--prefix=/scratch/install",
-        )
+        ) + ENCODER_LIBRARY_ARGUMENTS + "--prefix=/scratch/install"
         assertEquals(
             expectedSharedCoreArguments() + apple + listOf(
                 "--enable-encoder=h264_videotoolbox,hevc_videotoolbox",
@@ -314,6 +321,7 @@ class BuildFFmpegTaskTest {
                     license = FFmpegLicense.GPL,
                     installPrefix = "/must-not-resolve",
                     dav1dRoot = java.io.File("/stub/dav1d"),
+                    lameRoot = java.io.File("/stub/lame"),
                     sdkPath = { error("GPL refusal must happen before SDK resolution") },
                 )
             }
@@ -340,6 +348,7 @@ class BuildFFmpegTaskTest {
                 license = FFmpegLicense.LGPL,
                 installPrefix = "/scratch/install",
             dav1dRoot = java.io.File("/stub/dav1d"),
+            lameRoot = java.io.File("/stub/lame"),
                 sdkPath = { "/SDK/${it}" },
             )
             assertFalse("--disable-asm" in args, "$target must build with aarch64 asm")
@@ -360,6 +369,7 @@ class BuildFFmpegTaskTest {
                     license = FFmpegLicense.LGPL,
                     installPrefix = "/scratch/install",
                     dav1dRoot = java.io.File("/stub/dav1d"),
+                    lameRoot = java.io.File("/stub/lame"),
                     ndkToolchainBin = { toolchainBin.toFile() },
                 )
                 assertFalse("--disable-asm" in args, "$target must build with its assembly")
@@ -375,6 +385,7 @@ class BuildFFmpegTaskTest {
                 license = FFmpegLicense.LGPL,
                 installPrefix = "/scratch/install",
             dav1dRoot = java.io.File("/stub/dav1d"),
+            lameRoot = java.io.File("/stub/lame"),
                 sdkPath = { "/SDK/${it}" },
             ),
         )
@@ -389,6 +400,7 @@ class BuildFFmpegTaskTest {
             license = FFmpegLicense.LGPL,
             installPrefix = "/scratch/install-${target.dirName}",
             dav1dRoot = java.io.File("/stub/dav1d"),
+            lameRoot = java.io.File("/stub/lame"),
             konanBin = ::fakeKonanTools,
         )
 
@@ -458,10 +470,11 @@ class BuildFFmpegTaskTest {
         val task = BuildFFmpegTask().apply { name = "ffmpeg" }
         // By decision, these three triples get the REDUCED desktop profile,
         // because none of these libraries has ever been cross-built for them. If one grows back,
-        // configure fails and the cross build dies, so pin its absence.
+        // configure fails and the cross build dies, so pin its absence. libopus and LAME left
+        // this list in #220: every tree bundles them, as it bundles dav1d.
         val forbidden = listOf(
             "--enable-libsvtav1", "--enable-libvpx", "--enable-libaom",
-            "--enable-libmp3lame", "--enable-libopus", "--enable-libwebp",
+            "--enable-libwebp",
             "--enable-libfreetype", "--enable-libharfbuzz", "--enable-libfribidi",
             "--enable-libass", "--enable-filter=drawtext", "--enable-gpl",
         )
@@ -471,6 +484,7 @@ class BuildFFmpegTaskTest {
                 license = FFmpegLicense.LGPL,
                 installPrefix = "/scratch/install",
             dav1dRoot = java.io.File("/stub/dav1d"),
+            lameRoot = java.io.File("/stub/lame"),
                 konanBin = ::fakeKonanTools,
             )
             forbidden.forEach { flag ->
@@ -490,6 +504,7 @@ class BuildFFmpegTaskTest {
                     license = FFmpegLicense.GPL,
                     installPrefix = "/scratch/install",
             dav1dRoot = java.io.File("/stub/dav1d"),
+            lameRoot = java.io.File("/stub/lame"),
                     konanBin = ::fakeKonanTools,
                 )
             }
@@ -498,9 +513,9 @@ class BuildFFmpegTaskTest {
     }
 
     @Test
-    fun everyRecipeCarriesTheThreeDav1dArgumentsBeforeThePrefix() {
-        // The dav1d switch is dead, dav1d is recipe. The three arguments
-        // sit immediately before --prefix on every profile.
+    fun everyRecipeCarriesTheThreeDav1dArgumentsBeforeTheEncoderLibrariesAndThePrefix() {
+        // The dav1d switch is dead, dav1d is recipe. The three arguments sit immediately before
+        // the libopus and LAME arguments (#220), which sit immediately before --prefix.
         val task = BuildFFmpegTask().apply { name = "ffmpeg" }
         val root = Files.createTempDirectory("kiteffmpeg-av1sw-args-test")
         try {
@@ -512,14 +527,13 @@ class BuildFFmpegTaskTest {
                 license = FFmpegLicense.LGPL,
                 installPrefix = "/scratch/install",
                 dav1dRoot = java.io.File("/stub/dav1d"),
+                lameRoot = java.io.File("/stub/lame"),
                 ndkToolchainBin = { toolchainBin.toFile() },
             )
             assertEquals(
-                listOf(
-                    "--enable-libdav1d", "--enable-decoder=libdav1d", "--pkg-config=pkg-config",
-                    "--prefix=/scratch/install",
-                ),
-                arguments.takeLast(4),
+                listOf("--enable-libdav1d", "--enable-decoder=libdav1d", "--pkg-config=pkg-config") +
+                    ENCODER_LIBRARY_ARGUMENTS + "--prefix=/scratch/install",
+                arguments.takeLast(4 + ENCODER_LIBRARY_ARGUMENTS.size),
             )
         } finally {
             root.toFile().deleteRecursively()
@@ -527,19 +541,20 @@ class BuildFFmpegTaskTest {
     }
 
     @Test
-    fun theDav1dArchiveAndLinkFlagRideEveryProfile() {
-        // Every triple bundles exactly libdav1d.a and leads its link set with -ldav1d: dav1d is
-        // the ONLY software AV1 route FFmpeg has, and since FFmpeg was embedded it is never optional.
+    fun theBundledArchivesAndLinkFlagsRideEveryProfile() {
+        // Every triple bundles exactly libdav1d.a, libopus.a and libmp3lame.a and leads its link
+        // set with their flags: dav1d is the ONLY software AV1 route FFmpeg has, and libopus and
+        // LAME are its Opus and MP3 encoders (#220). Since FFmpeg was embedded none is optional.
         TargetTriple.entries.forEach { target ->
             assertEquals(
-                listOf("libdav1d.a"),
+                listOf("libdav1d.a", "libopus.a", "libmp3lame.a"),
                 StaticLinkFlags.thirdPartyArchives(target, FFmpegLicense.LGPL),
-                "$target must bundle exactly libdav1d.a",
+                "$target must bundle exactly dav1d, libopus and LAME",
             )
             assertEquals(
-                "-ldav1d",
-                StaticLinkFlags.forTarget(target, FFmpegLicense.LGPL, isStaticVendored = true).first(),
-                "$target must name -ldav1d first, before anything that draws from it",
+                listOf("-ldav1d", "-lopus", "-lmp3lame"),
+                StaticLinkFlags.forTarget(target, FFmpegLicense.LGPL, isStaticVendored = true).take(3),
+                "$target must name the bundled archives first, before anything that draws from them",
             )
             assertEquals(
                 emptyList(),
@@ -574,11 +589,11 @@ class BuildFFmpegTaskTest {
             TargetTriple.TvosArm64, TargetTriple.TvosSimulatorArm64,
             TargetTriple.MacosArm64, TargetTriple.MacosX64,
         ).forEach { target ->
-            assertEquals(listOf("libdav1d.a"), StaticLinkFlags.thirdPartyArchives(target, FFmpegLicense.LGPL))
+            assertEquals(listOf("libdav1d.a", "libopus.a", "libmp3lame.a"), StaticLinkFlags.thirdPartyArchives(target, FFmpegLicense.LGPL))
             assertEquals(emptyList(), StaticLinkFlags.hostFallbackSearchFlags(target, "/host", true))
             assertEquals(
                 listOf(
-                    "-ldav1d",
+                    "-ldav1d", "-lopus", "-lmp3lame",
                     "-lz",
                     "-framework", "CoreFoundation",
                     "-framework", "CoreMedia",
@@ -1053,7 +1068,7 @@ class BuildFFmpegTaskTest {
         "--enable-muxer=mp4,mov,ipod,webm,matroska,matroska_audio,mp3,wav,flac,ogg,opus,mpegts,image2,srt,ass,webvtt",
         // FFmpeg's own Opus, ALAC, AC-3 and E-AC-3 encoders joined (#220), and the two LGPL blurs (#222).
         "--enable-encoder=mpeg4,aac,flac,pcm_s16le,pcm_s24le,pcm_f32le,png,mjpeg,movtext,srt,subrip,ass,webvtt,opus,alac,ac3,eac3",
-        "--enable-filter=buffer,buffersink,abuffer,abuffersink,trim,setpts,setparams,scale,pad,overlay,hue,unsharp,vignette,colorbalance,colorlevels,curves,lut,format,colorchannelmixer,split,null,atrim,asetpts,asetrate,aresample,volume,atempo,adelay,afade,amix,anull,aformat,loop,tpad,yadif,bwdif,loudnorm,ebur128,alimiter,crop,transpose,hflip,vflip,fps,drawbox,fade,setsar,setdar,pan,gblur,avgblur",
+        "--enable-filter=buffer,buffersink,abuffer,abuffersink,trim,setpts,setparams,scale,pad,overlay,hue,unsharp,vignette,colorbalance,colorlevels,curves,lut,format,colorchannelmixer,split,null,atrim,asetpts,asetrate,aresample,volume,atempo,adelay,afade,amix,anull,aformat,loop,tpad,yadif,bwdif,loudnorm,ebur128,alimiter,crop,transpose,hflip,vflip,fps,drawbox,fade,setsar,setdar,pan,gblur,avgblur,rotate",
         "--enable-pthreads",
         "--enable-pic",
         "--enable-runtime-cpudetect",
@@ -1104,7 +1119,7 @@ class BuildFFmpegTaskTest {
     ) + trailing + listOf(
         // dav1d is MANDATORY since 2026-08-22; every recipe carries these three.
         "--enable-libdav1d", "--enable-decoder=libdav1d", "--pkg-config=pkg-config",
-    ) + "--prefix=$installPrefix"
+    ) + ENCODER_LIBRARY_ARGUMENTS + "--prefix=$installPrefix"
 
     private fun expectedAndroidArguments(
         toolchainBin: String,
@@ -1135,7 +1150,7 @@ class BuildFFmpegTaskTest {
         ) + suffix + listOf(
             // dav1d is MANDATORY since 2026-08-22; every recipe carries these three.
             "--enable-libdav1d", "--enable-decoder=libdav1d", "--pkg-config=pkg-config",
-        ) + "--prefix=$installPrefix"
+        ) + ENCODER_LIBRARY_ARGUMENTS + "--prefix=$installPrefix"
     }
     /**
      * The macOS trees carried NO deployment floor at all, so they took the SDK's.
@@ -1159,6 +1174,7 @@ class BuildFFmpegTaskTest {
                 license = FFmpegLicense.LGPL,
                 installPrefix = "/scratch/install",
                 dav1dRoot = java.io.File("/stub/dav1d"),
+                lameRoot = java.io.File("/stub/lame"),
             ).single { it.startsWith("--cc=") }
 
         val expected = "-mmacosx-version-min=${BuildFFmpegTask.MACOS_DEPLOYMENT_TARGET}"
@@ -1186,6 +1202,7 @@ class BuildFFmpegTaskTest {
                 license = FFmpegLicense.LGPL,
                 installPrefix = "/scratch/install",
                 dav1dRoot = java.io.File("/stub/dav1d"),
+                lameRoot = java.io.File("/stub/lame"),
             ).single { it.startsWith("--cc=") }
                 .substringAfter("-mmacosx-version-min=")
                 .substringBefore(' ')
@@ -1304,3 +1321,10 @@ class BuildFFmpegTaskTest {
     }
 
 }
+
+/** The libopus and LAME arguments every recipe carries after dav1d's (#220), with the stub LAME folder. */
+private val ENCODER_LIBRARY_ARGUMENTS = listOf(
+    "--enable-libopus", "--enable-encoder=libopus", "--disable-decoder=libopus",
+    "--enable-libmp3lame", "--enable-encoder=libmp3lame",
+    "--extra-cflags=-I/stub/lame/include", "--extra-ldflags=-L/stub/lame/lib",
+)

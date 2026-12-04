@@ -46,7 +46,7 @@ class NdkVersionOrderTest {
     fun everyBuildTaskThatLooksForAnNdkUsesTheSharedOrder() {
         val sources = File(checkNotNull(System.getProperty("kiteffmpeg.repo.root")))
             .resolve("build-plugins/native-build/src")
-        listOf("BuildFFmpegTask.kt", "BuildAssChainTask.kt", "BuildDav1dTask.kt").forEach { name ->
+        listOf("BuildFFmpegTask.kt", "BuildAssChainTask.kt", "MesonCrossFile.kt", "BuildLameTask.kt").forEach { name ->
             val text = sources.resolve(name).readText()
             assertTrue("::newestNdk" in text, "$name must pick its NDK with newestNdk")
             assertFalse("maxByOrNull { it.name }" in text, "$name still picks an NDK by its folder name")

@@ -60,9 +60,9 @@ native/patches/ffmpeg applied, configured WITHOUT --enable-gpl and without any
 GPL-only component. They are covered by the GNU Lesser General Public License,
 version 2.1 or later. The web FFmpeg is built during the publish from the same
 commit, with the same patches, by the emscripten version that publish.yml pins.
-Each publish run writes an SPDX bill of materials that names the FFmpeg and dav1d
-versions, the patches, the digest of every prebuilt archive, and each web jar with
-its emscripten version and digest (scripts/native-sbom.sh).
+Each publish run writes an SPDX bill of materials that names the FFmpeg, dav1d,
+libopus and LAME versions, the patches, the digest of every prebuilt archive,
+and each web jar with its emscripten version and digest (scripts/native-sbom.sh).
 
   FFmpeg          https://ffmpeg.org
   LGPL v2.1       https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
@@ -87,6 +87,10 @@ WHAT THIS MEANS IF YOU SHIP AN APP USING KITEFFMPEG
   - If you link FFmpeg statically, the LGPL additionally requires that your users
     be able to relink your application against a modified FFmpeg. Publishing your
     object files, or providing a written offer, are the usual routes.
+  - LAME, the MP3 encoder, is under the LGPL too (version 2 or later), and every
+    published artifact except the web jars links it statically. The two duties
+    above apply to it in the same way. Its source is lame-<version>.tar.gz,
+    unmodified, a release asset beside the FFmpeg source.
 
 --------------------------------------------------------------------------------
 Components the published artifacts actually contain
@@ -100,6 +104,12 @@ carry FFmpeg alone.
                   (the six libav* libraries, bundled)
   dav1d           BSD-2-Clause        https://code.videolan.org/videolan/dav1d
                   (bundled; it is the software AV1 decoder)
+  libopus         BSD-3-Clause        https://opus-codec.org
+                  (1.6.1, bundled in every artifact except the web jars; it is the
+                  default Opus encoder. Its decoder and its DNN features are not built)
+  LAME            LGPL-2.0-or-later   https://lame.sourceforge.io
+                  (3.100, the libmp3lame library only, bundled in every artifact
+                  except the web jars; it is the MP3 encoder)
   zlib            zlib                https://zlib.net
                   (linked from the platform SDK or the system, not bundled, except on
                   Windows: the JNI library of the JVM jar and every mingwX64 app that
@@ -125,10 +135,10 @@ FFmpeg's LICENSE.md ships beside COPYING.LGPLv2.1 in the jar, the AAR and the
 web jars, as FFMPEG-LICENSE.md.
 
 Nothing else is linked. In particular there is no SVT-AV1, libvpx, libaom,
-libopus, libmp3lame, libwebp, libass, FreeType, HarfBuzz or FriBidi in any
-published artifact. A wider "fat" desktop profile enabled several of those and
-was removed on 2026-08-22, because it could not produce a self-contained
-artifact.
+libwebp, libass, FreeType, HarfBuzz or FriBidi in any published artifact. A wider
+"fat" desktop profile enabled several of those and was removed on 2026-08-22,
+because it could not produce a self-contained artifact. libopus and LAME came
+back in #220, built from pinned release tarballs into every tree.
 
 --------------------------------------------------------------------------------
 Components a tree YOU build may add
@@ -140,8 +150,6 @@ following, its licence and its obligations become yours, not this project's.
   SVT-AV1         BSD-3-Clause-Clear  https://gitlab.com/AOMediaCodec/SVT-AV1
   libvpx          BSD-3-Clause        https://chromium.googlesource.com/webm/libvpx
   libaom          BSD-2-Clause        https://aomedia.googlesource.com/aom
-  libopus         BSD-3-Clause        https://opus-codec.org
-  libmp3lame      LGPL v2             https://lame.sourceforge.io
   libwebp         BSD-3-Clause        https://developers.google.com/speed/webp
   libass          ISC                 https://github.com/libass/libass
   FreeType        FTL or GPLv2        https://freetype.org
@@ -184,6 +192,61 @@ LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
 ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+--------------------------------------------------------------------------------
+libopus's licence, which every binary redistribution must reproduce
+--------------------------------------------------------------------------------
+
+libopus 1.6.1 is linked into every release zip, native klib, JVM jar and Android
+library. The jar and the Android library carry this text as
+META-INF/licenses/kiteffmpeg-ffmpeg/COPYING.opus, and each release zip as
+COPYING.opus; the native klibs have no place for it, so an application linked
+from them reproduces it from here:
+
+Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic,
+                    Jean-Marc Valin, Timothy B. Terriberry,
+                    CSIRO, Gregory Maxwell, Mark Borgerding,
+                    Erik de Castro Lopo, Mozilla, Amazon
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+- Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+- Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+- Neither the name of Internet Society, IETF or IETF Trust, nor the
+names of specific contributors, may be used to endorse or promote
+products derived from this software without specific prior written
+permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER
+OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Opus is subject to the royalty-free patent licenses which are
+specified at:
+
+Xiph.Org Foundation:
+https://datatracker.ietf.org/ipr/1524/
+
+Microsoft Corporation:
+https://datatracker.ietf.org/ipr/1914/
+
+Broadcom Corporation:
+https://datatracker.ietf.org/ipr/1526/
 
 --------------------------------------------------------------------------------
 

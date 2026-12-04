@@ -24,13 +24,14 @@ fun helperBuildDefines(ffmpegLibDir: String): Map<String, String> = mapOf(
 )
 
 /**
- * The portable macOS JNI link: the six libav* archives, the mandatory dav1d, SDK zlib and the media
- * frameworks. The floor is passed, never inherited: without it clang takes the SDK's own version.
+ * The portable macOS JNI link: the six libav* archives, the [bundled] archives of the tree
+ * ([StaticLinkFlags.bundledLinkFlags]), SDK zlib and the media frameworks. The floor is passed,
+ * never inherited: without it clang takes the SDK's own version.
  */
-fun macosJniLinkFlags(): List<String> = listOf(
+fun macosJniLinkFlags(bundled: List<String>): List<String> = listOf(
     "-mmacosx-version-min=${BuildFFmpegTask.MACOS_DEPLOYMENT_TARGET}",
     "-lavformat", "-lavcodec", "-lavfilter", "-lavutil", "-lswscale", "-lswresample",
-    "-ldav1d",
+) + bundled + listOf(
     "-lz",
     "-framework", "CoreFoundation", "-framework", "CoreMedia",
     "-framework", "CoreVideo", "-framework", "VideoToolbox",
