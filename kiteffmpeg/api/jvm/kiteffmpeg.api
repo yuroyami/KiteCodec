@@ -868,6 +868,7 @@ public final class io/github/yuroyami/kiteffmpeg/FFmpeg {
 	public final fun hasEncoder (Ljava/lang/String;)Z
 	public final fun hasFilter (Ljava/lang/String;)Z
 	public final fun nativeObjectCounts ()Lio/github/yuroyami/kiteffmpeg/NativeObjectCounts;
+	public final fun options (Lio/github/yuroyami/kiteffmpeg/FFmpegComponent;Ljava/lang/String;)Ljava/util/List;
 	public final fun setLogSink (Lio/github/yuroyami/kiteffmpeg/FFmpegLogLevel;Lio/github/yuroyami/kiteffmpeg/FFmpegLogSink;)V
 	public static synthetic fun setLogSink$default (Lio/github/yuroyami/kiteffmpeg/FFmpeg;Lio/github/yuroyami/kiteffmpeg/FFmpegLogLevel;Lio/github/yuroyami/kiteffmpeg/FFmpegLogSink;ILjava/lang/Object;)V
 	public final fun setRecordAllocationSites (Z)V
@@ -1070,6 +1071,70 @@ public final class io/github/yuroyami/kiteffmpeg/FFmpegLogLine {
 
 public abstract interface class io/github/yuroyami/kiteffmpeg/FFmpegLogSink {
 	public abstract fun log (Lio/github/yuroyami/kiteffmpeg/FFmpegLogLevel;Ljava/lang/String;Ljava/lang/String;)V
+}
+
+public final class io/github/yuroyami/kiteffmpeg/FFmpegOption {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConstants ()Ljava/util/List;
+	public final fun getDefaultValue ()Ljava/lang/String;
+	public final fun getHelp ()Ljava/lang/String;
+	public final fun getMax ()D
+	public final fun getMin ()D
+	public final fun getName ()Ljava/lang/String;
+	public final fun getType--jQoz-Y ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isArray ()Z
+	public final fun isDeprecated ()Z
+	public final fun isPrivate ()Z
+	public final fun isReadOnly ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/kiteffmpeg/FFmpegOptionConstant {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHelp ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getValue ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/kiteffmpeg/FFmpegOptionType {
+	public static final field Companion Lio/github/yuroyami/kiteffmpeg/FFmpegOptionType$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lio/github/yuroyami/kiteffmpeg/FFmpegOptionType;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/kiteffmpeg/FFmpegOptionType$Companion {
+	public final fun getBinary--jQoz-Y ()Ljava/lang/String;
+	public final fun getBoolean--jQoz-Y ()Ljava/lang/String;
+	public final fun getChannelLayout--jQoz-Y ()Ljava/lang/String;
+	public final fun getColor--jQoz-Y ()Ljava/lang/String;
+	public final fun getDictionary--jQoz-Y ()Ljava/lang/String;
+	public final fun getDouble--jQoz-Y ()Ljava/lang/String;
+	public final fun getDuration--jQoz-Y ()Ljava/lang/String;
+	public final fun getFlags--jQoz-Y ()Ljava/lang/String;
+	public final fun getFloat--jQoz-Y ()Ljava/lang/String;
+	public final fun getImageSize--jQoz-Y ()Ljava/lang/String;
+	public final fun getInt--jQoz-Y ()Ljava/lang/String;
+	public final fun getInt64--jQoz-Y ()Ljava/lang/String;
+	public final fun getPixelFormat--jQoz-Y ()Ljava/lang/String;
+	public final fun getRational--jQoz-Y ()Ljava/lang/String;
+	public final fun getSampleFormat--jQoz-Y ()Ljava/lang/String;
+	public final fun getString--jQoz-Y ()Ljava/lang/String;
+	public final fun getUInt64--jQoz-Y ()Ljava/lang/String;
+	public final fun getUnknown--jQoz-Y ()Ljava/lang/String;
+	public final fun getUnsigned--jQoz-Y ()Ljava/lang/String;
+	public final fun getVideoRate--jQoz-Y ()Ljava/lang/String;
 }
 
 public abstract interface class io/github/yuroyami/kiteffmpeg/FeedResult {

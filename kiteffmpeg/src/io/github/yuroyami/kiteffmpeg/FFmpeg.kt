@@ -47,6 +47,31 @@ public expect object FFmpeg {
      */
     public fun components(kind: FFmpegComponent): List<String>
 
+    /**
+     * Every option that the component of [kind] named [name] accepts in the bound FFmpeg, read from
+     * FFmpeg's own option tables at run time, or null when this build has no such component (#44).
+     *
+     * The list holds the component's private options first, then the options of the context that
+     * the component runs in ([FFmpegOption.isPrivate] tells them apart):
+     *
+     * - a demuxer or a muxer: the format context;
+     * - a decoder or an encoder: the codec context;
+     * - a filter: the filter context;
+     * - a bitstream filter: the bitstream filter context;
+     * - a protocol: none, because FFmpeg has no public context table for protocols.
+     *
+     * Only the context options that apply to the component are listed: reading options for a
+     * demuxer and a decoder, writing options for a muxer and an encoder, and for a decoder or an
+     * encoder only the options of its media type. Use this list to find an option that the typed
+     * options, such as [io.github.yuroyami.kiteffmpeg.dsl.DemuxOptions], do not cover, in the build
+     * that actually runs. Builds differ: the web build carries fewer demuxers than the native
+     * builds, so the same call can answer null there.
+     *
+     * @param name the component's name, as [components] lists it. For a demuxer or a muxer, one of
+     *        its comma-separated names also works, such as `matroska` for `matroska,webm`.
+     */
+    public fun options(kind: FFmpegComponent, name: String): List<FFmpegOption>?
+
     /** The format [encoder] produces, or null when the bound FFmpeg has no such encoder. */
     public fun codecOf(encoder: EncoderId): CodecId?
 

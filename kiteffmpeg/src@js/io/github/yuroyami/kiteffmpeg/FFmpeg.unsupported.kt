@@ -15,6 +15,9 @@ public actual object FFmpeg {
 
     public actual fun components(kind: FFmpegComponent): List<String> = emptyList()
 
+    public actual fun options(kind: FFmpegComponent, name: String): List<FFmpegOption>? =
+        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "component options are not wired yet"))
+
     public actual fun codecOf(encoder: EncoderId): CodecId? = null
 
     public actual fun codecOf(decoder: DecoderId): CodecId? = null

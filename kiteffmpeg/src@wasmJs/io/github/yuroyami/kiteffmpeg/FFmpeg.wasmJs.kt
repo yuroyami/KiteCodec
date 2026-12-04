@@ -66,6 +66,9 @@ public actual object FFmpeg {
         }
     }
 
+    public actual fun options(kind: FFmpegComponent, name: String): List<FFmpegOption>? =
+        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "component options are not wired yet"))
+
     public actual fun codecOf(encoder: EncoderId): CodecId? {
         requireModule()
         return codecLookups.codecOf(encoder)

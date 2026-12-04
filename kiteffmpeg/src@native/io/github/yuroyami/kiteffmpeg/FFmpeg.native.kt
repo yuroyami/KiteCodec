@@ -62,6 +62,9 @@ public actual object FFmpeg {
         return componentList(bytes.decodeToString(0, minOf(written, needed)))
     }
 
+    public actual fun options(kind: FFmpegComponent, name: String): List<FFmpegOption>? =
+        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "component options are not wired yet"))
+
     public actual fun codecOf(encoder: EncoderId): CodecId? {
         requireCompatibleFFmpeg()
         return codecLookups.codecOf(encoder)
