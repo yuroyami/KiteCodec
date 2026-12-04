@@ -1,11 +1,11 @@
 # The normalized public C declaration baseline of KiteFFmpeg.
 #
-# abi-version 6.3
+# abi-version 6.4
 #
-# Exact scope: 287 helper KC_API prototypes, eleven opaque handle typedefs, seven
+# Exact scope: 289 helper KC_API prototypes, eleven opaque handle typedefs, seven
 # ABI KC_API prototypes, three ABI enum definitions and the full kc_ffmpeg_report
 # typedef. Comments and preprocessor lines are absent; whitespace is normalized;
-# records are sorted without deduplication. There must be exactly 310 records.
+# records are sorted without deduplication. There must be exactly 312 records.
 #
 # THE MOVE, and this file is the only place it is written down: change the public
 # declaration deliberately, run ./scripts/symbol-audit.sh
@@ -42,6 +42,7 @@ KC_API int ffkmp_codec_id(const kc_codec *codec);
 KC_API int ffkmp_codec_id_by_name(const char *name);
 KC_API int ffkmp_codec_supports_pix_fmt(const kc_codec *codec, int fmt);
 KC_API int ffkmp_codecctx_add_content_light(kc_codec_ctx *c, int max_cll, int max_fall);
+KC_API int ffkmp_codecctx_add_fallback(kc_codec_ctx *c, kc_codec_ctx *fallback);
 KC_API int ffkmp_codecctx_add_mastering_display(kc_codec_ctx *c, const int *q, int flags);
 KC_API int ffkmp_codecctx_channels(kc_codec_ctx *c);
 KC_API int ffkmp_codecctx_frame_size(kc_codec_ctx *c);
@@ -51,6 +52,7 @@ KC_API int ffkmp_codecctx_open(kc_codec_ctx *c, const kc_codec *codec);
 KC_API int ffkmp_codecctx_pix_fmt(kc_codec_ctx *c);
 KC_API int ffkmp_codecctx_receive_frame(kc_codec_ctx *ctx, kc_frame *frame);
 KC_API int ffkmp_codecctx_receive_packet(kc_codec_ctx *ctx, kc_packet *packet);
+KC_API int ffkmp_codecctx_route_state(const kc_codec_ctx *c);
 KC_API int ffkmp_codecctx_sample_rate(kc_codec_ctx *c);
 KC_API int ffkmp_codecctx_send_frame(kc_codec_ctx *ctx, const kc_frame *frame);
 KC_API int ffkmp_codecctx_send_packet(kc_codec_ctx *ctx, const kc_packet *packet);

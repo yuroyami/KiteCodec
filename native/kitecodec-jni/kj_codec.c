@@ -158,6 +158,29 @@ JNIEXPORT jint JNICALL kj_codecctx_use_d3d11va(JNIEnv *env, jclass cls, jlong to
     return (jint)ffkmp_codecctx_use_d3d11va(ctx);
 }
 
+/* Gives the opened context the unopened fallback (#288). On success the fallback belongs to the
+   context, so its token leaves the table without a free; on failure both tokens stay the caller's. */
+JNIEXPORT jint JNICALL kj_codecctx_add_fallback(JNIEnv *env, jclass cls, jlong ctx_token, jlong fallback_token)
+{
+    kc_codec_ctx *ctx = (kc_codec_ctx *)kj_handle_get(env, ctx_token, KJ_KIND_CODEC_CTX);
+    kc_codec_ctx *fallback;
+    int rc;
+    (void)cls;
+    if (ctx == NULL) return -1;
+    fallback = (kc_codec_ctx *)kj_handle_get(env, fallback_token, KJ_KIND_CODEC_CTX);
+    if (fallback == NULL) return -1;
+    rc = ffkmp_codecctx_add_fallback(ctx, fallback);
+    if (rc >= 0) (void)kj_handle_close(fallback_token, KJ_KIND_CODEC_CTX);
+    return (jint)rc;
+}
+
+JNIEXPORT jint JNICALL kj_codecctx_route_state(JNIEnv *env, jclass cls, jlong token)
+{
+    kc_codec_ctx *ctx = (kc_codec_ctx *)kj_handle_get(env, token, KJ_KIND_CODEC_CTX);
+    (void)cls;
+    return ctx ? (jint)ffkmp_codecctx_route_state(ctx) : -1;
+}
+
 JNIEXPORT jint JNICALL kj_codecctx_send_packet(JNIEnv *env, jclass cls, jlong ctx_token, jlong packet_token)
 {
     kc_codec_ctx *ctx = (kc_codec_ctx *)kj_handle_get(env, ctx_token, KJ_KIND_CODEC_CTX);

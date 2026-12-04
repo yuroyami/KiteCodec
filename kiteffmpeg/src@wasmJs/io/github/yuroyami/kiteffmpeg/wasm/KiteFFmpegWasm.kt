@@ -111,6 +111,9 @@ internal external fun ffkmp_codec_supports_pix_fmt(module: JsAny, a0: Int, a1: I
 @JsFun("(m, a0, a1, a2) => m._ffkmp_codecctx_add_content_light(a0, a1, a2)")
 internal external fun ffkmp_codecctx_add_content_light(module: JsAny, a0: Int, a1: Int, a2: Int): Int
 
+@JsFun("(m, a0, a1) => m._ffkmp_codecctx_add_fallback(a0, a1)")
+internal external fun ffkmp_codecctx_add_fallback(module: JsAny, a0: Int, a1: Int): Int
+
 @JsFun("(m, a0, a1, a2) => m._ffkmp_codecctx_add_mastering_display(a0, a1, a2)")
 internal external fun ffkmp_codecctx_add_mastering_display(module: JsAny, a0: Int, a1: Int, a2: Int): Int
 
@@ -137,6 +140,9 @@ internal external fun ffkmp_codecctx_receive_frame(module: JsAny, a0: Int, a1: I
 
 @JsFun("(m, a0, a1) => m._ffkmp_codecctx_receive_packet(a0, a1)")
 internal external fun ffkmp_codecctx_receive_packet(module: JsAny, a0: Int, a1: Int): Int
+
+@JsFun("(m, a0) => m._ffkmp_codecctx_route_state(a0)")
+internal external fun ffkmp_codecctx_route_state(module: JsAny, a0: Int): Int
 
 @JsFun("(m, a0) => m._ffkmp_codecctx_sample_rate(a0)")
 internal external fun ffkmp_codecctx_sample_rate(module: JsAny, a0: Int): Int

@@ -219,6 +219,8 @@ internal object Internals {
     private external fun nativeCodecCtxSetOpt(context: Long, key: String, value: String?): Int
     private external fun nativeCodecCtxUseVideoToolbox(context: Long): Int
     private external fun nativeCodecCtxUseD3d11va(context: Long): Int
+    private external fun nativeCodecCtxAddFallback(context: Long, fallback: Long): Int
+    private external fun nativeCodecCtxRouteState(context: Long): Int
     private external fun nativeCodecCtxSendPacket(context: Long, packet: Long): Int
     private external fun nativeCodecCtxReceiveFrame(context: Long, frame: Long): Int
     private external fun nativeCodecCtxFlush(context: Long)
@@ -635,6 +637,8 @@ internal object Internals {
     internal fun codecCtxSetOpt(context: Long, key: String, value: String?) = checked { nativeCodecCtxSetOpt(context, key, value) }
     internal fun codecCtxUseVideoToolbox(context: Long) = checked { nativeCodecCtxUseVideoToolbox(context) }
     internal fun codecCtxUseD3d11va(context: Long) = checked { nativeCodecCtxUseD3d11va(context) }
+    internal fun codecCtxAddFallback(context: Long, fallback: Long) = checked { nativeCodecCtxAddFallback(context, fallback) }
+    internal fun codecCtxRouteState(context: Long) = checked { nativeCodecCtxRouteState(context) }
     internal fun codecCtxSendPacket(context: Long, packet: Long) = checked { nativeCodecCtxSendPacket(context, packet) }
     internal fun codecCtxReceiveFrame(context: Long, frame: Long) = checked { nativeCodecCtxReceiveFrame(context, frame) }
     internal fun codecCtxFlush(context: Long) = checked { nativeCodecCtxFlush(context) }

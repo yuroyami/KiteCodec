@@ -29,9 +29,7 @@
 
 /* --- Decoder control --- */
 
-/* Discards a decoder's internal state. Required after every seek: without it the decoder emits
-   frames reconstructed from packets belonging to the position the viewer just left. */
-KC_API void ffkmp_codecctx_flush(AVCodecContext *c) { if (c) avcodec_flush_buffers(c); }
+/* ffkmp_codecctx_flush lives in helpers_codec.c, beside the fallback route it follows. */
 
 /* Frame-level threading for video, and low delay for audio. A player wants the first and not the
    second; a transcoder does not care. 0 lets libavcodec choose. */

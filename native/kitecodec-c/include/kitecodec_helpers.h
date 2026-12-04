@@ -1409,6 +1409,29 @@ KC_API int ffkmp_codecctx_use_videotoolbox(kc_codec_ctx *c);
 KC_API int ffkmp_codecctx_use_d3d11va(kc_codec_ctx *c);
 KC_API int ffkmp_frame_hw_download(kc_frame *src, kc_frame *dst);
 
+/* The fallback route of a hardware decoder (#288). FFmpeg's native av1 decoder decodes only
+ * through a hwaccel, so an AV1 stream that the hardware refuses gives no picture at all.
+ *
+ * Ownership. ffkmp_codecctx_add_fallback gives the opened decoder c a second decoder of the same
+ * codec, configured and not opened, and c owns it from then on: ffkmp_codecctx_free(c) frees
+ * both. The route is on trial until c gives its first picture, and it holds a reference to every
+ * packet sent meanwhile. When the format negotiation of c attaches no hwaccel, or c fails before
+ * its first picture, or a keyframe gives no picture, the route opens the fallback and sends it
+ * the held packets, so no picture is lost. After 64 held packets with no picture it falls back
+ * too. The send, receive, flush, set_opt and free calls of c follow the route; an option set on
+ * trial is set on the fallback as well. A NULL argument, c == fallback, an unopened c, an opened
+ * fallback, two codecs of different ids or a c that has a route already answer AVERROR(EINVAL).
+ *
+ * ffkmp_codecctx_route_state answers which decoder runs: KC_ROUTE_NONE for a context without a
+ * route (and for NULL), KC_ROUTE_TRYING on trial, KC_ROUTE_HARDWARE once c gave a picture and
+ * KC_ROUTE_SOFTWARE after the fallback. */
+#define KC_ROUTE_NONE 0
+#define KC_ROUTE_TRYING 1
+#define KC_ROUTE_HARDWARE 2
+#define KC_ROUTE_SOFTWARE 3
+KC_API int ffkmp_codecctx_add_fallback(kc_codec_ctx *c, kc_codec_ctx *fallback);
+KC_API int ffkmp_codecctx_route_state(const kc_codec_ctx *c);
+
 /* Dolby Vision.
  *
  * ffkmp_codecpar_dovi_config reads the configuration record a stream's codec parameters carry into

@@ -4,12 +4,200 @@
 
 #include <libavcodec/avcodec.h>
 #include <libavutil/error.h>
+#include <libavutil/frame.h>
+#include <libavutil/mem.h>
 #include <libavutil/opt.h>
+
+#include <string.h>
+
+/* ════════════ The fallback route of a hardware decoder (#288) ════════════
+   The route hangs on the hardware context's opaque, so the ordinary codec context calls below
+   find it without a new handle type. The caption decoder keeps a plain number in its own opaque,
+   so a context counts as routed only when its format negotiation is the route's. */
+
+#define KC_ROUTE_TAG 0x6b63726fu
+#define KC_ROUTE_HELD_MAX 64
+
+typedef struct {
+    unsigned tag;
+    AVCodecContext *fallback;  /* configured, opened only when the route falls back */
+    AVCodecContext *active;    /* the context that decodes now */
+    enum AVPixelFormat (*pick)(AVCodecContext *, const enum AVPixelFormat *);
+    int state;
+    int negotiated;            /* the format negotiation of the hardware context ran */
+    int key_sent;              /* a keyframe reached the hardware context on trial */
+    int draining;              /* the caller sent the drain on trial */
+    int held_n;
+    AVPacket *held[KC_ROUTE_HELD_MAX];
+    int ready_n;               /* pictures the fallback gave while it took the held packets */
+    int ready_cap;
+    AVFrame **ready;
+} kc_route_;
+
+static enum AVPixelFormat route_get_format_(AVCodecContext *c, const enum AVPixelFormat *formats);
+
+static kc_route_ *route_of_(const AVCodecContext *c) {
+    kc_route_ *r = (c && c->get_format == route_get_format_) ? (kc_route_ *)c->opaque : NULL;
+    return (r && r->tag == KC_ROUTE_TAG) ? r : NULL;
+}
+
+/* Records that the negotiation ran, then answers as the negotiation installed before the route. */
+static enum AVPixelFormat route_get_format_(AVCodecContext *c, const enum AVPixelFormat *formats) {
+    kc_route_ *r = route_of_(c);
+    if (!r) return avcodec_default_get_format(c, formats);
+    r->negotiated = 1;
+    return r->pick ? r->pick(c, formats) : avcodec_default_get_format(c, formats);
+}
+
+static void route_drop_held_(kc_route_ *r) {
+    for (int i = 0; i < r->held_n; i++) av_packet_free(&r->held[i]);
+    r->held_n = 0;
+}
+
+static void route_drop_ready_(kc_route_ *r) {
+    for (int i = 0; i < r->ready_n; i++) av_frame_free(&r->ready[i]);
+    r->ready_n = 0;
+}
+
+/* Whether the hardware context on trial has shown that it will not decode this stream: the
+   negotiation ran and attached no hwaccel (no hardware format was offered, or the hardware
+   refused it), or a hwaccel is attached and the decode failed, or a keyframe gave no picture. */
+static int route_refused_(const kc_route_ *r, int rc, int receiving) {
+    if (r->state != KC_ROUTE_TRYING || !r->negotiated) return 0;
+    if (!r->active->hwaccel) return 1;
+    if (rc < 0 && rc != AVERROR(EAGAIN) && rc != AVERROR_EOF) return 1;
+    return receiving && rc == AVERROR(EAGAIN) && r->key_sent;
+}
+
+/* Receives one picture of the fallback into the ready queue. */
+static int route_take_one_(kc_route_ *r) {
+    AVFrame *f;
+    int rc;
+    if (r->ready_n == r->ready_cap) {
+        int cap = r->ready_cap ? r->ready_cap * 2 : 4;
+        AVFrame **grown = av_realloc_array(r->ready, (size_t)cap, sizeof *grown);
+        if (!grown) return AVERROR(ENOMEM);
+        r->ready = grown;
+        r->ready_cap = cap;
+    }
+    f = av_frame_alloc();
+    if (!f) return AVERROR(ENOMEM);
+    rc = avcodec_receive_frame(r->active, f);
+    if (rc < 0) {
+        av_frame_free(&f);
+        return rc;
+    }
+    r->ready[r->ready_n++] = f;
+    return 0;
+}
+
+/* Sends one held packet, or the drain, to the fallback, emptying its output while it is full. A
+   packet it cannot use is skipped, as the caller skips one. */
+static int route_replay_(kc_route_ *r, const AVPacket *p) {
+    for (;;) {
+        int rc = avcodec_send_packet(r->active, p);
+        if (rc != AVERROR(EAGAIN)) return (rc == AVERROR_INVALIDDATA || rc == AVERROR_EOF) ? 0 : rc;
+        rc = route_take_one_(r);
+        if (rc == AVERROR(EAGAIN)) return AVERROR_BUG;
+        if (rc < 0 && rc != AVERROR_INVALIDDATA) return rc;
+    }
+}
+
+static int route_fall_back_(kc_route_ *r) {
+    int rc;
+    r->state = KC_ROUTE_SOFTWARE;
+    r->active = r->fallback;
+    rc = avcodec_open2(r->fallback, NULL, NULL);
+    for (int i = 0; rc >= 0 && i < r->held_n; i++) rc = route_replay_(r, r->held[i]);
+    if (rc >= 0 && r->draining) rc = route_replay_(r, NULL);
+    route_drop_held_(r);
+    return rc < 0 ? rc : 0;
+}
+
+static int route_send_(kc_route_ *r, const AVPacket *p) {
+    int rc, held = 0;
+    if (r->state != KC_ROUTE_TRYING) return avcodec_send_packet(r->active, p);
+    if (p) {
+        if (r->held_n == KC_ROUTE_HELD_MAX) {
+            rc = route_fall_back_(r);
+            return rc < 0 ? rc : avcodec_send_packet(r->active, p);
+        }
+        r->held[r->held_n] = av_packet_clone(p);
+        if (!r->held[r->held_n]) return AVERROR(ENOMEM);
+        r->held_n++;
+        held = 1;
+    }
+    rc = avcodec_send_packet(r->active, p);
+    if (rc == AVERROR(EAGAIN)) {
+        /* Not taken: the caller offers the same packet again. */
+        if (held) av_packet_free(&r->held[--r->held_n]);
+        return rc;
+    }
+    if (!p) r->draining = 1;
+    if (p && rc >= 0 && (p->flags & AV_PKT_FLAG_KEY)) r->key_sent = 1;
+    return route_refused_(r, rc, 0) ? route_fall_back_(r) : rc;
+}
+
+static int route_receive_(kc_route_ *r, AVFrame *f) {
+    int rc;
+    if (r->ready_n > 0) {
+        av_frame_unref(f);
+        av_frame_move_ref(f, r->ready[0]);
+        av_frame_free(&r->ready[0]);
+        memmove(r->ready, r->ready + 1, (size_t)(r->ready_n - 1) * sizeof *r->ready);
+        r->ready_n--;
+        return 0;
+    }
+    rc = avcodec_receive_frame(r->active, f);
+    if (r->state != KC_ROUTE_TRYING) return rc;
+    if (rc >= 0) {
+        r->state = KC_ROUTE_HARDWARE;
+        route_drop_held_(r);
+        return rc;
+    }
+    if (!route_refused_(r, rc, 1)) return rc;
+    rc = route_fall_back_(r);
+    return rc < 0 ? rc : route_receive_(r, f);
+}
+
+KC_API int ffkmp_codecctx_add_fallback(kc_codec_ctx *c, kc_codec_ctx *fallback) {
+    kc_route_ *r;
+    if (!KC_GATE_OPEN()) return AVERROR_EXTERNAL;
+    if (!c || !fallback || c == fallback || c->opaque || fallback->opaque) return AVERROR(EINVAL);
+    if (!avcodec_is_open(c) || avcodec_is_open(fallback) || !fallback->codec) return AVERROR(EINVAL);
+    if (c->codec_id != fallback->codec->id) return AVERROR(EINVAL);
+    r = av_mallocz(sizeof *r);
+    if (!r) return AVERROR(ENOMEM);
+    r->tag = KC_ROUTE_TAG;
+    r->fallback = fallback;
+    r->active = c;
+    r->pick = c->get_format;
+    r->state = KC_ROUTE_TRYING;
+    c->opaque = r;
+    c->get_format = route_get_format_;
+    return 0;
+}
+
+KC_API int ffkmp_codecctx_route_state(const kc_codec_ctx *c) {
+    const kc_route_ *r = route_of_(c);
+    return r ? r->state : KC_ROUTE_NONE;
+}
 
 /* ════════════ AVCodec / AVCodecContext ════════════ */
 
 KC_API AVCodecContext* ffkmp_codecctx_alloc(const AVCodec *c) { return KC_GATE_OPEN() ? avcodec_alloc_context3(c) : NULL; }
-KC_API void  ffkmp_codecctx_free(AVCodecContext *c) { if (c) { AVCodecContext *q = c; avcodec_free_context(&q); } }
+KC_API void  ffkmp_codecctx_free(AVCodecContext *c) {
+    kc_route_ *r = route_of_(c);
+    if (r) {
+        route_drop_held_(r);
+        route_drop_ready_(r);
+        av_freep(&r->ready);
+        avcodec_free_context(&r->fallback);
+        c->opaque = NULL;
+        av_free(r);
+    }
+    if (c) { AVCodecContext *q = c; avcodec_free_context(&q); }
+}
 KC_API int   ffkmp_codecctx_open(AVCodecContext *c, const AVCodec *codec) {
     if (!KC_GATE_OPEN()) return AVERROR_EXTERNAL;
     return c ? avcodec_open2(c, codec, NULL) : AVERROR(EINVAL);
@@ -18,10 +206,31 @@ KC_API int   ffkmp_codecctx_from_par(AVCodecContext *c, AVCodecParameters *p) {
     return (c && p) ? avcodec_parameters_to_context(c, p) : AVERROR(EINVAL);
 }
 KC_API int ffkmp_codecctx_send_packet(kc_codec_ctx *ctx, const kc_packet *packet) {
+    kc_route_ *r = route_of_(ctx);
+    if (r) return route_send_(r, packet);
     return ctx ? avcodec_send_packet(ctx, packet) : AVERROR(EINVAL);
 }
 KC_API int ffkmp_codecctx_receive_frame(kc_codec_ctx *ctx, kc_frame *frame) {
+    kc_route_ *r = route_of_(ctx);
+    if (r && frame) return route_receive_(r, frame);
     return (ctx && frame) ? avcodec_receive_frame(ctx, frame) : AVERROR(EINVAL);
+}
+/* Discards a decoder's internal state. Required after every seek: without it the decoder emits
+   frames reconstructed from packets belonging to the position the viewer just left. A route on
+   trial also drops the packets it held, because they belong to the position left behind. */
+KC_API void ffkmp_codecctx_flush(AVCodecContext *c) {
+    kc_route_ *r = route_of_(c);
+    if (r) {
+        avcodec_flush_buffers(r->active);
+        route_drop_ready_(r);
+        if (r->state == KC_ROUTE_TRYING) {
+            route_drop_held_(r);
+            r->key_sent = 0;
+            r->draining = 0;
+        }
+        return;
+    }
+    if (c) avcodec_flush_buffers(c);
 }
 KC_API int ffkmp_codecctx_send_frame(kc_codec_ctx *ctx, const kc_frame *frame) {
     if (!ctx) return AVERROR(EINVAL);
@@ -116,8 +325,14 @@ KC_API void  ffkmp_codecctx_set_global_header(AVCodecContext *c) {
 /* Codec-private + generic option setter ("preset"=veryfast, "crf"=23, "allow_sw"=1 …).
    SEARCH_CHILDREN reaches priv_data, so both generic and per-encoder options resolve. */
 KC_API int   ffkmp_codecctx_set_opt(AVCodecContext *c, const char *key, const char *value) {
+    kc_route_ *r = route_of_(c);
+    int rc;
     if (!c || !key) return AVERROR(EINVAL);
-    return av_opt_set(c, key, value, AV_OPT_SEARCH_CHILDREN);
+    if (!r) return av_opt_set(c, key, value, AV_OPT_SEARCH_CHILDREN);
+    rc = av_opt_set(r->active, key, value, AV_OPT_SEARCH_CHILDREN);
+    /* The fallback opens later with the option; one it does not know stays the hardware's own. */
+    if (rc >= 0 && r->state == KC_ROUTE_TRYING) (void)av_opt_set(r->fallback, key, value, AV_OPT_SEARCH_CHILDREN);
+    return rc;
 }
 /* FFmpeg ≥7 dropped the yuvj* formats: the mjpeg encoder takes plain yuv420p but refuses to
    open unless the context declares full (JPEG) color range. */
