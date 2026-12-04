@@ -1572,6 +1572,15 @@ library {
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_codecctx_use_d3d11va(c: kotlinx/cinterop/CValuesRef<cnames/structs/AVCodecContext /* = ffmpeg/kc_codec_ctx^ */>?): kotlin/Int
 
+      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_codecctx_use_hw_device")
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final external fun ffkmp_codecctx_use_hw_device(c: kotlinx/cinterop/CValuesRef<cnames/structs/AVCodecContext /* = ffmpeg/kc_codec_ctx^ */>?, @kotlinx/cinterop/internal/CCall.CString type: kotlin/String?): kotlin/Int
+
+      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_codecctx_use_hw_device")
+      @kotlin/internal/LowPriorityInOverloadResolution
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final external fun ffkmp_codecctx_use_hw_device(c: kotlinx/cinterop/CValuesRef<cnames/structs/AVCodecContext /* = ffmpeg/kc_codec_ctx^ */>?, type: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/ByteVarOf<kotlin/Byte> /* = kotlinx/cinterop/ByteVar^ */>?): kotlin/Int
+
       @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_frame_hw_download")
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_frame_hw_download(src: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?, dst: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?): kotlin/Int
@@ -1621,7 +1630,7 @@ library {
         public final get
 
       @kotlinx/cinterop/ExperimentalForeignApi
-      public final const val KITECODEC_C_ABI_MINOR: kotlin/Int /* = 5 */
+      public final const val KITECODEC_C_ABI_MINOR: kotlin/Int /* = 6 */
         public final get
 
       @kotlinx/cinterop/ExperimentalForeignApi
@@ -1839,6 +1848,13 @@ library {
       @kotlinx/cinterop/ExperimentalForeignApi
       public final const val KC_VERDICT_CONFIGURATION_DISAGREES: kotlin/UInt /* = ffmpeg/kc_verdict^ */ /* = 4u */
         public final get
+    }
+  }
+
+  library fragment {
+    // package name: ffmpeg
+
+    package {
 
       @kotlinx/cinterop/ExperimentalForeignApi
       public final const val KC_JVM_OK: kotlin/Int /* = ffmpeg/kc_jvm_status^ */ /* = 0 */
@@ -1847,13 +1863,6 @@ library {
       @kotlinx/cinterop/ExperimentalForeignApi
       public final const val KC_JVM_BAD_ARGUMENT: kotlin/Int /* = ffmpeg/kc_jvm_status^ */ /* = -1 */
         public final get
-    }
-  }
-
-  library fragment {
-    // package name: ffmpeg
-
-    package {
 
       @kotlinx/cinterop/ExperimentalForeignApi
       public final const val KC_JVM_UNSUPPORTED: kotlin/Int /* = ffmpeg/kc_jvm_status^ */ /* = -2 */

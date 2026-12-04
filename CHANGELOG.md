@@ -10,6 +10,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The Linux builds decode in hardware through NVDEC and VA-API (#217). The builds are the
+  `linuxX64` and `linuxArm64` klibs and the Linux libraries of the JVM jar. `HardwareAccel.Cuda`
+  attaches NVIDIA's decoder through CUDA, and `HardwareAccel.Vaapi` attaches VA-API, the decoder of
+  Intel and AMD graphics. Both decode H.264, HEVC, VP9 and AV1, among others, and AV1 takes the
+  route of #288. `VideoDecoding.Hardware` tries NVDEC first, VA-API second and software last.
+  No Linux library names a GPU library as a dependency. FFmpeg opens `libcuda.so.1` and
+  `libnvcuvid.so.1` at run time. A new loader, `native/vaapi-shim`, stands in for libva and
+  libva-drm: it opens `libva.so.2` and `libva-drm.so.2` on first use, and it answers
+  `VA_STATUS_ERROR_UNIMPLEMENTED` when they are missing. So a machine without a GPU driver still
+  loads the library, and a decoder opened with either device fails typed there. The Linux bakes
+  compile against nv-codec-headers 13.1.15.0 and the libva 2.24.1 headers, both MIT and pinned by
+  SHA-256, and the Linux release zips and the JVM jar carry both notices. The C layer moves to ABI
+  6.6 with `ffkmp_codecctx_use_hw_device`, which attaches a device type by its FFmpeg name.
+  `scripts/check-runtime-loaded-libraries.sh` fails when a library names one of these libraries
+  at load time, and the Linux CI jobs run it with a check that both devices refuse typed on a
+  runner without a GPU. The stripped JNI library grows from 25,331,256 to 25,507,288 bytes on Linux
+  x64 and from 19,392,000 to 19,546,912 bytes on Linux arm64. Built, not run: no Linux machine with
+  an NVIDIA or VA-API decoder has tried it. No Vulkan video decoding.
+
 - The Windows builds decode AV1 through Direct3D 11 (#213). The MinGW headers that Kotlin/Native
   ships have no AV1 structs for Direct3D, so FFmpeg's configure left the hwaccel out. The Windows
   bake now puts `native/compat/mingw/dxva.h` ahead of those headers. It adds `DXVA_PicEntry_AV1`,

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Downloads the release tarballs that the FFmpeg bake builds into the trees: libopus and LAME for
-# every tree, and libvpx for the five desktop trees.
+# every tree, libvpx for the five desktop trees, and the NVIDIA and libva headers for Linux.
 #
 #   fetch-pinned-tarballs.sh [repository-root]
 #
-# Each build task pins its tarball in a PinnedTarball (url and sha256) in
+# Each build task or header object pins its tarball in a PinnedTarball (url and sha256) in
 # build-plugins/native-build/src. This script reads both values from there, so a pin changes in
 # one place only. Each tarball lands in vendor/<folder>/<file name>, where the bake reads it, and
 # the script refuses a file whose SHA-256 differs from the pin.
@@ -40,3 +40,5 @@ fetch() {
 fetch BuildOpusTask opus
 fetch BuildLameTask lame
 fetch BuildVpxTask libvpx
+fetch NvCodecHeaders nv-codec-headers
+fetch LibvaHeaders libva

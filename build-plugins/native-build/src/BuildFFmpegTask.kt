@@ -104,6 +104,15 @@ open class BuildFFmpegTask : BuildStep() {
     /** Headers that go on the include path ahead of the sysroot's, such as the dxva.h shim of #213. */
     val compatHeaders = ConfigurableFileCollection()
 
+    /** The pinned nv-codec-headers tarball, for the targets that [NvCodecHeaders.usedBy] names. */
+    val nvCodecHeaders = RegularFileProperty()
+
+    /** The pinned libva tarball of the Linux targets, for FFmpeg's VAAPI code and [VaapiShim]. */
+    val libvaHeaders = RegularFileProperty()
+
+    /** The source of the libva loader of the Linux targets, [VaapiShim.SOURCE_PATH]. */
+    val vaapiShimSource = RegularFileProperty()
+
     val outputDir = DirectoryProperty()
 
     init {
@@ -150,6 +159,7 @@ open class BuildFFmpegTask : BuildStep() {
                 dir.mkdirs()
                 compatHeaders.files.forEach { header -> header.copyTo(dir.resolve(header.name), overwrite = true) }
             }
+            val hardware = stageHardware(target, scratch.resolve("hw").toFile())
             val configureArgs = configureArguments(
                 target = target,
                 license = license,
@@ -158,7 +168,7 @@ open class BuildFFmpegTask : BuildStep() {
                 lameRoot = deps.getValue("lame"),
                 compatInclude = compatInclude,
             )
-            val env = configureEnv(deps)
+            val env = configureEnv(deps, hardware.pkgConfigDirs)
             val configureOutput = mutableListOf<String>()
             runIn(
                 scratchBuild.toFile(),
@@ -194,6 +204,7 @@ open class BuildFFmpegTask : BuildStep() {
             writePatchEvidence(patches, scratchInstall)
             ExternalLibraries.writeRecord(libraries, scratchInstall)
             verifyInstall(scratchInstall, target)
+            hardware.install(scratchInstall)
             bundleThirdPartyArchives(target, license, scratchInstall.toFile())
             bundleLicenses(deps, scratchInstall)
             verifyInstall(scratchInstall, target)
@@ -415,10 +426,57 @@ open class BuildFFmpegTask : BuildStep() {
      * profile makes are the bundled libraries (all but LAME, which has no .pc file), and their deps
      * trees are the whole pkg-config universe.
      */
-    private fun configureEnv(deps: Map<String, File>): Map<String, String> = mapOf(
-        "PKG_CONFIG_LIBDIR" to deps.values.map { it.resolve("lib/pkgconfig") }.filter { it.isDirectory }
+    private fun configureEnv(deps: Map<String, File>, extraPkgConfigDirs: List<File> = emptyList()): Map<String, String> = mapOf(
+        "PKG_CONFIG_LIBDIR" to (deps.values.map { it.resolve("lib/pkgconfig") } + extraPkgConfigDirs).filter { it.isDirectory }
             .joinToString(File.pathSeparator) { it.absolutePath },
     )
+
+    /** What [stageHardware] made: pkg-config folders for configure, and the files that go into the tree. */
+    private class HardwareStage(val pkgConfigDirs: List<File>, val archives: List<File>, val licenses: List<File>) {
+        fun install(install: Path) {
+            val lib = install.resolve("lib").toFile().also { it.mkdirs() }
+            archives.forEach { it.copyTo(lib.resolve(it.name), overwrite = true) }
+            val evidence = lib.resolve("kiteffmpeg").also { it.mkdirs() }
+            licenses.forEach { it.copyTo(evidence.resolve(it.name), overwrite = true) }
+        }
+    }
+
+    /**
+     * Unpacks the pinned hardware headers into [into] and, on Linux, builds the libva loader of
+     * [VaapiShim] with the FFmpeg compiler. Each one reaches configure through a pkg-config file.
+     */
+    private fun stageHardware(target: TargetTriple, into: File): HardwareStage {
+        val pkgConfigDirs = mutableListOf<File>()
+        val archives = mutableListOf<File>()
+        val licenses = mutableListOf<File>()
+        nvCodecHeaders.orNull?.asFile?.let { tarball ->
+            VendoredTarball.requirePinned(tarball, NvCodecHeaders.SOURCE)
+            val root = into.resolve("nv-codec-headers")
+            NvCodecHeaders.stage(tarball, root)
+            pkgConfigDirs += root.resolve("lib/pkgconfig")
+            licenses += root.resolve(NvCodecHeaders.LICENSE_FILE)
+        }
+        libvaHeaders.orNull?.asFile?.let { tarball ->
+            VendoredTarball.requirePinned(tarball, LibvaHeaders.SOURCE)
+            val source = vaapiShimSource.orNull?.asFile ?: throw BuildFailure("The libva headers need the loader at ${VaapiShim.SOURCE_PATH}.")
+            val root = into.resolve("libva")
+            val version = LibvaHeaders.stage(tarball, root)
+            val tools = konanCrossTools(target)
+            val compiler = listOf(tools.clang, "-target", tools.triple, "--sysroot=${tools.sysroot}")
+            val objectFile = root.resolve("kiteffmpeg_va.o")
+            val archive = root.resolve("lib/${VaapiShim.ARCHIVE}").also { it.parentFile.mkdirs() }
+            runIn(root, VaapiShim.compileCommand(compiler, root.resolve("include"), source, objectFile))
+            runIn(root, listOf(tools.ar, "rcs", archive.absolutePath, objectFile.absolutePath))
+            val pkgconfig = root.resolve("lib/pkgconfig").also { it.mkdirs() }
+            listOf("libva", "libva-drm").forEach { module ->
+                pkgconfig.resolve("$module.pc").writeText(VaapiShim.pkgConfig(module, version))
+            }
+            pkgConfigDirs += pkgconfig
+            archives += archive
+            licenses += root.resolve(LibvaHeaders.LICENSE_FILE)
+        }
+        return HardwareStage(pkgConfigDirs, archives, licenses)
+    }
 
     /** The codec/filter core both profiles share. */
     private fun sharedCoreArgs(): List<String> = listOf(
@@ -767,12 +825,12 @@ open class BuildFFmpegTask : BuildStep() {
      * Autodetect is off since 2026-11-26 (#223), as on Apple. Before, configure linked what the
      * konan sysroot held, so the recipe did not decide the tree. Each library is now named: iconv
      * for subtitle character sets (glibc's, or msys2's libiconv), and the platform's hardware
-     * decode, which is V4L2 M2M on Linux. [ExternalLibraries.EXPECTED] holds what configure must
+     * decode, which is V4L2 M2M, NVDEC and VAAPI on Linux. [ExternalLibraries.EXPECTED] holds what configure must
      * report back.
      */
     private fun portableDesktopArgs(target: TargetTriple): List<String> =
         listOf("--disable-autodetect", "--enable-zlib", "--enable-iconv") +
-            if (target == TargetTriple.MingwX64) windowsHwaccelDecodeArgs() else listOf("--enable-v4l2-m2m")
+            if (target == TargetTriple.MingwX64) windowsHwaccelDecodeArgs() else listOf("--enable-v4l2-m2m") + LINUX_HWACCEL_DECODE_ARGS
 
     /**
      * Direct3D 11 hardware DECODE on Windows, which `HardwareAccel.D3d11va` attaches.
@@ -1144,8 +1202,22 @@ open class BuildFFmpegTask : BuildStep() {
          */
         fun requiredComponents(target: TargetTriple): Set<String> = when (target) {
             TargetTriple.MingwX64 -> setOf("CONFIG_AV1_D3D11VA2_HWACCEL")
+            TargetTriple.LinuxX64, TargetTriple.LinuxArm64 -> LINUX_HWACCELS.map { "CONFIG_${it.uppercase()}_HWACCEL" }.toSet()
             else -> emptySet()
         }
+
+        /** The NVDEC and VAAPI hwaccels that both Linux trees must carry (#217). */
+        val LINUX_HWACCELS: List<String> = listOf("h264", "hevc", "vp9", "av1").flatMap { listOf("${it}_nvdec", "${it}_vaapi") }
+
+        /**
+         * NVDEC and VAAPI decode on Linux (#217). FFmpeg loads libcuda and libnvcuvid itself, and
+         * [VaapiShim] loads libva, so a machine without them still loads the library. The hwaccel
+         * class compiles whole, so the list is a pin. No Vulkan video.
+         */
+        val LINUX_HWACCEL_DECODE_ARGS: List<String> = listOf(
+            "--enable-ffnvcodec", "--enable-cuda", "--enable-nvdec", "--enable-vaapi",
+            "--enable-hwaccel=${LINUX_HWACCELS.joinToString(",")}",
+        )
 
         /** The [required] macros that [configComponents], the text of `config_components.h`, does not set to 1. */
         fun missingComponents(configComponents: String, required: Collection<String>): List<String> {

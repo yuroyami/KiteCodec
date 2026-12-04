@@ -938,19 +938,18 @@ private class DecoderState(
     companion object {
         /**
          * Opens the decoder of [stream]. With [hardware], a video stream first tries this
-         * platform's hardware decoder and falls back to software when that does not open (#273).
-         * An AV1 stream takes the AV1 route, which falls back when no hardware picture comes (#288).
+         * platform's hardware decoders in [hardwareDecodeOrder] and falls back to software when none
+         * opens (#273, #217). An AV1 stream takes the AV1 route, which falls back when no hardware
+         * picture comes (#288).
          */
         fun open(ctx: CPointer<kc_fmt_ctx>, stream: StreamInfo, hardware: Boolean = false): DecoderState {
-            val accel = if (hardware && stream.type == MediaType.Video) platformVideoAccel() else null
-            if (accel != null) {
-                try {
-                    return withLoggedReason { openLogged(ctx, stream, accel) }
-                } catch (refused: FFmpegException) {
-                    warnHardwareFallback(stream, refused)
-                }
-            }
-            return withLoggedReason { openLogged(ctx, stream, null) }
+            val order = if (hardware && stream.type == MediaType.Video) hardwareDecodeOrder(platformHardwareHost()) else emptyList()
+            return openFirstHardware(
+                order,
+                open = { accel -> withLoggedReason { openLogged(ctx, stream, accel) } },
+                refused = { accel, refusal -> warnHardwareFallback(stream, refusal, order.getOrNull(order.indexOf(accel) + 1)) },
+                software = { withLoggedReason { openLogged(ctx, stream, null) } },
+            )
         }
 
         private fun openLogged(ctx: CPointer<kc_fmt_ctx>, stream: StreamInfo, accel: HardwareAccel?): DecoderState {
@@ -1609,13 +1608,14 @@ private fun readMetadata(dict: CPointer<kc_dict>?): Map<String, String> {
 }
 
 /**
- * The hardware decoder [VideoDecoding.Hardware] tries on this platform: VideoToolbox on Apple
- * platforms and Direct3D 11 on Windows. Linux has none, and a native Android program has no Java
- * VM for MediaCodec.
+ * The system whose hardware decoders [VideoDecoding.Hardware] tries: VideoToolbox on Apple
+ * platforms, Direct3D 11 on Windows, NVDEC and VA-API on Linux. A native Android program has no
+ * Java VM for MediaCodec, so it has none.
  */
 @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
-private fun platformVideoAccel(): HardwareAccel? = when (kotlin.native.Platform.osFamily) {
-    kotlin.native.OsFamily.MACOSX, kotlin.native.OsFamily.IOS, kotlin.native.OsFamily.TVOS -> HardwareAccel.VideoToolbox
-    kotlin.native.OsFamily.WINDOWS -> HardwareAccel.D3d11va
-    else -> null
+private fun platformHardwareHost(): HardwareHost = when (kotlin.native.Platform.osFamily) {
+    kotlin.native.OsFamily.MACOSX, kotlin.native.OsFamily.IOS, kotlin.native.OsFamily.TVOS -> HardwareHost.Apple
+    kotlin.native.OsFamily.WINDOWS -> HardwareHost.Windows
+    kotlin.native.OsFamily.LINUX -> HardwareHost.Linux
+    else -> HardwareHost.Other
 }

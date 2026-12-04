@@ -497,6 +497,17 @@ jobs:
           LANG: C.UTF-8
           LC_ALL: C.UTF-8
         run: ./kotlin test -m kiteffmpeg -p jvm
+      # This runner has no GPU. The Linux JNI library must load with no libva and no NVIDIA driver,
+      # name neither as a dependency, and fall back to software when NVDEC and VAAPI refuse (#217).
+      - name: Hardware decode falls back on a runner without a GPU
+        env:
+          LANG: C.UTF-8
+          LC_ALL: C.UTF-8
+          KITEFFMPEG_EXPECT_NO_GPU: "1"
+        run: |
+          set -euo pipefail
+          scripts/check-runtime-loaded-libraries.sh 'build/tasks/_kiteffmpeg_jniLinuxX64@kiteffmpeg-native/link/lib/libkitecodec_jni.so'
+          ./kotlin test -m kiteffmpeg -p jvm --include-classes='*LinuxHardwareFallbackTest'
       # The desktop cross links run on macOS and Linux hosts only, so the Windows JNI library the
       # jar ships is linked here, from the same prebuilt mingw-x64 tree, and the Windows job loads
       # it in a JVM (#203).
@@ -586,11 +597,14 @@ jobs:
         run: |
           uname -m
           file linux-arm64-jni/libkitecodec_jni.so | tee /dev/stderr | grep -q 'ARM aarch64'
+      # This runner has no GPU either, so NVDEC and VAAPI must refuse typed here too (#217).
       - name: JVM tests on the Linux arm64 JNI library
         env:
           LANG: C.UTF-8
           LC_ALL: C.UTF-8
+          KITEFFMPEG_EXPECT_NO_GPU: "1"
         run: |
+          scripts/check-runtime-loaded-libraries.sh linux-arm64-jni/libkitecodec_jni.so
           export JAVA_TOOL_OPTIONS="-Dkiteffmpeg.jni.path=${PWD}/linux-arm64-jni/libkitecodec_jni.so"
           ./kotlin test -m kiteffmpeg -p jvm
       - name: Upload build reports

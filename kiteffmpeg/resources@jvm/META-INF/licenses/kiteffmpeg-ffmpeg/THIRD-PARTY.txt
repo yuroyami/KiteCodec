@@ -43,3 +43,11 @@ The Windows JNI library (kiteffmpeg-native/windows-x64/kitecodec_jni.dll) also b
     sysroot that Kotlin/Native ships, which FFmpeg's subtitle charset conversion calls.
     Source: https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.16.tar.gz
   zlib, the zlib licence, from the same sysroot's libz.a. https://zlib.net
+
+The Linux JNI libraries (kiteffmpeg-native/linux-x64 and linux-arm64) also compile:
+  nv-codec-headers 13.1.15.0, MIT, https://github.com/FFmpeg/nv-codec-headers, for NVDEC.
+    Its notice is in COPYING.nv-codec-headers beside this file. No NVIDIA library is bundled:
+    FFmpeg opens libcuda and libnvcuvid at run time.
+  the libva 2.24.1 headers, MIT, https://github.com/intel/libva, for VA-API. Its notice is in
+    COPYING.libva beside this file. libva is not bundled: KiteFFmpeg's loader opens libva.so.2
+    and libva-drm.so.2 at run time.

@@ -781,6 +781,12 @@ The low-level decoder API also takes an exact FFmpeg decoder name. On Android,
 decoder for H.264. It checks that the named decoder matches the stream before it opens.
 KiteFFmpeg does not call Android's codec API directly.
 
+The low-level decoder API also attaches a hardware device: `source.openDecoder(stream, hardware =
+HardwareAccel.Vaapi)`. On Linux, `HardwareAccel.Cuda` attaches NVIDIA's decoder (NVDEC) and
+`HardwareAccel.Vaapi` attaches VA-API, the decoder of Intel and AMD graphics. Both are built, not
+run. A machine without the driver, or a build without the device, fails typed at open, and the
+decoded frames stay in GPU memory until `downloadFromHardware()` copies them.
+
 ## Next
 
 - [Filtering](filtering.md): run any FFmpeg filter chain over the frames you decode.

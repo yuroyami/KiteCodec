@@ -158,6 +158,21 @@ JNIEXPORT jint JNICALL kj_codecctx_use_d3d11va(JNIEnv *env, jclass cls, jlong to
     return (jint)ffkmp_codecctx_use_d3d11va(ctx);
 }
 
+/* Attaches the device type that FFmpeg names type: cuda or vaapi on Linux (#217). */
+JNIEXPORT jint JNICALL kj_codecctx_use_hw_device(JNIEnv *env, jclass cls, jlong token, jstring type)
+{
+    kc_codec_ctx *ctx = (kc_codec_ctx *)kj_handle_get(env, token, KJ_KIND_CODEC_CTX);
+    char *name;
+    int rc;
+    (void)cls;
+    if (ctx == NULL) return -1;
+    name = kj_string_dup(env, type);
+    if (name == NULL) { kj_throw_handle(env, "use_hw_device refused: NULL device type"); return -1; }
+    rc = ffkmp_codecctx_use_hw_device(ctx, name);
+    free(name);
+    return (jint)rc;
+}
+
 /* Makes the unopened VideoToolbox encoder take hardware frames (#273). */
 JNIEXPORT jint JNICALL kj_codecctx_use_videotoolbox_frames(JNIEnv *env, jclass cls, jlong token, jint sw_format)
 {

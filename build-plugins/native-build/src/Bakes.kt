@@ -40,19 +40,34 @@ object Bakes {
             sourceCommit.set(BuildFFmpegTask.DEFAULT_SOURCE_COMMIT)
             sourcePatches.from(patches(repoRoot, "ffmpeg"))
             compatHeaders.from(compatHeaders(repoRoot, target))
+            if (NvCodecHeaders.usedBy(target) && target != TargetTriple.MingwX64) {
+                nvCodecHeaders.set(repoRoot.resolve("vendor/nv-codec-headers/${NvCodecHeaders.SOURCE.fileName}"))
+            }
+            if (VaapiShim.usedBy(target)) {
+                libvaHeaders.set(repoRoot.resolve("vendor/libva/${LibvaHeaders.SOURCE.fileName}"))
+                vaapiShimSource.set(repoRoot.resolve(VaapiShim.SOURCE_PATH))
+            }
             requireSelfContained.set(selfContained)
             sourceDir.set(repoRoot.resolve("vendor/ffmpeg"))
             outputDir.set(repoRoot.resolve("native-libs/${FFmpegLicense.LGPL.dirName}/${target.dirName}"))
         }
 
     /** The files whose contents the bake record of [task] holds: the patches and the compat headers. */
-    fun ffmpegStampFiles(task: BuildFFmpegTask): Collection<File> = task.sourcePatches.files + task.compatHeaders.files
+    fun ffmpegStampFiles(task: BuildFFmpegTask): Collection<File> =
+        task.sourcePatches.files + task.compatHeaders.files + listOfNotNull(task.vaapiShimSource.orNull?.asFile)
 
     /** The headers that go ahead of the sysroot's for [target]: the dxva.h shim on Windows (#213). */
     private fun compatHeaders(repoRoot: File, target: TargetTriple): List<File> = when (target) {
         TargetTriple.MingwX64 -> listOf(repoRoot.resolve("native/compat/mingw/dxva.h"))
         else -> emptyList()
     }
+
+    /** The pins of the hardware headers that the tree of [target] compiles against. */
+    fun hardwareStampValues(target: TargetTriple): List<String> =
+        (if (NvCodecHeaders.usedBy(target) && target != TargetTriple.MingwX64) listOf(NvCodecHeaders.SOURCE) else emptyList())
+            .plus(if (VaapiShim.usedBy(target)) listOf(LibvaHeaders.SOURCE) else emptyList())
+            .map { "${it.name}=${it.version}@${it.sha256}" }
+            .let { pins -> if (pins.isEmpty()) pins else pins + NvCodecHeaders.NOTICE_RULE }
 
     /** The Kotlin/Native version whose konan sysroots the Linux and Windows bakes compile against. */
     const val KOTLIN_VERSION: String = "2.5.0"
@@ -79,7 +94,7 @@ object Bakes {
             "dav1d=${BuildDav1dTask.DEFAULT_SOURCE_REF}@${BuildDav1dTask.DEFAULT_SOURCE_COMMIT}",
             "opus=${BuildOpusTask.SOURCE.version}@${BuildOpusTask.SOURCE.sha256}",
             "lame=${BuildLameTask.SOURCE.version}@${BuildLameTask.SOURCE.sha256}",
-        ) + desktopBundled(target)
+        ) + desktopBundled(target) + hardwareStampValues(target)
         val inputs = BakeStamp.inputs(
             task.name,
             listOf(target.dirName, task.sourceRef.get(), task.sourceCommit.get(), "selfContained=$selfContained") +

@@ -92,6 +92,42 @@ KC_API int ffkmp_codecctx_use_d3d11va(AVCodecContext *c) {
     return ffkmp_attach_device_(c, AV_HWDEVICE_TYPE_D3D11VA, ffkmp_pick_d3d11_format_);
 }
 
+/* The Linux device types (#217): NVDEC through CUDA, and VA-API. Their frames come in
+   AV_PIX_FMT_CUDA and AV_PIX_FMT_VAAPI. */
+static enum AVPixelFormat ffkmp_pick_cuda_format_(
+        AVCodecContext *ctx, const enum AVPixelFormat *formats) {
+    return ffkmp_pick_format_(ctx, formats, AV_PIX_FMT_CUDA);
+}
+
+static enum AVPixelFormat ffkmp_pick_vaapi_format_(
+        AVCodecContext *ctx, const enum AVPixelFormat *formats) {
+    return ffkmp_pick_format_(ctx, formats, AV_PIX_FMT_VAAPI);
+}
+
+/* Attaches the device type FFmpeg names [type] ("cuda", "vaapi", "videotoolbox" or "d3d11va")
+   in the same pre-open window. A NULL or unknown name answers AVERROR(EINVAL), a build without
+   the type AVERROR(ENOSYS), and a machine without the device or its driver the device error. */
+KC_API int ffkmp_codecctx_use_hw_device(AVCodecContext *c, const char *type) {
+    static const struct {
+        enum AVHWDeviceType type;
+        enum AVPixelFormat (*pick)(AVCodecContext *, const enum AVPixelFormat *);
+    } devices[] = {
+        { AV_HWDEVICE_TYPE_CUDA, ffkmp_pick_cuda_format_ },
+        { AV_HWDEVICE_TYPE_VAAPI, ffkmp_pick_vaapi_format_ },
+        { AV_HWDEVICE_TYPE_VIDEOTOOLBOX, ffkmp_pick_videotoolbox_format_ },
+        { AV_HWDEVICE_TYPE_D3D11VA, ffkmp_pick_d3d11_format_ },
+    };
+    enum AVHWDeviceType wanted;
+    size_t i;
+    if (!KC_GATE_OPEN()) return AVERROR_EXTERNAL;
+    if (!c || !type) return AVERROR(EINVAL);
+    wanted = av_hwdevice_find_type_by_name(type);
+    for (i = 0; i < sizeof(devices) / sizeof(devices[0]); i++) {
+        if (devices[i].type == wanted) return ffkmp_attach_device_(c, wanted, devices[i].pick);
+    }
+    return AVERROR(EINVAL);
+}
+
 /* The software download a fallback path pays for. Copies a hardware frame's pixels into
    dst, which must be a blank allocated frame, and carries the presentation properties (pts,
    colour, rotation side data) with them, because a downloaded frame that forgot its timestamp

@@ -68,6 +68,7 @@ internal fun unattachableHardware(hardware: HardwareAccel): FFmpegException = FF
     FFmpegError.Unsupported(
         FFmpegError.AVERROR_PATCHWELCOME,
         "KiteFFmpeg cannot attach the hardware device type '${hardware.name}'. " +
-            "It attaches ${HardwareAccel.VideoToolbox.name} and ${HardwareAccel.D3d11va.name}.",
+            "It attaches ${HardwareAccel.VideoToolbox.name}, ${HardwareAccel.D3d11va.name}, " +
+            "${HardwareAccel.Cuda.name} and ${HardwareAccel.Vaapi.name}.",
     ),
 )

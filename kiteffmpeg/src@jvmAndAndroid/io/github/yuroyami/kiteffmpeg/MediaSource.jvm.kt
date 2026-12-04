@@ -672,15 +672,16 @@ private class DecoderState(val stream: StreamInfo, var context: Long, private va
          * An AV1 stream takes the AV1 route, which falls back when no hardware picture comes (#288).
          */
         fun open(format: Long, stream: StreamInfo, hardware: Boolean = false): DecoderState {
-            val route = if (hardware && stream.type == MediaType.Video) platformVideoRoute(stream) else null
-            if (route != null) {
-                try {
-                    return withLoggedReason { openLogged(format, stream, route) }
-                } catch (refused: FFmpegException) {
-                    warnHardwareFallback(stream, refused)
-                }
-            }
-            return withLoggedReason { openLogged(format, stream, null) }
+            val routes = if (hardware && stream.type == MediaType.Video) platformVideoRoutes(stream) else emptyList()
+            return openFirstHardware(
+                routes,
+                open = { route -> withLoggedReason { openLogged(format, stream, route) } },
+                refused = { route, refusal ->
+                    val next = routes.getOrNull(routes.indexOf(route) + 1) as? HardwareVideoRoute.Accel
+                    warnHardwareFallback(stream, refusal, next?.accel)
+                },
+                software = { withLoggedReason { openLogged(format, stream, null) } },
+            )
         }
 
         private fun openLogged(format: Long, stream: StreamInfo, route: HardwareVideoRoute?): DecoderState {
@@ -1005,16 +1006,18 @@ private fun readMetadata(dictionary: Long): Map<String, String> {
 }
 
 /**
- * The hardware decoder [VideoDecoding.Hardware] tries for [stream] on the system this JVM runs on:
- * MediaCodec on Android, VideoToolbox on macOS and Direct3D 11 on Windows. Linux has none. A source
- * of more than 8 bits decodes in software on Android (#274).
+ * The hardware decoders [VideoDecoding.Hardware] tries for [stream], first to last, on the system
+ * this JVM runs on: MediaCodec on Android, VideoToolbox on macOS, Direct3D 11 on Windows, and NVDEC
+ * then VA-API on Linux (#217). A source of more than 8 bits decodes in software on Android (#274).
  */
-private fun platformVideoRoute(stream: StreamInfo): HardwareVideoRoute? {
-    if (JniLibrary.isAndroid) return mediaCodecDecoderForTranscode(stream)?.let(HardwareVideoRoute::Named)
+private fun platformVideoRoutes(stream: StreamInfo): List<HardwareVideoRoute> {
+    if (JniLibrary.isAndroid) return listOfNotNull(mediaCodecDecoderForTranscode(stream)?.let(HardwareVideoRoute::Named))
     val name = System.getProperty("os.name").orEmpty().lowercase()
-    return when {
-        "mac" in name || "darwin" in name -> HardwareVideoRoute.Accel(HardwareAccel.VideoToolbox)
-        "win" in name -> HardwareVideoRoute.Accel(HardwareAccel.D3d11va)
-        else -> null
+    val host = when {
+        "mac" in name || "darwin" in name -> HardwareHost.Apple
+        "win" in name -> HardwareHost.Windows
+        "linux" in name -> HardwareHost.Linux
+        else -> HardwareHost.Other
     }
+    return hardwareDecodeOrder(host).map(HardwareVideoRoute::Accel)
 }

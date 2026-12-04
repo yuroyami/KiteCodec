@@ -17,6 +17,7 @@ import ffmpeg.ffkmp_codecctx_send_packet
 import ffmpeg.ffkmp_codecctx_set_low_delay
 import ffmpeg.ffkmp_codecctx_set_opt
 import ffmpeg.ffkmp_codecctx_use_d3d11va
+import ffmpeg.ffkmp_codecctx_use_hw_device
 import ffmpeg.ffkmp_codecctx_use_videotoolbox
 import ffmpeg.ffkmp_codecctx_set_threads
 import ffmpeg.ffkmp_codec_id
@@ -672,6 +673,8 @@ internal fun attachHardware(codecCtx: CPointer<kc_codec_ctx>, hardware: Hardware
     when (hardware) {
         HardwareAccel.VideoToolbox -> check0(ffkmp_codecctx_use_videotoolbox(codecCtx), "videotoolbox device attach")
         HardwareAccel.D3d11va -> check0(ffkmp_codecctx_use_d3d11va(codecCtx), "d3d11va device attach")
+        HardwareAccel.Cuda, HardwareAccel.Vaapi ->
+            check0(ffkmp_codecctx_use_hw_device(codecCtx, hardware.name), "${hardware.name} device attach")
         else -> throw unattachableHardware(hardware)
     }
 }

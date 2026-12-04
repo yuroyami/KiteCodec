@@ -54,10 +54,10 @@ object VendoredTarball {
         }
     }
 
-    /** Unpacks [file] into [into] without the release's top folder. */
+    /** Unpacks [file], gzip or bzip2, into [into] without the release's top folder. */
     fun extract(file: File, into: File) {
         into.mkdirs()
-        val process = ProcessBuilder("tar", "-xzf", file.absolutePath, "-C", into.absolutePath, "--strip-components=1")
+        val process = ProcessBuilder("tar", if (file.name.endsWith(".bz2")) "-xjf" else "-xzf", file.absolutePath, "-C", into.absolutePath, "--strip-components=1")
             .redirectErrorStream(true)
             .start()
         val output = process.inputStream.readBytes().toString(Charsets.UTF_8)

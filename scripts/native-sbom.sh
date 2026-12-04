@@ -6,7 +6,8 @@
 # Every published artifact that runs native code embeds FFmpeg, the dav1d AV1 decoder, the libopus
 # encoder and the LAME MP3 encoder, linked statically: the per-target klibs, the native library in
 # the JVM jar and the JNI libraries in the Android AAR. The desktop ones (macOS, Linux and Windows)
-# also embed the libvpx VP9 encoder. All of them come from the prebuilt
+# also embed the libvpx VP9 encoder. The Linux ones compile NVDEC and VAAPI against the
+# nv-codec-headers and libva headers, and embed KiteFFmpeg's libva loader. All of them come from the prebuilt
 # archives on this repository's FFmpeg release, one archive for each target. For each archive the document
 # records its download location and its SHA-256 digest. For each library it records the version,
 # the source (a repository and tag, or a release tarball and its digest) and the licence. For FFmpeg it also records each patch that the archives say was applied. For each
@@ -32,6 +33,9 @@
 #   - a libopus or LAME release that is not the tarball BuildOpusTask or BuildLameTask pins,
 #   - a desktop archive whose libvpx is not the tarball BuildVpxTask pins, and an archive of
 #     another target that holds libvpx,
+#   - a Linux archive whose nv-codec-headers or libva headers are not the tarballs that
+#     NvCodecHeaders or LibvaHeaders pins, or that holds no libva loader, and an archive of another
+#     target that holds the loader,
 #   - archives that disagree on the FFmpeg commit, the dav1d, libopus or LAME version or the patches,
 #   - a patch that native/patches/ffmpeg does not hold at the same digest, because NOTICE promises
 #     every patch in this repository,
@@ -95,6 +99,8 @@ pinned_tarball() {
 read -r opus_version opus_url opus_sha <<<"$(pinned_tarball BuildOpusTask)"
 read -r lame_version lame_url lame_sha <<<"$(pinned_tarball BuildLameTask)"
 read -r vpx_version vpx_url vpx_sha <<<"$(pinned_tarball BuildVpxTask)"
+read -r nv_version nv_url nv_sha <<<"$(pinned_tarball NvCodecHeaders)"
+read -r libva_version libva_url libva_sha <<<"$(pinned_tarball LibvaHeaders)"
 # The dirName of each TargetTriple entry, for example MacosArm64("macos-arm64", "MacosArm64").
 triples=$(awk '/^enum class TargetTriple/ { inside = 1; next }
     inside && /^    ;/ { exit }
@@ -226,14 +232,35 @@ for triple in $triples; do
             fi
             ;;
     esac
+    # The Linux hardware decoders (#217): the archives that ExternalLibraries.EXPECTED gives vaapi.
+    nv=""
+    libva=""
+    case " $hardware " in
+        *" vaapi "*)
+            nv=$(field "nv-codec-headers" <<<"$info")
+            [ "$nv" = "$nv_version (${nv_url##*/}, SHA-256 $nv_sha)" ] ||
+                refuse "$asset names nv-codec-headers '${nv:-nothing}', but NvCodecHeaders pins $nv_version at $nv_sha"
+            libva=$(field "libva headers" <<<"$info")
+            [ "$libva" = "$libva_version (${libva_url##*/}, SHA-256 $libva_sha)" ] ||
+                refuse "$asset names libva headers '${libva:-nothing}', but LibvaHeaders pins $libva_version at $libva_sha"
+            # A listing in a variable: grep -q on a pipe can end unzip with SIGPIPE, which pipefail reports.
+            grep -qx 'lib/libkiteffmpeg_va\.a' <<<"$(unzip -Z1 "$archives/$asset")" ||
+                refuse "$asset holds no lib/libkiteffmpeg_va.a"
+            ;;
+        *)
+            if grep -qx 'lib/libkiteffmpeg_va\.a' <<<"$(unzip -Z1 "$archives/$asset")"; then
+                refuse "$asset holds the libva loader, which only the Linux archives carry"
+            fi
+            ;;
+    esac
     rm -rf "${work:?}/$triple"
 
     jq -cn --arg asset "$asset" --arg triple "$triple" --arg url "$url" --arg digest "$digest" \
         --arg commit "$commit" --arg dav1d "$dav1d" --arg patches "$patches" \
-        --arg opus "$opus" --arg lame "$lame" --arg vpx "$vpx" \
+        --arg opus "$opus" --arg lame "$lame" --arg vpx "$vpx" --arg nv "$nv" --arg libva "$libva" \
         --arg libraries "$libraries" --arg hardware "$hardware" \
         '{asset: $asset, triple: $triple, url: $url, digest: $digest, libraries: $libraries, hardware: $hardware,
-          desktop: ($vpx != ""), video: {vpx: $vpx},
+          desktop: ($vpx != ""), linux: ($libva != ""), video: {vpx: $vpx}, headers: {nv: $nv, libva: $libva},
           built: {commit: $commit, dav1d: $dav1d, opus: $opus, lame: $lame, patches: $patches}}' >> "$records"
 done
 
@@ -245,6 +272,11 @@ fi
 if [ "$(jq -c 'select(.desktop) | .video' "$records" | sort -u | wc -l | tr -d ' ')" != 1 ]; then
     echo "native-sbom.sh: the desktop archives disagree on libvpx, or none carries it:" >&2
     jq -r 'select(.desktop) | "  \(.triple): \(.video)"' "$records" >&2
+    exit 1
+fi
+if [ "$(jq -c 'select(.linux) | .headers' "$records" | sort -u | wc -l | tr -d ' ')" != 1 ]; then
+    echo "native-sbom.sh: the Linux archives disagree on the hardware headers, or none carries them:" >&2
+    jq -r 'select(.linux) | "  \(.triple): \(.headers)"' "$records" >&2
     exit 1
 fi
 commit=$(head -1 "$records" | jq -r '.built.commit')
@@ -301,6 +333,8 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
     --arg opus_version "$opus_version" --arg opus_url "$opus_url" --arg opus_sha "$opus_sha" \
     --arg lame_version "$lame_version" --arg lame_url "$lame_url" --arg lame_sha "$lame_sha" \
     --arg vpx_version "$vpx_version" --arg vpx_url "$vpx_url" --arg vpx_sha "$vpx_sha" \
+    --arg nv_version "$nv_version" --arg nv_url "$nv_url" --arg nv_sha "$nv_sha" \
+    --arg libva_version "$libva_version" --arg libva_url "$libva_url" --arg libva_sha "$libva_sha" \
     --arg namespace "${namespace_id:-$(date -u +%Y%m%d%H%M%S)}" \
     --arg created "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
     def plain: sub("^n"; "");
@@ -329,7 +363,15 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
         {id: "libvpx", name: "libvpx", version: $vpx_version, download: $vpx_url, sha256: $vpx_sha, desktopOnly: true,
          homepage: "https://www.webmproject.org",
          licence: "BSD-3-Clause", cpe: "cpe:2.3:a:webmproject:libvpx:\($vpx_version):*:*:*:*:*:*:*",
-         sourceInfo: "Built unchanged from the release tarball \($vpx_url) (SHA-256 \($vpx_sha)), with the VP9 encoder only: no VP8 and no decoder. Only the desktop archives carry it."}
+         sourceInfo: "Built unchanged from the release tarball \($vpx_url) (SHA-256 \($vpx_sha)), with the VP9 encoder only: no VP8 and no decoder. Only the desktop archives carry it."},
+        {id: "nv-codec-headers", name: "nv-codec-headers", version: $nv_version, download: $nv_url, sha256: $nv_sha, linuxOnly: true,
+         homepage: "https://github.com/FFmpeg/nv-codec-headers",
+         licence: "MIT", cpe: "cpe:2.3:a:ffmpeg:nv-codec-headers:\($nv_version):*:*:*:*:*:*:*",
+         sourceInfo: "Headers only, unchanged from the release tarball \($nv_url) (SHA-256 \($nv_sha)). FFmpeg compiles NVDEC against them and opens the NVIDIA libraries at run time. Only the Linux archives carry code from them."},
+        {id: "libva", name: "libva headers", version: $libva_version, download: $libva_url, sha256: $libva_sha, linuxOnly: true,
+         homepage: "https://github.com/intel/libva",
+         licence: "MIT", cpe: "cpe:2.3:a:intel:libva:\($libva_version):*:*:*:*:*:*:*",
+         sourceInfo: "Headers only, unchanged from the release tarball \($libva_url) (SHA-256 \($libva_sha)). FFmpeg and the libva loader of native/vaapi-shim compile against them. The loader opens libva.so.2 at run time. Only the Linux archives carry code from them."}
     ];
     {
         spdxVersion: "SPDX-2.3",
@@ -376,7 +418,7 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
                 licenseConcluded: "NOASSERTION",
                 copyrightText: "NOASSERTION",
                 filesAnalyzed: false,
-                comment: "Static FFmpeg, dav1d, libopus and LAME libraries\(if .desktop then ", and libvpx," else "" end) for \(.triple), built by the release-binaries workflow of this repository. Its BUILD-INFO.txt names the FFmpeg commit, the configure line and the releases of the bundled libraries. Its FFmpeg configure enabled these libraries outside FFmpeg: \(.libraries); for hardware acceleration: \(.hardware). Apart from the bundled ones, they come from the platform and are not in the archive."
+                comment: "Static FFmpeg, dav1d, libopus and LAME libraries\(if .desktop then ", and libvpx," else "" end)\(if .linux then " with the libva loader," else "" end) for \(.triple), built by the release-binaries workflow of this repository. Its BUILD-INFO.txt names the FFmpeg commit, the configure line and the releases of the bundled libraries. Its FFmpeg configure enabled these libraries outside FFmpeg: \(.libraries); for hardware acceleration: \(.hardware). Apart from the bundled ones, they come from the platform and are not in the archive."
             }]
             + [$web[] | {
                 SPDXID: "SPDXRef-\(.id)",
@@ -406,7 +448,7 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
               relatedSpdxElement: "SPDXRef-kiteffmpeg"}]
             + [libraries[] | {spdxElementId: "SPDXRef-kiteffmpeg",
                 relationshipType: "STATIC_LINK", relatedSpdxElement: "SPDXRef-\(.id)"}]
-            + [$archives[] as $archive | libraries[] | select(($archive.desktop) or (.desktopOnly | not)) |
+            + [$archives[] as $archive | libraries[] | select((($archive.desktop) or (.desktopOnly | not)) and (($archive.linux) or (.linuxOnly | not))) |
                 {spdxElementId: "SPDXRef-archive-\($archive.triple)",
                 relationshipType: "CONTAINS", relatedSpdxElement: "SPDXRef-\(.id)"}]
             + [$archives[] | {spdxElementId: "SPDXRef-archive-\(.triple)",

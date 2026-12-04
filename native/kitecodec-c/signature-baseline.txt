@@ -1,6 +1,6 @@
 # The normalized public C declaration baseline of KiteFFmpeg.
 #
-# abi-version 6.5
+# abi-version 6.6
 #
 # Exact scope: 293 helper KC_API prototypes, eleven opaque handle typedefs, seven
 # ABI KC_API prototypes, three ABI enum definitions and the full kc_ffmpeg_report
@@ -61,6 +61,7 @@ KC_API int ffkmp_codecctx_set_color(kc_codec_ctx *c, int primaries, int transfer
 KC_API int ffkmp_codecctx_set_opt(kc_codec_ctx *c, const char *key, const char *value);
 KC_API int ffkmp_codecctx_set_sample_aspect_ratio(kc_codec_ctx *c, int num, int den);
 KC_API int ffkmp_codecctx_use_d3d11va(kc_codec_ctx *c);
+KC_API int ffkmp_codecctx_use_hw_device(kc_codec_ctx *c, const char *type);
 KC_API int ffkmp_codecctx_use_videotoolbox(kc_codec_ctx *c);
 KC_API int ffkmp_codecctx_use_videotoolbox_frames(kc_codec_ctx *c, int sw_pix_fmt);
 KC_API int ffkmp_codecctx_width(kc_codec_ctx *c);

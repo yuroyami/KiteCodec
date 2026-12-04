@@ -1419,6 +1419,10 @@ KC_API int ffkmp_codecctx_use_videotoolbox(kc_codec_ctx *c);
  * preferring the hardware frame format the d3d11va2 hwaccels produce. Every build but Windows
  * answers AVERROR(ENOSYS). */
 KC_API int ffkmp_codecctx_use_d3d11va(kc_codec_ctx *c);
+/* ffkmp_codecctx_use_hw_device attaches the device type that FFmpeg names type, the same way:
+ * "cuda" (NVDEC) and "vaapi" on Linux (#217), or "videotoolbox" and "d3d11va". A NULL or unknown
+ * name answers AVERROR(EINVAL), and a build without the type AVERROR(ENOSYS). */
+KC_API int ffkmp_codecctx_use_hw_device(kc_codec_ctx *c, const char *type);
 KC_API int ffkmp_frame_hw_download(kc_frame *src, kc_frame *dst);
 
 /* Frames that stay on the device, VideoToolbox only (#273).

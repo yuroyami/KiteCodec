@@ -219,6 +219,7 @@ internal object Internals {
     private external fun nativeCodecCtxSetOpt(context: Long, key: String, value: String?): Int
     private external fun nativeCodecCtxUseVideoToolbox(context: Long): Int
     private external fun nativeCodecCtxUseD3d11va(context: Long): Int
+    private external fun nativeCodecCtxUseHwDevice(context: Long, type: String): Int
     private external fun nativeCodecCtxUseVideoToolboxFrames(context: Long, swFormat: Int): Int
     private external fun nativeCodecCtxAddFallback(context: Long, fallback: Long): Int
     private external fun nativeCodecCtxRouteState(context: Long): Int
@@ -641,6 +642,7 @@ internal object Internals {
     internal fun codecCtxSetOpt(context: Long, key: String, value: String?) = checked { nativeCodecCtxSetOpt(context, key, value) }
     internal fun codecCtxUseVideoToolbox(context: Long) = checked { nativeCodecCtxUseVideoToolbox(context) }
     internal fun codecCtxUseD3d11va(context: Long) = checked { nativeCodecCtxUseD3d11va(context) }
+    internal fun codecCtxUseHwDevice(context: Long, type: String) = checked { nativeCodecCtxUseHwDevice(context, type) }
     internal fun codecCtxUseVideoToolboxFrames(context: Long, swFormat: Int) = checked { nativeCodecCtxUseVideoToolboxFrames(context, swFormat) }
     internal fun codecCtxAddFallback(context: Long, fallback: Long) = checked { nativeCodecCtxAddFallback(context, fallback) }
     internal fun codecCtxRouteState(context: Long) = checked { nativeCodecCtxRouteState(context) }

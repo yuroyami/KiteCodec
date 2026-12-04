@@ -6,7 +6,8 @@
 # dav1d is MANDATORY (2026-08-22), and libopus and LAME since #220: there is no flavour axis;
 # every zip carries lib/libdav1d.a, lib/libopus.a and lib/libmp3lame.a, and the packaging refuses
 # a tree without one of them. The five desktop trees (macos-*, linux-*, mingw-x64) also carry
-# lib/libvpx.a since #219, and only those trees may carry it.
+# lib/libvpx.a since #219, and only those trees may carry it. The two Linux trees also carry
+# lib/libkiteffmpeg_va.a since #217, the loader that opens libva at run time.
 #
 # Zips the {include,lib} tree at native-libs/<license>/<triple> (NOT the parent dir, so the archive
 # root is {include,lib}, which is the layout the build reads from native-libs/<license>/<triple>) into
@@ -24,6 +25,8 @@
 #     release tarballs it built,
 #   - on the desktop trees, COPYING.libvpx and PATENTS.libvpx (libvpx: BSD-3-Clause and its
 #     patent grant), copied the same way,
+#   - on the Linux trees, COPYING.nv-codec-headers and COPYING.libva, the MIT notices of the
+#     headers that FFmpeg's NVDEC and VAAPI code compiles against (#217), copied the same way,
 #   - a generated BUILD-INFO.txt (tag, commit, configure line, the libraries outside FFmpeg
 #     that configure enabled, build date, target, license profile, source-code URL).
 # The FFmpeg source tree defaults to vendor/ffmpeg, where the release workflow clones it.
@@ -117,6 +120,15 @@ esac
 if [ "${desktop}" = 1 ]; then
   vpx_release="$(bundled_release vpx)"
 fi
+# The Linux trees compile NVDEC and VAAPI against pinned headers (#217).
+case "${triple}" in
+  linux-*) linux=1 ;;
+  *) linux=0 ;;
+esac
+if [ "${linux}" = 1 ]; then
+  nv_release="$(bundled_release nv-codec-headers)"
+  libva_release="$(bundled_release libva)"
+fi
 
 # --- stage the license texts + build info ---------------------------------------------------
 if [ ! -d "${ffmpeg_src}" ]; then
@@ -148,6 +160,9 @@ bundled_legal=(COPYING.opus COPYING.lame)
 if [ "${desktop}" = 1 ]; then
   bundled_legal+=(COPYING.libvpx PATENTS.libvpx)
 fi
+if [ "${linux}" = 1 ]; then
+  bundled_legal+=(COPYING.nv-codec-headers COPYING.libva)
+fi
 for bundled in "${bundled_legal[@]}"; do
   if [ ! -f "${src}/lib/kiteffmpeg/${bundled}" ]; then
     echo "::error::${src}/lib/kiteffmpeg/${bundled} missing, cannot ship a compliant zip (bake the tree again)" >&2
@@ -176,6 +191,10 @@ libopus:          ${opus_release%@*} (opus-${opus_release%@*}.tar.gz, SHA-256 ${
 LAME:             ${lame_release%@*} (lame-${lame_release%@*}.tar.gz, SHA-256 ${lame_release#*@})
 $(if [ "${desktop}" = 1 ]; then
   echo "libvpx:           ${vpx_release%@*} (libvpx-${vpx_release%@*}.tar.gz, SHA-256 ${vpx_release#*@})"
+fi)
+$(if [ "${linux}" = 1 ]; then
+  echo "nv-codec-headers: ${nv_release%@*} (nv-codec-headers-${nv_release%@*}.tar.gz, SHA-256 ${nv_release#*@})"
+  echo "libva headers:    ${libva_release%@*} (libva-${libva_release%@*}.tar.bz2, SHA-256 ${libva_release#*@})"
 fi)
 
 FFmpeg is licensed under the LGPL v2.1 or later; builds with --enable-gpl are covered by the
@@ -207,6 +226,16 @@ unchanged from the release tarball named above, with the VP9 encoder only.
 EOF
 fi
 
+if [ "${linux}" = 1 ]; then
+  cat >> "${stage}/BUILD-INFO.txt" <<EOF
+
+NVDEC and VAAPI compile against the nv-codec-headers and libva headers named above, both MIT
+(COPYING.nv-codec-headers and COPYING.libva). No NVIDIA library and no libva is linked.
+FFmpeg opens libcuda and libnvcuvid at run time, and lib/libkiteffmpeg_va.a opens libva.so.2 and
+libva-drm.so.2 at run time. Its source is native/vaapi-shim of the KiteFFmpeg repository.
+EOF
+fi
+
 # --- self-containment check -----------------------------------------------------------------
 # Every profile is PORTABLE and dav1d is MANDATORY: the one third-party archive, the cross-built
 # libdav1d.a, is copied into the tree's lib/ by BuildFFmpegTask itself. A zip without it would
@@ -215,6 +244,16 @@ fi
 for archive in libdav1d libopus libmp3lame; do
   if [ ! -f "${src}/lib/${archive}.a" ]; then
     echo "::error::${src}/lib/${archive}.a is missing; it is mandatory in every tree (bake the tree again)" >&2
+    exit 1
+  fi
+done
+for archive in libkiteffmpeg_va; do
+  if [ "${linux}" = 1 ] && [ ! -f "${src}/lib/${archive}.a" ]; then
+    echo "::error::${src}/lib/${archive}.a is missing; every Linux tree carries it (bake the tree again)" >&2
+    exit 1
+  fi
+  if [ "${linux}" = 0 ] && [ -f "${src}/lib/${archive}.a" ]; then
+    echo "::error::${src}/lib/${archive}.a is in a ${triple} tree; only the Linux trees carry it" >&2
     exit 1
   fi
 done

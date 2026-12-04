@@ -3,19 +3,22 @@
  * Sixteen helpers each have one leading refusal, because each used to let a required NULL
  * pointer reach FFmpeg or an immediate dereference. Each invalid call runs in a child so
  * the unguarded reproduction records its signal without killing the driver. Pass one row id as
- * argv[1] to reproduce a single vector; the gate invokes the binary without an id and runs all
- * thirty-four cases.
+ * argv[1] to reproduce a single vector; the gate invokes the binary without an id and runs every
+ * case.
  *
- * The final nine cases are load-bearing controls. Six prevent the new refusals from
+ * The final ten cases are load-bearing controls. Six prevent the new refusals from
  * rejecting positions whose existing contracts deliberately use NULL: the default audio filter,
  * graph EOF, mux flush, output-format inference, a context-retained codec and pathless output
  * allocation with an explicit format; the seventh pins selected-codec identity and its NULL rule,
- * and the last two pin the VideoToolbox and D3D11VA device attaches.
+ * and the last three pin the VideoToolbox, D3D11VA and by-name device attaches.
  */
 
 #include "harness.h"
 #include "kitecodec_helpers.h"
 #include "kitecodec_handles.h"
+
+#include <libavutil/error.h>
+#include <libavutil/hwcontext.h>
 
 #include <errno.h>
 #include <signal.h>
@@ -275,6 +278,24 @@ static int invalid_codecctx_use_videotoolbox(void)
 static int invalid_codecctx_use_d3d11va(void)
 {
     return ffkmp_codecctx_use_d3d11va(NULL);
+}
+
+static int invalid_codecctx_use_hw_device(void)
+{
+    return ffkmp_codecctx_use_hw_device(NULL, "cuda");
+}
+
+static int invalid_codecctx_use_hw_device_type(void)
+{
+    /* A NULL or unknown device type is the caller's error, not a missing capability. */
+    const kc_codec *codec = ffkmp_find_decoder_by_name("h264");
+    kc_codec_ctx *context = codec ? ffkmp_codecctx_alloc(codec) : NULL;
+    int null_type, unknown;
+    if (!context) return 0;
+    null_type = ffkmp_codecctx_use_hw_device(context, NULL);
+    unknown = ffkmp_codecctx_use_hw_device(context, "no-such-device");
+    ffkmp_codecctx_free(context);
+    return null_type == AVERROR(EINVAL) ? unknown : 0;
 }
 
 static int invalid_frame_hw_download(void)
@@ -586,6 +607,8 @@ static const invalid_case invalid_cases[] = {
     { "invalid_fmt_read_frame", "ffkmp_fmt_read_frame refuses NULL arguments", invalid_fmt_read_frame },
     { "invalid_codecctx_use_videotoolbox", "ffkmp_codecctx_use_videotoolbox refuses a NULL context", invalid_codecctx_use_videotoolbox },
     { "invalid_codecctx_use_d3d11va", "ffkmp_codecctx_use_d3d11va refuses a NULL context", invalid_codecctx_use_d3d11va },
+    { "invalid_codecctx_use_hw_device", "ffkmp_codecctx_use_hw_device refuses a NULL context", invalid_codecctx_use_hw_device },
+    { "invalid_codecctx_use_hw_device_type", "ffkmp_codecctx_use_hw_device refuses a NULL or unknown device type", invalid_codecctx_use_hw_device_type },
     { "invalid_frame_hw_download", "ffkmp_frame_hw_download refuses NULL frames", invalid_frame_hw_download },
     { "invalid_frame_hw_download_software_src", "ffkmp_frame_hw_download refuses a software source", invalid_frame_hw_download_software_src },
     { "invalid_fmt_alloc_output2", "ffkmp_fmt_alloc_output2 refuses a NULL output", invalid_fmt_alloc_output2 },
@@ -643,6 +666,38 @@ static void control_codecctx_use_d3d11va(void)
     kc_detail("rc=%d", rc);
 }
 
+/* Whether the FFmpeg these suites link carries the device type [name]. */
+static int device_type_built(const char *name)
+{
+    enum AVHWDeviceType wanted = av_hwdevice_find_type_by_name(name), built = AV_HWDEVICE_TYPE_NONE;
+    while ((built = av_hwdevice_iterate_types(built)) != AV_HWDEVICE_TYPE_NONE) {
+        if (built == wanted) return 1;
+    }
+    return 0;
+}
+
+static void control_codecctx_use_hw_device(void)
+{
+    /* The Linux device types by name (#217). A build without one answers ENOSYS, the typed
+       refusal the Kotlin side forwards. A build with one answers 0 on a machine with the device,
+       or the device error without it; either way the context stays unopened and is not leaked. */
+    static const char *const names[] = { "cuda", "vaapi" };
+    const kc_codec *codec = ffkmp_find_decoder_by_name("h264");
+    size_t i;
+
+    KC_NOT_NULL(codec);
+    for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        kc_codec_ctx *context = ffkmp_codecctx_alloc(codec);
+        int rc;
+        KC_NOT_NULL(context);
+        rc = ffkmp_codecctx_use_hw_device(context, names[i]);
+        if (!device_type_built(names[i])) KC_EQ_INT(rc, -ENOSYS);
+        else KC_CHECK(rc != AVERROR(EINVAL));
+        ffkmp_codecctx_free(context);
+        kc_detail("%s rc=%d", names[i], rc);
+    }
+}
+
 static const control_case control_cases[] = {
     { "control_audio_description_null", "audio graph accepts a NULL description as anull", control_audio_description_null },
     { "control_graph_send_null_frame", "graph send accepts a NULL frame as EOF", control_graph_send_null_frame },
@@ -653,6 +708,7 @@ static const control_case control_cases[] = {
     { "control_codec_id", "codec id is null-safe and identifies selected pcm_s16le", control_codec_id },
     { "control_codecctx_use_videotoolbox", "the VideoToolbox attach succeeds pre-open and replaces on repeat", control_codecctx_use_videotoolbox },
     { "control_codecctx_use_d3d11va", "the D3D11VA attach answers ENOSYS on a build without it", control_codecctx_use_d3d11va },
+    { "control_codecctx_use_hw_device", "the CUDA and VAAPI attach answers ENOSYS on a build without them", control_codecctx_use_hw_device },
 };
 
 static int selected(const char *focus, const char *id)

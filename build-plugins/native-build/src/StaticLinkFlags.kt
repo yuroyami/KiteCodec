@@ -48,15 +48,20 @@ object StaticLinkFlags {
 
     /** The desktop video encoder archives that [libDir] holds, or none for a target that is not a desktop one. */
     fun desktopArchivesIn(target: TargetTriple, libDir: java.io.File): List<String> =
-        if (target.isDesktop) DESKTOP_ARCHIVES.filter { libDir.resolve(it).isFile } else emptyList()
+        (desktopArchives(target)).filter { libDir.resolve(it).isFile }
+
+    /** The libva loader of the two Linux trees (#217), last: libavutil and libavcodec draw from it. */
+    val LINUX_ARCHIVES: List<String> = listOf(VaapiShim.ARCHIVE)
+
+    private fun desktopArchives(target: TargetTriple): List<String> =
+        (if (target.isDesktop) DESKTOP_ARCHIVES else emptyList()) + if (VaapiShim.usedBy(target)) LINUX_ARCHIVES else emptyList()
 
     /** The archives that the tree of [target] bundles, in link order. */
-    fun bundledArchives(target: TargetTriple): List<String> =
-        BUNDLED_ARCHIVES + if (target.isDesktop) DESKTOP_ARCHIVES else emptyList()
+    fun bundledArchives(target: TargetTriple): List<String> = BUNDLED_ARCHIVES + desktopArchives(target)
 
     /** The `-l` flag of each bundled archive that [libDir] holds, in link order. */
     fun bundledLinkFlags(libDir: java.io.File): List<String> =
-        (BUNDLED_ARCHIVES + DESKTOP_ARCHIVES).filter { libDir.resolve(it).isFile }.map(::linkFlag)
+        (BUNDLED_ARCHIVES + DESKTOP_ARCHIVES + LINUX_ARCHIVES).filter { libDir.resolve(it).isFile }.map(::linkFlag)
 
     private fun linkFlag(archive: String): String = "-l" + archive.removePrefix("lib").removeSuffix(".a")
 

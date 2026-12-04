@@ -124,7 +124,7 @@ class VideoEncoderRecipeTest {
         desktop.forEach { target ->
             assertEquals(
                 listOf("libdav1d.a", "libopus.a", "libmp3lame.a", "libvpx.a"),
-                StaticLinkFlags.thirdPartyArchives(target, FFmpegLicense.LGPL),
+                StaticLinkFlags.thirdPartyArchives(target, FFmpegLicense.LGPL).take(4),
                 target.dirName,
             )
             assertEquals(

@@ -2,11 +2,47 @@ package io.github.yuroyami.kiteffmpeg
 
 /** The hardware decoder that [VideoDecoding.Hardware] tries for one video stream (#273). */
 internal sealed interface HardwareVideoRoute {
-    /** A device context behind the ordinary decoder: VideoToolbox or Direct3D 11. */
+    /** A device context behind the ordinary decoder: VideoToolbox, Direct3D 11, CUDA or VA-API. */
     class Accel(val accel: HardwareAccel) : HardwareVideoRoute
 
     /** A decoder that is the hardware path under its own name: Android's MediaCodec. */
     class Named(val decoder: DecoderId) : HardwareVideoRoute
+}
+
+/** The systems whose hardware decoders differ. */
+internal enum class HardwareHost { Apple, Windows, Linux, Other }
+
+/**
+ * The device types that [VideoDecoding.Hardware] tries on [host], first to last, before software.
+ * Linux tries NVDEC first and VA-API second (#217), so a machine with an NVIDIA card and Intel
+ * graphics decodes on the NVIDIA card.
+ */
+internal fun hardwareDecodeOrder(host: HardwareHost): List<HardwareAccel> = when (host) {
+    HardwareHost.Apple -> listOf(HardwareAccel.VideoToolbox)
+    HardwareHost.Windows -> listOf(HardwareAccel.D3d11va)
+    HardwareHost.Linux -> listOf(HardwareAccel.Cuda, HardwareAccel.Vaapi)
+    HardwareHost.Other -> emptyList()
+}
+
+/**
+ * Answers [open] of the first of [routes] that opens. Each typed refusal goes to [refused], and
+ * [software] runs when no route opens. An error that is not an [FFmpegException] is a bug, so it
+ * passes through.
+ */
+internal inline fun <R, T> openFirstHardware(
+    routes: List<R>,
+    open: (R) -> T,
+    refused: (R, FFmpegException) -> Unit,
+    software: () -> T,
+): T {
+    for (route in routes) {
+        try {
+            return open(route)
+        } catch (refusal: FFmpegException) {
+            refused(route, refusal)
+        }
+    }
+    return software()
 }
 
 /** The MediaCodec decoder the Android builds carry for [codec], or null when there is none. */
@@ -67,12 +103,13 @@ internal class RouteReport(private val stream: StreamInfo, private val accel: Ha
     }
 }
 
-/** Logs why a hardware decoder did not open, before the software decoder opens instead. */
-internal fun warnHardwareFallback(stream: StreamInfo, refused: Throwable) {
+/** Logs why a hardware decoder did not open, before [next] or the software decoder opens instead. */
+internal fun warnHardwareFallback(stream: StreamInfo, refused: Throwable, next: HardwareAccel? = null) {
     FFmpegLog.warn(
         "kiteffmpeg",
         "The hardware decoder did not open for video stream ${stream.index} (${stream.codec.name}): " +
-            "${refused.message}. The transcode decodes it in software.",
+            "${refused.message}. " +
+            if (next == null) "The transcode decodes it in software." else "The transcode tries ${next.name} next.",
     )
 }
 

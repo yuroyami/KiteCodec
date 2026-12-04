@@ -133,6 +133,15 @@ carry FFmpeg alone.
                   the FFmpeg of the Windows artifacts for the AV1 Direct3D 11 decoder.
                   The copy is native/compat/mingw/dxva.h, with its notice, and each
                   FFmpeg release attaches it in ffmpeg-<version>-patches.tar.gz)
+  nv-codec-headers  MIT               https://github.com/FFmpeg/nv-codec-headers
+                  (13.1.15.0, headers only, compiled into the FFmpeg of the Linux
+                  artifacts for NVDEC. No NVIDIA library is bundled or linked:
+                  FFmpeg opens libcuda and libnvcuvid at run time)
+  libva headers   MIT                 https://github.com/intel/libva
+                  (2.24.1, headers only, compiled into the FFmpeg of the Linux
+                  artifacts for VA-API and into the loader of native/vaapi-shim.
+                  libva is not bundled or linked: the loader opens libva.so.2 and
+                  libva-drm.so.2 at run time)
 
 FFmpeg itself compiles three files taken from the Independent JPEG Group's
 libjpeg (jfdctfst.c, jfdctint.c and jrevdct.c), and its LICENSE.md asks a binary

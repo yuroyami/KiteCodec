@@ -127,7 +127,7 @@ and has not decoded anything yet.
 | macOS, iOS, tvOS | VideoToolbox for H.264, HEVC and AV1. On macOS 11 and later, also VP9. | H.264 on macOS: the `macos-arm64` and `vendored-lgpl` jobs, and an M2 Mac at commit `8a68a55c` (2026-12-03). AV1 on the M2 Mac fell back to `libdav1d` at commit `a7618b79` (2026-12-04), because the M2 has no AV1 decoder. HEVC, VP9, AV1 in hardware, iOS and tvOS: built, not run. |
 | Windows | Direct3D 11 for H.264, HEVC, VP9, AV1, MPEG-2, VC-1 and WMV3. | Built, not run. |
 | Android | MediaCodec for H.264, HEVC, AV1, VP8, VP9, MPEG-2, MPEG-4, AAC, MP3, AMR-NB and AMR-WB. A transcode decodes a source of more than 8 bits on the CPU. The decoder option `p010_output` asks a decoder that lists P010 for 10-bit pictures, from Android 13. | Built, not run. |
-| Linux | V4L2 M2M decoders for H.263, H.264, HEVC, MPEG-1, MPEG-2, MPEG-4, VC-1, VP8 and VP9, which you ask for by name, for example `DecoderId("h264_v4l2m2m")`. They need a board whose kernel has a V4L2 memory-to-memory decoder. Other Linux machines decode in software. | Built, not run. |
+| Linux | NVDEC through CUDA (`HardwareAccel.Cuda`) and VA-API (`HardwareAccel.Vaapi`) for H.264, HEVC, VP9 and AV1, among others. V4L2 M2M decoders for H.263, H.264, HEVC, MPEG-1, MPEG-2, MPEG-4, VC-1, VP8 and VP9, which you ask for by name, for example `DecoderId("h264_v4l2m2m")`. They need a board whose kernel has a V4L2 memory-to-memory decoder. | NVDEC and VA-API: built, not run. A CI runner without a GPU checks that both refuse typed and that the decode falls back to software. V4L2 M2M: built, not run. |
 
 AV1 reaches VideoToolbox or Direct3D 11 through a route of its own. Looked up by codec, AV1 answers
 `libdav1d`, which has no hardware path. So a decoder opened with a `HardwareAccel` and no decoder
@@ -140,6 +140,14 @@ puts a small `dxva.h` ahead of them. It holds the three AV1 structs of current m
 build checks that FFmpeg's configure kept the AV1 hwaccel. A Windows build made before this change
 decodes AV1 in software. VP9 through VideoToolbox on iOS and tvOS is not planned: FFmpeg registers
 the VP9 decoder of VideoToolbox on macOS only.
+
+The Linux builds link no GPU library. FFmpeg opens `libcuda.so.1` and `libnvcuvid.so.1` when a
+decoder opens with `HardwareAccel.Cuda`. For VA-API, the Linux builds carry a small loader,
+`native/vaapi-shim`, in place of libva. It opens `libva.so.2` and `libva-drm.so.2` on first use
+and answers `VA_STATUS_ERROR_UNIMPLEMENTED` when they are missing. So the JNI library and the
+klibs load on a machine without a GPU driver, and a decoder opened with either device there fails
+typed at open. `VideoDecoding.Hardware` tries NVDEC first, VA-API second and software last. The
+Linux builds have no Vulkan video decoding.
 
 FFmpeg uses a MediaCodec decoder only when you ask for it by name, for example
 `source.openDecoder(stream, decoder = DecoderId.H264MediaCodec)` with the low-level API.

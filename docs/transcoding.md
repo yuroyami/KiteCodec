@@ -125,7 +125,8 @@ By default the transcode decodes the input video on the CPU. Pass `videoDecoding
 | macOS, iOS, tvOS | VideoToolbox |
 | Windows (`mingwX64` and the JVM) | Direct3D 11, AV1 included |
 | Android (the JVM library) | MediaCodec, for H.264, HEVC, AV1, VP9 and VP8 of 8 bits. A source of more than 8 bits decodes on the CPU. |
-| Linux, native Android | none: the video decodes on the CPU |
+| Linux (`linuxX64`, `linuxArm64` and the JVM) | NVDEC first, then VA-API. A machine without either decodes on the CPU. Built, not run. |
+| native Android | none: the video decodes on the CPU |
 
 ```kotlin
 Transcoder.transcode(
@@ -136,7 +137,7 @@ Transcoder.transcode(
 )
 ```
 
-When the hardware decoder does not open for a stream, the transcode logs one warning and decodes that stream on the CPU. A codec that the hardware does not decode also falls back to the CPU, without a warning.
+When the hardware decoder does not open for a stream, the transcode logs one warning and tries the next one, or decodes that stream on the CPU. A codec that the hardware does not decode also falls back to the CPU, without a warning.
 
 AV1 takes its own route. FFmpeg's native `av1` decoder decodes only in hardware, so the transcode opens it with the device and keeps `libdav1d` ready beside it. When the hardware gives no picture for the stream, the transcode sends the packets it held to `libdav1d` and loses no picture. It logs which decoder runs: an Info line for the hardware, a warning that names `libdav1d` for the fallback. A Mac before the M3 has no AV1 decoder in its media engine, so AV1 falls back there. Each decoded picture is copied into main memory before the filter and the encoder, so the output is the same as from a CPU decode, unless the pictures stay on the device as the next section says.
 

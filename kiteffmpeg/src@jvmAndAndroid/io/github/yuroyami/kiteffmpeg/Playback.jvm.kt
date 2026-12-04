@@ -403,6 +403,8 @@ internal fun attachHardware(context: Long, hardware: HardwareAccel) {
     when (hardware) {
         HardwareAccel.VideoToolbox -> check0(Internals.codecCtxUseVideoToolbox(context), "videotoolbox device attach")
         HardwareAccel.D3d11va -> check0(Internals.codecCtxUseD3d11va(context), "d3d11va device attach")
+        HardwareAccel.Cuda, HardwareAccel.Vaapi ->
+            check0(Internals.codecCtxUseHwDevice(context, hardware.name), "${hardware.name} device attach")
         else -> throw unattachableHardware(hardware)
     }
 }

@@ -406,10 +406,14 @@ class BuildFFmpegTaskTest {
 
         // Linux carries --enable-zlib (its konan sysroot has it) and a gcc runtime dir beside the
         // sysroot, so the --cc line grows the extra -B/-L pair. Autodetect is off (#223), so iconv
-        // and V4L2 M2M are named.
+        // and V4L2 M2M are named, and so are NVDEC and VAAPI with their pinned hwaccels (#217).
+        val linuxHardwareDecode = listOf(
+            "--enable-ffnvcodec", "--enable-cuda", "--enable-nvdec", "--enable-vaapi",
+            "--enable-hwaccel=h264_nvdec,h264_vaapi,hevc_nvdec,hevc_vaapi,vp9_nvdec,vp9_vaapi,av1_nvdec,av1_vaapi",
+        )
         assertEquals(
             expectedSharedCoreArguments() + expectedKonanCrossArguments(
-                leading = listOf("--disable-autodetect", "--enable-zlib", "--enable-iconv", "--enable-v4l2-m2m"),
+                leading = listOf("--disable-autodetect", "--enable-zlib", "--enable-iconv", "--enable-v4l2-m2m") + linuxHardwareDecode,
                 arch = "x86_64",
                 targetOs = "linux",
                 cc = "/fake/llvm/bin/clang -target x86_64-unknown-linux-gnu " +
@@ -422,7 +426,7 @@ class BuildFFmpegTaskTest {
         )
         assertEquals(
             expectedSharedCoreArguments() + expectedKonanCrossArguments(
-                leading = listOf("--disable-autodetect", "--enable-zlib", "--enable-iconv", "--enable-v4l2-m2m"),
+                leading = listOf("--disable-autodetect", "--enable-zlib", "--enable-iconv", "--enable-v4l2-m2m") + linuxHardwareDecode,
                 arch = "aarch64",
                 targetOs = "linux",
                 cc = "/fake/llvm/bin/clang -target aarch64-unknown-linux-gnu " +
@@ -548,11 +552,13 @@ class BuildFFmpegTaskTest {
         // its Opus and MP3 encoders (#220). Since FFmpeg was embedded none is optional. The
         // desktop triples add libvpx.a (#219).
         TargetTriple.entries.forEach { target ->
-            val video = if (target.isDesktop) listOf("libvpx.a") else emptyList()
+            // Both Linux triples add the libva loader last (#217).
+            val video = (if (target.isDesktop) listOf("libvpx.a") else emptyList()) +
+                if (target == TargetTriple.LinuxX64 || target == TargetTriple.LinuxArm64) listOf("libkiteffmpeg_va.a") else emptyList()
             assertEquals(
                 listOf("libdav1d.a", "libopus.a", "libmp3lame.a") + video,
                 StaticLinkFlags.thirdPartyArchives(target, FFmpegLicense.LGPL),
-                "$target must bundle exactly dav1d, libopus and LAME, and on the desktop libvpx",
+                "$target must bundle exactly dav1d, libopus and LAME, on the desktop libvpx, and on Linux the libva loader",
             )
             assertEquals(
                 listOf("-ldav1d", "-lopus", "-lmp3lame") + video.map { "-l" + it.removePrefix("lib").removeSuffix(".a") },
@@ -593,7 +599,9 @@ class BuildFFmpegTaskTest {
             TargetTriple.MacosArm64, TargetTriple.MacosX64,
         ).forEach { target ->
             // The two macOS triples also bundle the desktop video encoders (#219).
-            val video = if (target.isDesktop) listOf("libvpx.a") else emptyList()
+            // Both Linux triples add the libva loader last (#217).
+            val video = (if (target.isDesktop) listOf("libvpx.a") else emptyList()) +
+                if (target == TargetTriple.LinuxX64 || target == TargetTriple.LinuxArm64) listOf("libkiteffmpeg_va.a") else emptyList()
             val videoFlags = if (target.isDesktop) listOf("-lvpx") else emptyList()
             assertEquals(listOf("libdav1d.a", "libopus.a", "libmp3lame.a") + video, StaticLinkFlags.thirdPartyArchives(target, FFmpegLicense.LGPL))
             assertEquals(emptyList(), StaticLinkFlags.hostFallbackSearchFlags(target, "/host", true))
