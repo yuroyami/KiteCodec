@@ -928,6 +928,12 @@ public final class io/github/yuroyami/kiteffmpeg/FFmpegError$EncoderNotFound : i
 	public fun <init> (ILjava/lang/String;)V
 }
 
+public final class io/github/yuroyami/kiteffmpeg/FFmpegError$EncoderProfileUnsupported : io/github/yuroyami/kiteffmpeg/FFmpegError {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getEncoder ()Ljava/lang/String;
+	public final fun getProfile ()Ljava/lang/String;
+}
+
 public final class io/github/yuroyami/kiteffmpeg/FFmpegError$EndOfFile : io/github/yuroyami/kiteffmpeg/FFmpegError {
 	public fun <init> (ILjava/lang/String;)V
 }

@@ -68,6 +68,18 @@ class ErrorsTest {
     fun internalHasZeroCode() {
         assertEquals(0, FFmpegError.Internal("invariant").code)
     }
+
+    /** The device refusal of #274 keeps its encoder and profile when a log line joins its message. */
+    @Test
+    fun anEncoderProfileRefusalKeepsWhatItNames() {
+        val refusal = FFmpegError.EncoderProfileUnsupported("c2.test.hevc.encoder", "main10", "no Main10")
+        assertEquals(0, refusal.code)
+        val joined = refusal.withMessage("no Main10. FFmpeg logged: x")
+        assertIs<FFmpegError.EncoderProfileUnsupported>(joined)
+        assertEquals("c2.test.hevc.encoder", joined.encoder)
+        assertEquals("main10", joined.profile)
+        assertEquals("no Main10. FFmpeg logged: x", joined.message)
+    }
     /**
      * A missing decoder must name the CODEC, not a raw integer.
      *

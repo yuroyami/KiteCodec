@@ -69,6 +69,23 @@ public sealed class FFmpegError(public val code: Int, public val message: String
      */
     public class Unsupported(code: Int, message: String) : FFmpegError(code, message)
 
+    /**
+     * The device's encoder does not list a profile, or the input format of that profile, that the
+     * spec needs (#274). The work stops before any output is written. Android answers it for a
+     * 10-bit HEVC spec when the MediaCodec encoder lists no Main10 profile or no P010 input, and
+     * the caller can try again at 8-bit. It is a fact about the device. [Unsupported] is a fact
+     * about FFmpeg or this build instead.
+     *
+     * [code] is 0, because no FFmpeg call failed.
+     */
+    public class EncoderProfileUnsupported(
+        /** The device encoder that was checked, such as `c2.exynos.hevc.encoder`. */
+        public val encoder: String,
+        /** The profile that the spec needs, such as `main10`. */
+        public val profile: String,
+        message: String,
+    ) : FFmpegError(0, message)
+
     /** Native allocation failure (`AVERROR(ENOMEM)`). */
     public class OutOfMemory(code: Int, message: String) : FFmpegError(code, message)
 
@@ -153,6 +170,7 @@ public sealed class FFmpegError(public val code: Int, public val message: String
         is StreamNotFound -> StreamNotFound(code, message)
         is OptionNotFound -> OptionNotFound(code, message)
         is Unsupported -> Unsupported(code, message)
+        is EncoderProfileUnsupported -> EncoderProfileUnsupported(encoder, profile, message)
         is OutOfMemory -> OutOfMemory(code, message)
         is EndOfFile -> EndOfFile(code, message)
         is Io -> Io(code, message)

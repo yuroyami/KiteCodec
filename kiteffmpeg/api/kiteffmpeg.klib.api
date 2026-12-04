@@ -3288,6 +3288,15 @@ sealed class io.github.yuroyami.kiteffmpeg/FFmpegError { // io.github.yuroyami.k
         constructor <init>(kotlin/Int, kotlin/String) // io.github.yuroyami.kiteffmpeg/FFmpegError.EncoderNotFound.<init>|<init>(kotlin.Int;kotlin.String){}[0]
     }
 
+    final class EncoderProfileUnsupported : io.github.yuroyami.kiteffmpeg/FFmpegError { // io.github.yuroyami.kiteffmpeg/FFmpegError.EncoderProfileUnsupported|null[0]
+        constructor <init>(kotlin/String, kotlin/String, kotlin/String) // io.github.yuroyami.kiteffmpeg/FFmpegError.EncoderProfileUnsupported.<init>|<init>(kotlin.String;kotlin.String;kotlin.String){}[0]
+
+        final val encoder // io.github.yuroyami.kiteffmpeg/FFmpegError.EncoderProfileUnsupported.encoder|{}encoder[0]
+            final fun <get-encoder>(): kotlin/String // io.github.yuroyami.kiteffmpeg/FFmpegError.EncoderProfileUnsupported.encoder.<get-encoder>|<get-encoder>(){}[0]
+        final val profile // io.github.yuroyami.kiteffmpeg/FFmpegError.EncoderProfileUnsupported.profile|{}profile[0]
+            final fun <get-profile>(): kotlin/String // io.github.yuroyami.kiteffmpeg/FFmpegError.EncoderProfileUnsupported.profile.<get-profile>|<get-profile>(){}[0]
+    }
+
     final class EndOfFile : io.github.yuroyami.kiteffmpeg/FFmpegError { // io.github.yuroyami.kiteffmpeg/FFmpegError.EndOfFile|null[0]
         constructor <init>(kotlin/Int, kotlin/String) // io.github.yuroyami.kiteffmpeg/FFmpegError.EndOfFile.<init>|<init>(kotlin.Int;kotlin.String){}[0]
     }
