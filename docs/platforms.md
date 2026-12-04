@@ -78,14 +78,16 @@ not list is not in the build.
 
 ### Encoders
 
-These lists come from the encoders that each shipped `libavcodec.a` registers.
+These lists come from the encoders that each shipped `libavcodec.a` registers. The "Run on" column
+says where an encoder has encoded media: a CI job of `ci.yml`, or a named device. "Built, not run"
+means that the encoder is in the build and has not encoded anything yet.
 
-| | macOS | iPhone and Apple TV | iOS and tvOS simulators | Linux and Windows | Android |
-| --- | --- | --- | --- | --- | --- |
-| Video, software | `mpeg4`, `h263`, `mjpeg`, `png` | same | same | same | same |
-| Video, hardware | `h264_videotoolbox`, `hevc_videotoolbox` | `h264_videotoolbox`, `hevc_videotoolbox` | none | none | `h264_mediacodec`, `hevc_mediacodec` |
-| Audio | `aac`, `opus`, `flac`, `alac`, `ac3`, `eac3`, `pcm_s16le`, `pcm_s24le`, `pcm_f32le` | same | same | same | same |
-| Subtitles | `mov_text`, `srt`, `subrip`, `ass`, `webvtt` | same | same | same | same |
+| | macOS | iPhone and Apple TV | iOS and tvOS simulators | Linux and Windows | Android | Run on |
+| --- | --- | --- | --- | --- | --- | --- |
+| Video, software | `mpeg4`, `h263`, `mjpeg`, `png` | same | same | same | same | `mpeg4` and `mjpeg`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. `h263`, `png`, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
+| Video, hardware | `h264_videotoolbox`, `hevc_videotoolbox` | `h264_videotoolbox`, `hevc_videotoolbox` | none | none | `h264_mediacodec`, `hevc_mediacodec` | `h264_videotoolbox` on macOS: the `macos-arm64` and `vendored-lgpl` jobs. `hevc_videotoolbox`, the iPhone and Apple TV encoders and the MediaCodec encoders: built, not run. |
+| Audio | `aac`, `opus`, `flac`, `alac`, `ac3`, `eac3`, `pcm_s16le`, `pcm_s24le`, `pcm_f32le` | same | same | same | same | `aac`, `flac` and `pcm_s16le`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. The other encoders, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
+| Subtitles | `mov_text`, `srt`, `subrip`, `ass`, `webvtt` | same | same | same | same | `mov_text`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. The other encoders, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
 
 No third-party encoder is linked: no `libx264`, `libx265`, `libsvtav1`, `libopus` or `libmp3lame`.
 `mpeg4` is in every build, so code that must encode something without a GPL or hardware encoder
@@ -94,12 +96,16 @@ the encoder options set `strict` to `experimental`.
 
 ### Hardware decoding
 
-| Platform | Hardware decoders |
-| --- | --- |
-| macOS, iOS, tvOS | VideoToolbox for H.264, HEVC and AV1. On macOS 11 and later, also VP9. Whether a Mac decodes VP9 in its media engine is not measured. |
-| Windows | Direct3D 11 for H.264, HEVC, VP9, MPEG-2, VC-1 and WMV3. It has not run on a real Windows GPU. |
-| Android | MediaCodec for H.264, HEVC, AV1, VP8, VP9, MPEG-2, MPEG-4, AAC, MP3, AMR-NB and AMR-WB |
-| Linux | V4L2 M2M decoders for H.263, H.264, HEVC, MPEG-1, MPEG-2, MPEG-4, VC-1, VP8 and VP9, which you ask for by name, for example `DecoderId("h264_v4l2m2m")`. They need a board whose kernel has a V4L2 memory-to-memory decoder, and they have not run on one. Other Linux machines decode in software. |
+The "Run on" column says where a hardware decoder has decoded media: a CI job of `ci.yml`, or a
+named device with the commit of the run. "Built, not run" means that the decoder is in the build
+and has not decoded anything yet.
+
+| Platform | Hardware decoders | Run on |
+| --- | --- | --- |
+| macOS, iOS, tvOS | VideoToolbox for H.264, HEVC and AV1. On macOS 11 and later, also VP9. | H.264 on macOS: the `macos-arm64` and `vendored-lgpl` jobs, and an M2 Mac at commit `8a68a55c` (2026-12-03). AV1 on the M2 Mac fell back to `libdav1d` at commit `a7618b79` (2026-12-04), because the M2 has no AV1 decoder. HEVC, VP9, AV1 in hardware, iOS and tvOS: built, not run. |
+| Windows | Direct3D 11 for H.264, HEVC, VP9, MPEG-2, VC-1 and WMV3. | Built, not run. |
+| Android | MediaCodec for H.264, HEVC, AV1, VP8, VP9, MPEG-2, MPEG-4, AAC, MP3, AMR-NB and AMR-WB | Built, not run. |
+| Linux | V4L2 M2M decoders for H.263, H.264, HEVC, MPEG-1, MPEG-2, MPEG-4, VC-1, VP8 and VP9, which you ask for by name, for example `DecoderId("h264_v4l2m2m")`. They need a board whose kernel has a V4L2 memory-to-memory decoder. Other Linux machines decode in software. | Built, not run. |
 
 AV1 reaches VideoToolbox or Direct3D 11 through a route of its own. Looked up by codec, AV1 answers
 `libdav1d`, which has no hardware path. So a decoder opened with a `HardwareAccel` and no decoder
