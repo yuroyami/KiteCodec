@@ -80,6 +80,12 @@ public actual class MediaSource private constructor() : AutoCloseable {
 
     public actual fun interrupt(): Unit = Unit
 
+    public actual val readState: ReadState get() = ReadState.Ready
+
+    public actual val recoversFromCancel: Boolean get() = false
+
+    public actual fun cancelRead(): Unit = Unit
+
     internal actual fun releaseAtClose(release: () -> Unit): Unit = Unit
 
     actual override fun close(): Unit = Unit

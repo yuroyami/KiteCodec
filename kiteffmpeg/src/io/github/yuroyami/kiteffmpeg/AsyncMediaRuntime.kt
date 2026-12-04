@@ -112,10 +112,11 @@ internal fun captureInfo(source: MediaSource, previous: AsyncMediaInfo?): AsyncM
  * An open container of an [AsyncMediaRuntime]. It is the suspending form of [MediaSource], and
  * its members mean what the members of the same name mean there.
  *
- * A caller that is cancelled while a read, a seek, a pause or a resume is in FFmpeg stops the
- * source for good: the operation unwinds, and every later read fails with
- * [FFmpegError.Interrupted]. Close the source and open the media again. A caller cancelled while
- * it still waits for the lane changes nothing.
+ * A caller that is cancelled while a read, a seek, a pause or a resume is in FFmpeg does what
+ * [cancelRead] does (#284): a source that [recoversFromCancel] keeps its byte sources open and
+ * reads again after a seek, and every other source stops for good, so that every later read fails
+ * with [FFmpegError.Interrupted]. A caller cancelled while it still waits for the lane changes
+ * nothing.
  */
 public class AsyncMediaSource internal constructor(
     private val lane: AsyncLane,
@@ -411,6 +412,23 @@ public class AsyncMediaSource internal constructor(
     public fun interrupt() {
         if (input.closed) return
         lane.stop(input)
+    }
+
+    /** Whether reads can go on. See [MediaSource.readState]. Safe from any thread. */
+    public val readState: ReadState
+        get() = if (input.isStopped) ReadState.Stopped else ReadState.Ready
+
+    /** True when [cancelRead] leaves this source able to read after a seek. See [MediaSource.recoversFromCancel]. */
+    public val recoversFromCancel: Boolean get() = false
+
+    /**
+     * Cuts the read or seek in flight short, as [MediaSource.cancelRead] does. Safe from any
+     * thread, and it does not wait. On a source that [recoversFromCancel], the byte source call in
+     * flight is cancelled and the byte source stays open. A seek of such a source cuts a read that
+     * waits for bytes first, so it never queues behind it.
+     */
+    public fun cancelRead() {
+        interrupt()
     }
 
     /**

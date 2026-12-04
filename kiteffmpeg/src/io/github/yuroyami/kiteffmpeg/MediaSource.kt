@@ -376,6 +376,41 @@ public expect class MediaSource : AutoCloseable {
      */
     public fun interrupt()
 
+    /**
+     * Whether reads can go on: [ReadState.Ready], [ReadState.NeedsSeek] after a [cancelRead] of a
+     * source that [recoversFromCancel], or [ReadState.Stopped] after [interrupt] or a [cancelRead]
+     * of a source that does not. Safe from any thread, like [interrupt].
+     */
+    public val readState: ReadState
+
+    /**
+     * True when [cancelRead] leaves this source able to read again after a seek. It is fixed at
+     * open: true only for a seekable input whose demuxer KiteFFmpeg has tested for it, and false
+     * for every other input, a pipe and a live stream that cannot seek among them.
+     */
+    public val recoversFromCancel: Boolean
+
+    /**
+     * Cuts the read or seek in flight short, so that a player can seek during a slow network read
+     * without opening the input again (#284). Safe from any thread, never waits, and a second call
+     * changes nothing.
+     *
+     * When [recoversFromCancel] is true, the source moves to [ReadState.NeedsSeek]. The read or seek
+     * in flight fails with [FFmpegError.ReadCancelled]. When nothing is in flight, the next read
+     * fails instead, because a caller cannot know for sure whether another thread is inside a read.
+     * Every read then fails with [FFmpegError.ReadCancelled] until a seek succeeds, and a failed seek
+     * keeps the state. Packets and frames read before the cancel stay valid. A read that finished
+     * after the cancel is thrown away, even when it worked.
+     *
+     * When [recoversFromCancel] is false, this acts as [interrupt]: the source moves to
+     * [ReadState.Stopped], which is final.
+     *
+     * A source opened over a [MediaByteSource] also calls [MediaByteSource.cancelRead] on the
+     * calling thread, so that a read which waits for the network can return. On wasmJs the runtime
+     * has one thread, so nothing waits while this runs: the call only marks the next read.
+     */
+    public fun cancelRead()
+
     /** Runs [release] once, after [close] has freed the container context. */
     internal fun releaseAtClose(release: () -> Unit)
 

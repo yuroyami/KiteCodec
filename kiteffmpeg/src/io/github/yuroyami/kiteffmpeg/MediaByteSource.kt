@@ -84,6 +84,19 @@ public interface MediaByteSource : AutoCloseable {
      * it, as one thrown by [read] does.
      */
     public fun takeTags(): Map<String, String>? = null
+
+    /**
+     * Makes a [read] that waits return soon, because [MediaSource.cancelRead] cut it short (#284).
+     * It runs on the thread that called [MediaSource.cancelRead], while [read] may block on the
+     * thread that drives the demuxer, so it must be safe to call from another thread. It must not
+     * wait, and a second call must change nothing.
+     *
+     * The read it cuts may throw or return what it has. FFmpeg uses none of those bytes, and the
+     * bridge moves the cursor back with [seek] before the next read. Only a [seekable] source
+     * recovers from a cancel, so only such a source is asked to go on. The default does nothing,
+     * and the read in flight then ends when its bytes arrive.
+     */
+    public fun cancelRead() {}
 }
 
 /**

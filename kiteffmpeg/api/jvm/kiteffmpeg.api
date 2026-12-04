@@ -74,6 +74,7 @@ public final class io/github/yuroyami/kiteffmpeg/AsyncMediaRuntime : io/github/y
 }
 
 public final class io/github/yuroyami/kiteffmpeg/AsyncMediaSource : io/github/yuroyami/kiteffmpeg/AsyncCloseable {
+	public final fun cancelRead ()V
 	public fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun decodeStreams (Ljava/util/List;)Lkotlinx/coroutines/flow/Flow;
 	public final fun decodedFrames (Lio/github/yuroyami/kiteffmpeg/StreamInfo;)Lkotlinx/coroutines/flow/Flow;
@@ -82,6 +83,8 @@ public final class io/github/yuroyami/kiteffmpeg/AsyncMediaSource : io/github/yu
 	public final fun getCorruptData ()Lio/github/yuroyami/kiteffmpeg/CorruptData;
 	public final fun getCorruptDataSkipped ()J
 	public final fun getInfo ()Lio/github/yuroyami/kiteffmpeg/AsyncMediaInfo;
+	public final fun getReadState ()Lio/github/yuroyami/kiteffmpeg/ReadState;
+	public final fun getRecoversFromCancel ()Z
 	public final fun getStreamDivergences ()Ljava/util/List;
 	public final fun interrupt ()V
 	public final fun openDecoder-0XgRDc8 (Lio/github/yuroyami/kiteffmpeg/StreamInfo;IZLjava/lang/String;Lio/github/yuroyami/kiteffmpeg/dsl/DecoderOptions;Ljava/lang/String;Lio/github/yuroyami/kiteffmpeg/CorruptData;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -983,6 +986,10 @@ public final class io/github/yuroyami/kiteffmpeg/FFmpegError$ProtocolNotFound : 
 	public fun <init> (ILjava/lang/String;)V
 }
 
+public final class io/github/yuroyami/kiteffmpeg/FFmpegError$ReadCancelled : io/github/yuroyami/kiteffmpeg/FFmpegError {
+	public fun <init> (ILjava/lang/String;)V
+}
+
 public final class io/github/yuroyami/kiteffmpeg/FFmpegError$StreamNotFound : io/github/yuroyami/kiteffmpeg/FFmpegError {
 	public fun <init> (ILjava/lang/String;)V
 }
@@ -1482,6 +1489,7 @@ public final class io/github/yuroyami/kiteffmpeg/MediaByteSink$DefaultImpls {
 }
 
 public abstract interface class io/github/yuroyami/kiteffmpeg/MediaByteSource : java/lang/AutoCloseable {
+	public fun cancelRead ()V
 	public fun getLocation ()Ljava/lang/String;
 	public abstract fun getSeekable ()Z
 	public abstract fun getSize ()Ljava/lang/Long;
@@ -1491,6 +1499,7 @@ public abstract interface class io/github/yuroyami/kiteffmpeg/MediaByteSource : 
 }
 
 public final class io/github/yuroyami/kiteffmpeg/MediaByteSource$DefaultImpls {
+	public static fun cancelRead (Lio/github/yuroyami/kiteffmpeg/MediaByteSource;)V
 	public static fun getLocation (Lio/github/yuroyami/kiteffmpeg/MediaByteSource;)Ljava/lang/String;
 	public static fun takeTags (Lio/github/yuroyami/kiteffmpeg/MediaByteSource;)Ljava/util/Map;
 }
@@ -1556,6 +1565,7 @@ public final class io/github/yuroyami/kiteffmpeg/MediaSink$Companion {
 
 public final class io/github/yuroyami/kiteffmpeg/MediaSource : java/lang/AutoCloseable {
 	public static final field Companion Lio/github/yuroyami/kiteffmpeg/MediaSource$Companion;
+	public final fun cancelRead ()V
 	public fun close ()V
 	public final fun decodeStreams (Ljava/util/List;)Lkotlinx/coroutines/flow/Flow;
 	public final fun decodedFrames (Lio/github/yuroyami/kiteffmpeg/StreamInfo;)Lkotlinx/coroutines/flow/Flow;
@@ -1573,6 +1583,8 @@ public final class io/github/yuroyami/kiteffmpeg/MediaSource : java/lang/AutoClo
 	public final fun getPrimaryAudio ()Lio/github/yuroyami/kiteffmpeg/StreamInfo;
 	public final fun getPrimaryVideo ()Lio/github/yuroyami/kiteffmpeg/StreamInfo;
 	public final fun getPrograms ()Ljava/util/List;
+	public final fun getReadState ()Lio/github/yuroyami/kiteffmpeg/ReadState;
+	public final fun getRecoversFromCancel ()Z
 	public final fun getStartTimeMicros ()J
 	public final fun getStreamDivergences ()Ljava/util/List;
 	public final fun getStreams ()Ljava/util/List;
@@ -1747,6 +1759,15 @@ public final class io/github/yuroyami/kiteffmpeg/Rational$Companion {
 	public final fun getTb_us ()Lio/github/yuroyami/kiteffmpeg/Rational;
 	public final fun getZero ()Lio/github/yuroyami/kiteffmpeg/Rational;
 	public final fun invoke (II)Lio/github/yuroyami/kiteffmpeg/Rational;
+}
+
+public final class io/github/yuroyami/kiteffmpeg/ReadState : java/lang/Enum {
+	public static final field NeedsSeek Lio/github/yuroyami/kiteffmpeg/ReadState;
+	public static final field Ready Lio/github/yuroyami/kiteffmpeg/ReadState;
+	public static final field Stopped Lio/github/yuroyami/kiteffmpeg/ReadState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kiteffmpeg/ReadState;
+	public static fun values ()[Lio/github/yuroyami/kiteffmpeg/ReadState;
 }
 
 public final class io/github/yuroyami/kiteffmpeg/Remuxer {

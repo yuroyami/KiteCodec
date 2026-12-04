@@ -362,6 +362,18 @@ final enum class io.github.yuroyami.kiteffmpeg/PacketSideDataType : kotlin/Enum<
     final fun values(): kotlin/Array<io.github.yuroyami.kiteffmpeg/PacketSideDataType> // io.github.yuroyami.kiteffmpeg/PacketSideDataType.values|values#static(){}[0]
 }
 
+final enum class io.github.yuroyami.kiteffmpeg/ReadState : kotlin/Enum<io.github.yuroyami.kiteffmpeg/ReadState> { // io.github.yuroyami.kiteffmpeg/ReadState|null[0]
+    enum entry NeedsSeek // io.github.yuroyami.kiteffmpeg/ReadState.NeedsSeek|null[0]
+    enum entry Ready // io.github.yuroyami.kiteffmpeg/ReadState.Ready|null[0]
+    enum entry Stopped // io.github.yuroyami.kiteffmpeg/ReadState.Stopped|null[0]
+
+    final val entries // io.github.yuroyami.kiteffmpeg/ReadState.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.kiteffmpeg/ReadState> // io.github.yuroyami.kiteffmpeg/ReadState.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.kiteffmpeg/ReadState // io.github.yuroyami.kiteffmpeg/ReadState.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.kiteffmpeg/ReadState> // io.github.yuroyami.kiteffmpeg/ReadState.values|values#static(){}[0]
+}
+
 final enum class io.github.yuroyami.kiteffmpeg/SeekDirection : kotlin/Enum<io.github.yuroyami.kiteffmpeg/SeekDirection> { // io.github.yuroyami.kiteffmpeg/SeekDirection|null[0]
     enum entry Any // io.github.yuroyami.kiteffmpeg/SeekDirection.Any|null[0]
     enum entry Backward // io.github.yuroyami.kiteffmpeg/SeekDirection.Backward|null[0]
@@ -561,6 +573,7 @@ abstract interface io.github.yuroyami.kiteffmpeg/MediaByteSource : kotlin/AutoCl
 
     abstract fun read(kotlin/ByteArray, kotlin/Int, kotlin/Int): kotlin/Int // io.github.yuroyami.kiteffmpeg/MediaByteSource.read|read(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
     abstract fun seek(kotlin/Long) // io.github.yuroyami.kiteffmpeg/MediaByteSource.seek|seek(kotlin.Long){}[0]
+    open fun cancelRead() // io.github.yuroyami.kiteffmpeg/MediaByteSource.cancelRead|cancelRead(){}[0]
     open fun takeTags(): kotlin.collections/Map<kotlin/String, kotlin/String>? // io.github.yuroyami.kiteffmpeg/MediaByteSource.takeTags|takeTags(){}[0]
 }
 
@@ -1139,9 +1152,14 @@ final class io.github.yuroyami.kiteffmpeg/AsyncMediaSource : io.github.yuroyami.
         final fun <get-corruptDataSkipped>(): kotlin/Long // io.github.yuroyami.kiteffmpeg/AsyncMediaSource.corruptDataSkipped.<get-corruptDataSkipped>|<get-corruptDataSkipped>(){}[0]
     final val info // io.github.yuroyami.kiteffmpeg/AsyncMediaSource.info|{}info[0]
         final fun <get-info>(): io.github.yuroyami.kiteffmpeg/AsyncMediaInfo // io.github.yuroyami.kiteffmpeg/AsyncMediaSource.info.<get-info>|<get-info>(){}[0]
+    final val readState // io.github.yuroyami.kiteffmpeg/AsyncMediaSource.readState|{}readState[0]
+        final fun <get-readState>(): io.github.yuroyami.kiteffmpeg/ReadState // io.github.yuroyami.kiteffmpeg/AsyncMediaSource.readState.<get-readState>|<get-readState>(){}[0]
+    final val recoversFromCancel // io.github.yuroyami.kiteffmpeg/AsyncMediaSource.recoversFromCancel|{}recoversFromCancel[0]
+        final fun <get-recoversFromCancel>(): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/AsyncMediaSource.recoversFromCancel.<get-recoversFromCancel>|<get-recoversFromCancel>(){}[0]
     final val streamDivergences // io.github.yuroyami.kiteffmpeg/AsyncMediaSource.streamDivergences|{}streamDivergences[0]
         final fun <get-streamDivergences>(): kotlin.collections/List<io.github.yuroyami.kiteffmpeg/StreamDivergence> // io.github.yuroyami.kiteffmpeg/AsyncMediaSource.streamDivergences.<get-streamDivergences>|<get-streamDivergences>(){}[0]
 
+    final fun cancelRead() // io.github.yuroyami.kiteffmpeg/AsyncMediaSource.cancelRead|cancelRead(){}[0]
     final fun decodeStreams(kotlin.collections/List<io.github.yuroyami.kiteffmpeg/StreamInfo>): kotlinx.coroutines.flow/Flow<io.github.yuroyami.kiteffmpeg/AsyncFrame> // io.github.yuroyami.kiteffmpeg/AsyncMediaSource.decodeStreams|decodeStreams(kotlin.collections.List<io.github.yuroyami.kiteffmpeg.StreamInfo>){}[0]
     final fun decodedFrames(io.github.yuroyami.kiteffmpeg/StreamInfo): kotlinx.coroutines.flow/Flow<io.github.yuroyami.kiteffmpeg/AsyncFrame> // io.github.yuroyami.kiteffmpeg/AsyncMediaSource.decodedFrames|decodedFrames(io.github.yuroyami.kiteffmpeg.StreamInfo){}[0]
     final fun interrupt() // io.github.yuroyami.kiteffmpeg/AsyncMediaSource.interrupt|interrupt(){}[0]
@@ -2306,6 +2324,10 @@ final class io.github.yuroyami.kiteffmpeg/MediaSource : kotlin/AutoCloseable { /
         final fun <get-primaryVideo>(): io.github.yuroyami.kiteffmpeg/StreamInfo? // io.github.yuroyami.kiteffmpeg/MediaSource.primaryVideo.<get-primaryVideo>|<get-primaryVideo>(){}[0]
     final val programs // io.github.yuroyami.kiteffmpeg/MediaSource.programs|{}programs[0]
         final fun <get-programs>(): kotlin.collections/List<io.github.yuroyami.kiteffmpeg/Program> // io.github.yuroyami.kiteffmpeg/MediaSource.programs.<get-programs>|<get-programs>(){}[0]
+    final val readState // io.github.yuroyami.kiteffmpeg/MediaSource.readState|{}readState[0]
+        final fun <get-readState>(): io.github.yuroyami.kiteffmpeg/ReadState // io.github.yuroyami.kiteffmpeg/MediaSource.readState.<get-readState>|<get-readState>(){}[0]
+    final val recoversFromCancel // io.github.yuroyami.kiteffmpeg/MediaSource.recoversFromCancel|{}recoversFromCancel[0]
+        final fun <get-recoversFromCancel>(): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/MediaSource.recoversFromCancel.<get-recoversFromCancel>|<get-recoversFromCancel>(){}[0]
     final val startTimeMicros // io.github.yuroyami.kiteffmpeg/MediaSource.startTimeMicros|{}startTimeMicros[0]
         final fun <get-startTimeMicros>(): kotlin/Long // io.github.yuroyami.kiteffmpeg/MediaSource.startTimeMicros.<get-startTimeMicros>|<get-startTimeMicros>(){}[0]
     final val streamDivergences // io.github.yuroyami.kiteffmpeg/MediaSource.streamDivergences|{}streamDivergences[0]
@@ -2321,6 +2343,7 @@ final class io.github.yuroyami.kiteffmpeg/MediaSource : kotlin/AutoCloseable { /
     final var corruptDataSkipped // io.github.yuroyami.kiteffmpeg/MediaSource.corruptDataSkipped|{}corruptDataSkipped[0]
         final fun <get-corruptDataSkipped>(): kotlin/Long // io.github.yuroyami.kiteffmpeg/MediaSource.corruptDataSkipped.<get-corruptDataSkipped>|<get-corruptDataSkipped>(){}[0]
 
+    final fun cancelRead() // io.github.yuroyami.kiteffmpeg/MediaSource.cancelRead|cancelRead(){}[0]
     final fun close() // io.github.yuroyami.kiteffmpeg/MediaSource.close|close(){}[0]
     final fun decodeStreams(kotlin.collections/List<io.github.yuroyami.kiteffmpeg/StreamInfo>): kotlinx.coroutines.flow/Flow<io.github.yuroyami.kiteffmpeg/Frame> // io.github.yuroyami.kiteffmpeg/MediaSource.decodeStreams|decodeStreams(kotlin.collections.List<io.github.yuroyami.kiteffmpeg.StreamInfo>){}[0]
     final fun decodedFrames(io.github.yuroyami.kiteffmpeg/StreamInfo): kotlinx.coroutines.flow/Flow<io.github.yuroyami.kiteffmpeg/Frame> // io.github.yuroyami.kiteffmpeg/MediaSource.decodedFrames|decodedFrames(io.github.yuroyami.kiteffmpeg.StreamInfo){}[0]
@@ -3305,6 +3328,10 @@ sealed class io.github.yuroyami.kiteffmpeg/FFmpegError { // io.github.yuroyami.k
 
     final class ProtocolNotFound : io.github.yuroyami.kiteffmpeg/FFmpegError { // io.github.yuroyami.kiteffmpeg/FFmpegError.ProtocolNotFound|null[0]
         constructor <init>(kotlin/Int, kotlin/String) // io.github.yuroyami.kiteffmpeg/FFmpegError.ProtocolNotFound.<init>|<init>(kotlin.Int;kotlin.String){}[0]
+    }
+
+    final class ReadCancelled : io.github.yuroyami.kiteffmpeg/FFmpegError { // io.github.yuroyami.kiteffmpeg/FFmpegError.ReadCancelled|null[0]
+        constructor <init>(kotlin/Int, kotlin/String) // io.github.yuroyami.kiteffmpeg/FFmpegError.ReadCancelled.<init>|<init>(kotlin.Int;kotlin.String){}[0]
     }
 
     final class StreamNotFound : io.github.yuroyami.kiteffmpeg/FFmpegError { // io.github.yuroyami.kiteffmpeg/FFmpegError.StreamNotFound|null[0]

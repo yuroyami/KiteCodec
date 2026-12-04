@@ -102,6 +102,13 @@ public sealed class FFmpegError(public val code: Int, public val message: String
      */
     public class Interrupted(code: Int, message: String) : FFmpegError(code, message)
 
+    /**
+     * The read or seek was cut short through `cancelRead` on a source that recovers from it
+     * (#284). Not a property of the media: seek, and the source reads again. [code] is KiteFFmpeg's
+     * own fixed number, the same on every platform, and not an `AVERROR_*` value.
+     */
+    public class ReadCancelled(code: Int, message: String) : FFmpegError(code, message)
+
     /** Any `AVERROR_*` code without a dedicated category above. */
     public class AvError(code: Int, message: String) : FFmpegError(code, message)
 
@@ -154,6 +161,7 @@ public sealed class FFmpegError(public val code: Int, public val message: String
         is ConnectionReset -> ConnectionReset(code, message)
         is External -> External(code, message)
         is Interrupted -> Interrupted(code, message)
+        is ReadCancelled -> ReadCancelled(code, message)
         is AvError -> AvError(code, message)
         is Internal -> Internal(message)
         is IncompatibleFFmpegRuntime -> this

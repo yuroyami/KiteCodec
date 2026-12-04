@@ -10,6 +10,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `MediaSource.cancelRead()` and `AsyncMediaSource.cancelRead()` cut the read or seek in flight
+  short without ending the source, so a player can seek during a slow network read. Before, the
+  only way was `interrupt()`, which ends the source for good (#284). A source whose
+  `recoversFromCancel` is true moves to `ReadState.NeedsSeek`: the read in flight, or the next read
+  when none runs, fails with the new `FFmpegError.ReadCancelled`, and every read fails so until a
+  seek succeeds. Every other source moves to `ReadState.Stopped`, as after `interrupt()`.
+  `readState` says which state a source is in. `MediaByteSource.cancelRead()` lets a blocking read
+  of a byte source return, and does nothing by default. On the asynchronous runtime, a seek of a
+  recovering source cuts a read that waits for bytes, instead of queueing behind it.
+
 - `FFmpeg.options(kind, name)` lists every option that one component of the running FFmpeg
   accepts, as `FFmpegOption` values: its own options first, then the options of the context it runs
   in. Before, only the typed options such as `DemuxOptions` were known, and an option outside them
@@ -89,6 +99,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **Breaking:** `FFmpegError` gains the subclass `ReadCancelled`, so a `when` over `FFmpegError`
+  without an `else` branch needs a branch for it (#284).
+- A coroutine cancelled while a read, a seek, a pause or a resume of an `AsyncMediaSource` runs in
+  FFmpeg now does what `cancelRead()` does. A source that recovers from a cancel keeps its byte
+  sources open and reads again after a seek. Before, every such cancel ended the source and closed
+  its byte sources (#284).
 - KiteFFmpeg is now built with Kotlin 2.5.0. Its klibs have ABI version 2.5.0, so a project that
   uses KiteFFmpeg on iOS, tvOS, macOS, Linux, Windows native, Android native or the web needs Kotlin
   2.5.0 too. The JVM and Android artifacts still work with Kotlin 2.4.
