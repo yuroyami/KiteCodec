@@ -329,7 +329,7 @@ public actual class MediaSink internal constructor(
         check(!headerWritten) { "Cannot add encoders after the muxer has started writing." }
         checkOpen()
         val codec = Internals.findEncoderByName(codecName)
-        if (codec == 0L) throw FFmpegException(FFmpegError.EncoderNotFound(0, "No encoder named '$codecName'"))
+        if (codec == 0L) throw FFmpegException(FFmpegError.EncoderNotFound(0, "No encoder named '$codecName'." + encoderElsewhere(codecName)))
         try {
             val context = Internals.codecCtxAlloc(codec)
             try {

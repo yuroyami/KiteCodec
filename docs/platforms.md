@@ -85,18 +85,31 @@ means that the encoder is in the build and has not encoded anything yet.
 | | macOS | iPhone and Apple TV | iOS and tvOS simulators | Linux and Windows | Android | Run on |
 | --- | --- | --- | --- | --- | --- | --- |
 | Video, software | `mpeg4`, `h263`, `mjpeg`, `png` | same | same | same | same | `mpeg4` and `mjpeg`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. `h263`, `png`, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
-| Video, hardware | `h264_videotoolbox`, `hevc_videotoolbox` | `h264_videotoolbox`, `hevc_videotoolbox` | none | none | `h264_mediacodec`, `hevc_mediacodec` | `h264_videotoolbox` on macOS: the `macos-arm64` and `vendored-lgpl` jobs. `hevc_videotoolbox`, the iPhone and Apple TV encoders and the MediaCodec encoders: built, not run. |
+| Video, software libraries | `libvpx-vp9` | none | none | `libvpx-vp9` | none | `libvpx-vp9`: an M2 Mac on the JVM and on macOS arm64 (2026-12-04). macOS x64, Linux and Windows: built, not run. |
+| Video, hardware | `h264_videotoolbox`, `hevc_videotoolbox` | `h264_videotoolbox`, `hevc_videotoolbox` | none | none | `h264_mediacodec`, `hevc_mediacodec`, `vp8_mediacodec`, `vp9_mediacodec`, `av1_mediacodec` | `h264_videotoolbox` on macOS: the `macos-arm64` and `vendored-lgpl` jobs. `hevc_videotoolbox`, the iPhone and Apple TV encoders and the MediaCodec encoders: built, not run. |
 | Audio | `aac`, `libopus`, `opus`, `libmp3lame`, `flac`, `alac`, `ac3`, `eac3`, `pcm_s16le`, `pcm_s24le`, `pcm_f32le` | same | same | same | same | `aac`, `flac` and `pcm_s16le`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. `libopus` and `libmp3lame`: an M2 Mac on the JVM and on macOS arm64 (2026-12-04). The other encoders, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
 | Subtitles | `mov_text`, `srt`, `subrip`, `ass`, `webvtt` | same | same | same | same | `mov_text`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. The other encoders, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
 
 Two encoder libraries are linked into every build: libopus (`libopus`) and LAME (`libmp3lame`).
-No video encoder library is linked: no `libx264`, `libx265` or `libsvtav1`. `mpeg4` is in every
-build, so code that must encode something without a GPL or hardware encoder always has one.
+The desktop builds (macOS, Linux and Windows) link one video encoder library: libvpx for VP9
+(`libvpx-vp9`). `mpeg4` is in every build, so code that must encode something without a GPL or
+hardware encoder always has one.
 
 - `libopus` is the default Opus encoder: `AudioEncoderSpec(codec = CodecId.Opus)` opens it.
 - `opus` is FFmpeg's own Opus encoder, and FFmpeg marks it experimental. It opens only when you
   name it with `encoder = EncoderId.Opus` and the encoder options set `strict` to `experimental`.
 - `libmp3lame` is the only MP3 encoder: `AudioEncoderSpec(codec = CodecId.Mp3)` opens it.
+- On the desktop, `libvpx-vp9` is the default VP9 encoder: `VideoEncoderSpec(codec = CodecId.Vp9)`
+  opens it. libvpx brings no VP8 encoder and no decoder, so FFmpeg's own decoders keep decoding VP8
+  and VP9.
+- No build has a software AV1 encoder. SVT-AV1 adds about 7 MB to a desktop library (measured on
+  Linux x64), which is more than the 5 MB this project accepts for one encoder. AV1 still decodes everywhere, with dav1d.
+- On Android, VP8, VP9 and AV1 encode only with MediaCodec (`vp8_mediacodec`, `vp9_mediacodec`,
+  `av1_mediacodec`), on a device whose hardware has that encoder. The iPhone, the Apple TV and the
+  web have no VP9 or AV1 encoder, and the desktop has no AV1 encoder.
+- No software H.264 or HEVC encoder is linked. x264 and x265 are GPL. OpenH264 is BSD, but Cisco
+  pays the H.264 patent royalties only for the binary that Cisco itself distributes. H.264 and HEVC
+  encoding come from VideoToolbox and MediaCodec.
 - FFmpeg's own Opus decoder decodes Opus. The libopus decoder is not in the build.
 
 ### Hardware decoding

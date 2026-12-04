@@ -454,7 +454,7 @@ public actual class MediaSink internal constructor(
         // software, pick another codec, name the build), and `when (error)` can only reach it if the
         // kind survives. The JVM twin was converted; this half was missed.
         val codec = ffkmp_find_encoder_by_name(codecName)
-            ?: throw FFmpegException(FFmpegError.EncoderNotFound(0, "No encoder named '$codecName'"))
+            ?: throw FFmpegException(FFmpegError.EncoderNotFound(0, "No encoder named '$codecName'." + encoderElsewhere(codecName)))
         val codecCtx = ffkmp_codecctx_alloc(codec)
             ?: throw FFmpegException(FFmpegError.Internal("avcodec_alloc_context3 returned NULL"))
         try {

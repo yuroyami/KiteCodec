@@ -8,7 +8,8 @@ import kotlin.jvm.JvmInline
  * encoders a build has for a format.
  *
  * Which encoders exist depends on how FFmpeg was built. The published artifacts are LGPL and
- * carry no libx264 or libx265; the software video encoder every build has is [Mpeg4].
+ * carry no libx264 or libx265; the software video encoder every build has is [Mpeg4]. The desktop
+ * builds also encode VP9 with [LibVpxVp9].
  */
 @JvmInline
 public value class EncoderId(public val name: String) {
@@ -27,12 +28,14 @@ public value class EncoderId(public val name: String) {
         /** LAME, the only MP3 encoder. Every build except the web one links it. */
         public val LibMp3Lame: EncoderId = EncoderId("libmp3lame")
 
+        /** libvpx, the default VP9 encoder. The desktop builds (macOS, Linux and Windows) link it. */
+        public val LibVpxVp9: EncoderId = EncoderId("libvpx-vp9")
+
         /** GPL or external encoders, present only in an FFmpeg built with them. */
         public val Libx264: EncoderId = EncoderId("libx264")
         public val Libx265: EncoderId = EncoderId("libx265")
-        public val LibSvtAv1: EncoderId = EncoderId("libsvtav1")
-        public val LibVpxVp9: EncoderId = EncoderId("libvpx-vp9")
         public val LibAomAv1: EncoderId = EncoderId("libaom-av1")
+        public val LibSvtAv1: EncoderId = EncoderId("libsvtav1")
 
         /** Hardware encoders. They exist only in builds with the matching platform support. */
         public val H264VideoToolbox: EncoderId = EncoderId("h264_videotoolbox")
@@ -42,6 +45,15 @@ public value class EncoderId(public val name: String) {
         public val H264Nvenc: EncoderId = EncoderId("h264_nvenc")
         public val HevcNvenc: EncoderId = EncoderId("hevc_nvenc")
         public val Av1Nvenc: EncoderId = EncoderId("av1_nvenc")
+
+        /** Android's VP8 hardware encoder. The Android builds carry it; it works where the device has one. */
+        public val Vp8MediaCodec: EncoderId = EncoderId("vp8_mediacodec")
+
+        /** Android's VP9 hardware encoder. The Android builds carry it; it works where the device has one. */
+        public val Vp9MediaCodec: EncoderId = EncoderId("vp9_mediacodec")
+
+        /** Android's AV1 hardware encoder. The Android builds carry it; it works where the device has one. */
+        public val Av1MediaCodec: EncoderId = EncoderId("av1_mediacodec")
     }
 }
 

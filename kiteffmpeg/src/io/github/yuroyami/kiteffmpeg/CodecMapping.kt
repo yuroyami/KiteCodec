@@ -69,14 +69,14 @@ internal fun CodecLookups.encoderFor(codec: CodecId, encoder: EncoderId?): Strin
     }
     if (encoder == null) {
         return defaultEncoder(id) ?: throw FFmpegException(
-            FFmpegError.EncoderNotFound(0, "This build has no encoder for '${codec.name}'."),
+            FFmpegError.EncoderNotFound(0, "This build has no encoder for '${codec.name}'." + formatEncodersElsewhere(codec)),
         )
     }
     val writes = encoderFormat(encoder.name) ?: throw FFmpegException(
         FFmpegError.EncoderNotFound(
             0,
             "No encoder named '${encoder.name}' in this build. FFmpeg.encodersFor(CodecId(\"${codec.name}\")) " +
-                "lists the ones it has for that format.",
+                "lists the ones it has for that format." + encoderElsewhere(encoder.name),
         ),
     )
     if (writes != id) {
@@ -90,3 +90,30 @@ internal fun CodecLookups.encoderFor(codec: CodecId, encoder: EncoderId?): Strin
     }
     return encoder.name
 }
+
+/** The builds that carry an encoder that only some builds link, by encoder name (#219). */
+private val ENCODER_PLATFORMS: Map<String, String> = run {
+    val desktop = "the desktop builds only: the JVM and Kotlin/Native on macOS, Linux and Windows"
+    val android = "the Android builds only, on a device that has that hardware encoder"
+    mapOf(
+        EncoderId.LibVpxVp9.name to desktop,
+        EncoderId.Vp8MediaCodec.name to android,
+        EncoderId.Vp9MediaCodec.name to android,
+        EncoderId.Av1MediaCodec.name to android,
+    )
+}
+
+/** The encoders of [ENCODER_PLATFORMS] for each format they write. */
+private val FORMAT_ENCODERS: Map<String, List<EncoderId>> = mapOf(
+    "vp8" to listOf(EncoderId.Vp8MediaCodec),
+    "vp9" to listOf(EncoderId.LibVpxVp9, EncoderId.Vp9MediaCodec),
+    "av1" to listOf(EncoderId.Av1MediaCodec),
+)
+
+/** A sentence that names the builds carrying encoder [name], or an empty string when all or none do. */
+internal fun encoderElsewhere(name: String): String =
+    ENCODER_PLATFORMS[name]?.let { " The encoder '$name' is in $it." }.orEmpty()
+
+/** Sentences that name the builds carrying an encoder for [codec], or an empty string. */
+internal fun formatEncodersElsewhere(codec: CodecId): String =
+    FORMAT_ENCODERS[codec.name].orEmpty().joinToString("") { encoderElsewhere(it.name) }

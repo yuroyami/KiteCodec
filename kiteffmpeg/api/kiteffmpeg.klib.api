@@ -3007,6 +3007,8 @@ final value class io.github.yuroyami.kiteffmpeg/EncoderId { // io.github.yuroyam
     final object Companion { // io.github.yuroyami.kiteffmpeg/EncoderId.Companion|null[0]
         final val Aac // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.Aac|{}Aac[0]
             final fun <get-Aac>(): io.github.yuroyami.kiteffmpeg/EncoderId // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.Aac.<get-Aac>|<get-Aac>(){}[0]
+        final val Av1MediaCodec // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.Av1MediaCodec|{}Av1MediaCodec[0]
+            final fun <get-Av1MediaCodec>(): io.github.yuroyami.kiteffmpeg/EncoderId // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.Av1MediaCodec.<get-Av1MediaCodec>|<get-Av1MediaCodec>(){}[0]
         final val Av1Nvenc // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.Av1Nvenc|{}Av1Nvenc[0]
             final fun <get-Av1Nvenc>(): io.github.yuroyami.kiteffmpeg/EncoderId // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.Av1Nvenc.<get-Av1Nvenc>|<get-Av1Nvenc>(){}[0]
         final val Flac // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.Flac|{}Flac[0]
@@ -3047,6 +3049,10 @@ final value class io.github.yuroyami.kiteffmpeg/EncoderId { // io.github.yuroyam
             final fun <get-PcmS16>(): io.github.yuroyami.kiteffmpeg/EncoderId // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.PcmS16.<get-PcmS16>|<get-PcmS16>(){}[0]
         final val Png // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.Png|{}Png[0]
             final fun <get-Png>(): io.github.yuroyami.kiteffmpeg/EncoderId // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.Png.<get-Png>|<get-Png>(){}[0]
+        final val Vp8MediaCodec // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.Vp8MediaCodec|{}Vp8MediaCodec[0]
+            final fun <get-Vp8MediaCodec>(): io.github.yuroyami.kiteffmpeg/EncoderId // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.Vp8MediaCodec.<get-Vp8MediaCodec>|<get-Vp8MediaCodec>(){}[0]
+        final val Vp9MediaCodec // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.Vp9MediaCodec|{}Vp9MediaCodec[0]
+            final fun <get-Vp9MediaCodec>(): io.github.yuroyami.kiteffmpeg/EncoderId // io.github.yuroyami.kiteffmpeg/EncoderId.Companion.Vp9MediaCodec.<get-Vp9MediaCodec>|<get-Vp9MediaCodec>(){}[0]
     }
 }
 

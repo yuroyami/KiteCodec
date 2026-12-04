@@ -84,6 +84,21 @@ val spec = VideoEncoderSpec(
 
 A raw option that sets the same thing as one of these fields is refused once the field is set, for example `color_trc` beside `color` or `aspect` beside `sampleAspectRatio`.
 
+### VP9, AV1 and H.264
+
+The desktop builds (macOS, Linux and Windows, on the JVM and natively) encode VP9 with libvpx (`libvpx-vp9`). It is the default VP9 encoder, so the spec needs no `encoder`:
+
+```kotlin
+// VP9 goes into WebM, Matroska or MP4.
+val vp9 = webmSink.addVideoEncoder(VideoEncoderSpec(codec = CodecId.Vp9, width = 1280, height = 720, frameRate = Rational(30, 1)))
+```
+
+- On Android, VP8, VP9 and AV1 encode only in hardware. Pass `encoder = EncoderId.Vp8MediaCodec`, `Vp9MediaCodec` or `Av1MediaCodec`, and ask `FFmpeg.encodersFor` first, because not every device has the encoder.
+- The iPhone, Apple TV and web builds have no VP9 or AV1 encoder. The desktop builds have no AV1 encoder: SVT-AV1 would add about 7 MB to a desktop library (measured on Linux x64).
+- H.264 and HEVC encode only in hardware: VideoToolbox on Apple platforms and MediaCodec on Android. x264 is GPL, and OpenH264's patent cover is only for the binary that Cisco itself distributes, so no software H.264 encoder is linked.
+
+A spec for an encoder that the build lacks throws `FFmpegException` with `FFmpegError.EncoderNotFound`. For these encoders the message names the builds that carry them.
+
 ### Per-encoder options
 
 The `options` map is set on the encoder with `av_opt_set`. The keys are the FFmpeg option names, so an option that `ffmpeg -h encoder=mpeg4` lists for the encoder you use is valid. A key that sets the same thing as a typed field is refused with an `FFmpegException` that names both: `b`, `bit_rate`, `g`, `gop_size`, `pix_fmt`, `width`, `height`, `video_size`, `time_base`, `framerate` and `r` for video, and `b`, `bit_rate`, `ar`, `sample_rate`, `ac`, `channels`, `sample_fmt` and `time_base` for audio:

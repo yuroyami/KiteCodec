@@ -105,7 +105,7 @@ private fun printInfo() {
     println("  libavutil ${v.avutil}  libavcodec ${v.avcodec}  libavformat ${v.avformat}")
     println("  libavfilter ${v.avfilter}  libswscale ${v.swscale}  libswresample ${v.swresample}")
     println()
-    val encoders = listOf("libx264", "libx265", "libsvtav1", "mpeg4", "mjpeg", "aac", "libopus", "libmp3lame", "flac", "h264_videotoolbox")
+    val encoders = listOf("libx264", "libx265", "libsvtav1", "libvpx-vp9", "mpeg4", "mjpeg", "aac", "libopus", "libmp3lame", "flac", "h264_videotoolbox")
     val filters  = listOf("scale", "eq", "overlay", "rotate", "amix", "drawtext", "vignette", "atempo")
     println("encoders: " + encoders.joinToString { "$it=${if (FFmpeg.hasEncoder(it)) "✓" else "✗"}" })
     println("filters:  " + filters.joinToString  { "$it=${if (FFmpeg.hasFilter(it))  "✓" else "✗"}" })

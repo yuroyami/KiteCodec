@@ -831,6 +831,7 @@ public final class io/github/yuroyami/kiteffmpeg/EncoderId {
 
 public final class io/github/yuroyami/kiteffmpeg/EncoderId$Companion {
 	public final fun getAac-UsSyQmc ()Ljava/lang/String;
+	public final fun getAv1MediaCodec-UsSyQmc ()Ljava/lang/String;
 	public final fun getAv1Nvenc-UsSyQmc ()Ljava/lang/String;
 	public final fun getFlac-UsSyQmc ()Ljava/lang/String;
 	public final fun getH264MediaCodec-UsSyQmc ()Ljava/lang/String;
@@ -851,6 +852,8 @@ public final class io/github/yuroyami/kiteffmpeg/EncoderId$Companion {
 	public final fun getOpus-UsSyQmc ()Ljava/lang/String;
 	public final fun getPcmS16-UsSyQmc ()Ljava/lang/String;
 	public final fun getPng-UsSyQmc ()Ljava/lang/String;
+	public final fun getVp8MediaCodec-UsSyQmc ()Ljava/lang/String;
+	public final fun getVp9MediaCodec-UsSyQmc ()Ljava/lang/String;
 }
 
 public final class io/github/yuroyami/kiteffmpeg/FFmpeg {

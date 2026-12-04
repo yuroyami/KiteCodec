@@ -10,6 +10,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The desktop builds can now write VP9 with libvpx (#219). The desktop builds are the macOS, Linux
+  and Windows ones: the native libraries of the JVM jar and the `macosArm64`, `macosX64`,
+  `linuxX64`, `linuxArm64` and `mingwX64` klibs. libvpx 1.17.0 builds from its release tarball,
+  which `BuildVpxTask` pins by SHA-256, with the VP9 encoder only. FFmpeg's own decoders keep
+  decoding VP8 and VP9, because the build has no VP8 encoder and no libvpx decoder.
+  `VideoEncoderSpec(codec = CodecId.Vp9)` opens libvpx on the desktop. libvpx is BSD-3-Clause, and
+  Google's patent grant comes with it. The jar and each desktop release zip carry both texts.
+
+  The Android builds gain the MediaCodec encoders of VP8, VP9 and AV1, as
+  `EncoderId.Vp8MediaCodec`, `Vp9MediaCodec` and `Av1MediaCodec`. They encode only on a device that
+  has the hardware encoder. The iPhone, Apple TV and web builds are unchanged.
+
+  An `EncoderNotFound` error for libvpx or for a MediaCodec encoder now names the builds that carry
+  it, and so does the error for a format without an encoder in the build.
+
+  No build has a software AV1 encoder. SVT-AV1 was built and measured: it added 6,995,056 bytes to
+  the stripped Linux x64 JNI library, more than the 5,000,000 bytes this project accepts for one
+  encoder. No build has a software H.264 encoder either. x264 is GPL, and OpenH264's patent cover is
+  only for the binary that Cisco itself distributes. H.264 encoding comes from VideoToolbox and
+  MediaCodec.
+
+  The desktop JNI libraries grow by 6.2 to 6.6 percent, stripped as they ship. The Android libraries
+  grow by the MediaCodec encoders only:
+
+  | Library | Before | After | Change | gzip -6 after |
+  | --- | --- | --- | --- | --- |
+  | Android `armeabi-v7a` | 16,836,120 bytes | 16,844,552 bytes | +8,432 bytes | 8,645,852 bytes |
+  | Android `arm64-v8a` | 18,307,560 bytes | 18,322,896 bytes | +15,336 bytes | 9,024,695 bytes |
+  | Android `x86_64` | 23,486,160 bytes | 23,501,392 bytes | +15,232 bytes | 10,028,009 bytes |
+  | JVM `linux-arm64` | 18,198,664 bytes | 19,388,784 bytes | +1,190,120 bytes | 9,562,917 bytes |
+  | JVM `linux-x64` | 23,802,576 bytes | 25,327,832 bytes | +1,525,256 bytes | 10,804,228 bytes |
+  | JVM `macos-arm64` | 18,199,520 bytes | 19,334,576 bytes | +1,135,056 bytes | 9,397,861 bytes |
+  | JVM `macos-x64` | 22,801,824 bytes | 24,296,032 bytes | +1,494,208 bytes | 10,760,409 bytes |
+  | JVM `windows-x64` | 24,720,896 bytes | 26,278,912 bytes | +1,558,016 bytes | 11,528,154 bytes |
+
 - Every native build can now write Opus with libopus and MP3 with LAME (#220). libopus 1.6.1 and
   LAME 3.100 build from their release tarballs, which the build tasks pin by SHA-256, and every
   tree links them, as it links dav1d. `AudioEncoderSpec(codec = CodecId.Opus)` now opens libopus,

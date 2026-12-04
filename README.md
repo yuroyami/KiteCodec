@@ -294,12 +294,16 @@ player.
 
 ## A few limitations to know about
 
-- No video encoder library is linked: no `libx264`, `libx265` or `libsvtav1`. The software video
-  encoders are `mpeg4`, `h263`, `mjpeg` and `png`. The audio ones are `aac`, `libopus` (the
-  default for Opus), FFmpeg's own `opus`, `libmp3lame` (LAME, for MP3), `flac`, `alac`, `ac3`,
-  `eac3` and three PCM formats. The web build encodes nothing. The hardware encoders are
-  VideoToolbox H.264 and HEVC on macOS, the iPhone and the Apple TV (not the simulators), and
-  MediaCodec H.264 and HEVC on Android.
+- The software video encoders are `mpeg4`, `h263`, `mjpeg` and `png`. The desktop builds (macOS,
+  Linux and Windows, on the JVM and natively) also encode VP9 with `libvpx-vp9`. No software AV1
+  encoder is linked, because SVT-AV1 would add about 7 MB to a desktop library (measured on Linux
+  x64). No software H.264 or HEVC encoder is linked either: `libx264` and `libx265` are GPL, and
+  OpenH264's patent cover is only for Cisco's own binary. H.264 comes from the hardware encoders.
+  The audio encoders are `aac`, `libopus` (the default for Opus), FFmpeg's own `opus`,
+  `libmp3lame` (LAME, for MP3), `flac`, `alac`, `ac3`, `eac3` and three PCM formats. The web build
+  encodes nothing. The hardware encoders are VideoToolbox H.264 and HEVC on macOS, the iPhone and
+  the Apple TV (not the simulators), and MediaCodec H.264, HEVC, VP8, VP9 and AV1 on Android, where
+  the device has them.
   Decoding covers far more formats than encoding.
 - No GPL build is published, because a GPL FFmpeg would make your whole app GPL-3.0, which a
   library should not decide for you. You can still build KiteFFmpeg against a GPL FFmpeg of your
@@ -321,7 +325,8 @@ Missing features and known bugs are [open issues](https://github.com/yuroyami/Ki
 ## Licensing
 
 KiteFFmpeg's own code is Apache-2.0. The embedded FFmpeg is LGPL-2.1-or-later, LAME (the MP3
-encoder) is LGPL-2.0-or-later, dav1d is BSD-2-Clause and libopus is BSD-3-Clause. Nothing in the
+encoder) is LGPL-2.0-or-later, dav1d is BSD-2-Clause and libopus is BSD-3-Clause. The desktop
+builds add libvpx (BSD-3-Clause). Nothing in the
 published artifacts is GPL, so your app keeps its own license. An app that links LGPL code
 statically has three duties, for FFmpeg and for LAME:
 
