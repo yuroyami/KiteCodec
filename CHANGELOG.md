@@ -353,6 +353,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A bake now builds a dav1d, libopus, LAME or libvpx tree again when the tree has no bake record
+  (#300). Before, the bake reused such a tree, so an FFmpeg tree could link an old dav1d and still
+  read as current. The record of an FFmpeg tree now also holds a digest of the record of each
+  dependency tree, so a new release in a dependency tree bakes the FFmpeg tree again. Every local
+  FFmpeg tree reads as stale once after this change.
 - Each FFmpeg release zip now carries `COPYING.dav1d` at its root. `package-ffmpeg.sh` copied
   dav1d's licence into its staging folder but never added it to the zip, so the zips that it
   packaged lack the file. The script now checks the finished zip for every licence text.

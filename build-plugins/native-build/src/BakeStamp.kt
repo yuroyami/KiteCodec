@@ -24,13 +24,24 @@ object BakeStamp {
     /**
      * True when [outputDir] holds every one of [requiredFiles] and its record equals [inputs].
      *
-     * A tree that has its files but no record was made before the record existed. It is reused
-     * without a record, because a rebuild takes a long time. Delete the folder to bake it again.
+     * A tree that has its files but no record was made before the record existed. When
+     * [reuseUnrecorded] is true, it is reused, because a rebuild takes a long time. A dependency
+     * tree passes false, because nothing then says which release it holds (#300).
      */
-    fun isCurrent(outputDir: File, inputs: String, requiredFiles: List<String>, label: String): Boolean {
+    fun isCurrent(
+        outputDir: File,
+        inputs: String,
+        requiredFiles: List<String>,
+        label: String,
+        reuseUnrecorded: Boolean = true,
+    ): Boolean {
         if (requiredFiles.any { !outputDir.resolve(it).isFile }) return false
         val stamp = outputDir.resolve(FILE_NAME)
         if (!stamp.isFile) {
+            if (!reuseUnrecorded) {
+                BuildLog.lifecycle("[KiteFFmpeg] baking $label again at $outputDir: it has no bake record")
+                return false
+            }
             BuildLog.lifecycle("[KiteFFmpeg] reusing $label at $outputDir. It has no bake record. Delete the folder to bake it again.")
             return true
         }
@@ -43,6 +54,10 @@ object BakeStamp {
         outputDir.mkdirs()
         outputDir.resolve(FILE_NAME).writeText(inputs)
     }
+
+    /** A digest of the record in [outputDir], or null when the folder has none. */
+    fun recordDigest(outputDir: File): String? =
+        outputDir.resolve(FILE_NAME).takeIf { it.isFile }?.let { digest(it.readBytes()) }
 
     private fun digest(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }.take(16)

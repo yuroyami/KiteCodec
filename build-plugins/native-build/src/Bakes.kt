@@ -93,19 +93,7 @@ object Bakes {
         if (target.isDesktop) vpx(repoRoot, target, kotlinVersion)
         val task = ffmpegTask(repoRoot, target, selfContained)
         val output = task.outputDir.get().asFile
-        // The bundled libraries are inputs too: a new release of one must reach the tree that
-        // carries its archive, and FFmpeg's configure line does not change with it.
-        val bundled = listOf(
-            "dav1d=${BuildDav1dTask.DEFAULT_SOURCE_REF}@${BuildDav1dTask.DEFAULT_SOURCE_COMMIT}",
-            "opus=${BuildOpusTask.SOURCE.version}@${BuildOpusTask.SOURCE.sha256}",
-            "lame=${BuildLameTask.SOURCE.version}@${BuildLameTask.SOURCE.sha256}",
-        ) + desktopBundled(target) + hardwareStampValues(target)
-        val inputs = BakeStamp.inputs(
-            task.name,
-            listOf(target.dirName, task.sourceRef.get(), task.sourceCommit.get(), "selfContained=$selfContained") +
-                floors(target) + bundled,
-            ffmpegStampFiles(task),
-        )
+        val inputs = ffmpegInputs(repoRoot, task, selfContained)
         val evidence = output.resolve(BuildFFmpegTask.CONFIGURE_EVIDENCE_RELATIVE_PATH)
         val stale = if (evidence.isFile) {
             BuildFFmpegTask.staleReason(evidence.readText().trim(), task.expectedRecipeFingerprint().toList())
@@ -128,7 +116,59 @@ object Bakes {
         BakeStamp.record(output, inputs)
     }
 
-    fun dav1d(repoRoot: File, target: TargetTriple, kotlinVersion: String = KOTLIN_VERSION) {
+    /** The inputs that the bake record of the FFmpeg tree of [task] holds. */
+    fun ffmpegInputs(repoRoot: File, task: BuildFFmpegTask, selfContained: Boolean): String {
+        val target = task.target.get()
+        // The bundled libraries are inputs too: a new release of one must reach the tree that
+        // carries its archive, and FFmpeg's configure line does not change with it.
+        val bundled = listOf(
+            "dav1d=${BuildDav1dTask.DEFAULT_SOURCE_REF}@${BuildDav1dTask.DEFAULT_SOURCE_COMMIT}",
+            "opus=${BuildOpusTask.SOURCE.version}@${BuildOpusTask.SOURCE.sha256}",
+            "lame=${BuildLameTask.SOURCE.version}@${BuildLameTask.SOURCE.sha256}",
+        ) + desktopBundled(target) + hardwareStampValues(target) + dependencyRecords(repoRoot, target)
+        return BakeStamp.inputs(
+            task.name,
+            listOf(target.dirName, task.sourceRef.get(), task.sourceCommit.get(), "selfContained=$selfContained") +
+                floors(target) + bundled,
+            ffmpegStampFiles(task),
+        )
+    }
+
+    /**
+     * The bake record of each dependency tree that the FFmpeg tree of [target] links, as a digest.
+     * A new release in a dependency tree then bakes the FFmpeg tree again (#300).
+     */
+    fun dependencyRecords(repoRoot: File, target: TargetTriple): List<String> =
+        DEPENDENCY_TREES.mapNotNull { name ->
+            BakeStamp.recordDigest(dependencyTree(repoRoot, target, name))?.let { "$name-tree=$it" }
+        }
+
+    private val DEPENDENCY_TREES = listOf("dav1d", "opus", "lame", "vpx")
+
+    private fun dependencyTree(repoRoot: File, target: TargetTriple, name: String): File =
+        repoRoot.resolve("native-libs/deps/${target.dirName}/$name")
+
+    /**
+     * Runs [build] unless the dependency tree in [output] is current, then records [inputs]. A tree
+     * without a record is built again, because nothing says which release it holds (#300).
+     */
+    private fun bakeDependency(output: File, inputs: String, required: List<String>, label: String, build: () -> Unit) {
+        if (BakeStamp.isCurrent(output, inputs, required, label, reuseUnrecorded = false)) return
+        build()
+        BakeStamp.record(output, inputs)
+    }
+
+    /** How a dependency bake builds its tree: it fetches the konan sysroot of [target] first. */
+    private fun buildStep(target: TargetTriple, kotlinVersion: String): (run: () -> Unit) -> Unit = { run ->
+        ensureKonanSysroot(target.konanTargetName, kotlinVersion)
+        run()
+    }
+
+    fun dav1d(repoRoot: File, target: TargetTriple, kotlinVersion: String = KOTLIN_VERSION) =
+        dav1d(repoRoot, target, buildStep(target, kotlinVersion))
+
+    /** Bakes dav1d for [target], with [build] as the step that builds it. */
+    internal fun dav1d(repoRoot: File, target: TargetTriple, build: (run: () -> Unit) -> Unit) {
         if (target !in BuildDav1dTask.SUPPORTED_TARGETS) return
         val task = BuildDav1dTask().apply {
             name = "buildDav1dFor${target.commandSuffix}"
@@ -136,23 +176,24 @@ object Bakes {
             sourceRef.set(BuildDav1dTask.DEFAULT_SOURCE_REF)
             sourceCommit.set(BuildDav1dTask.DEFAULT_SOURCE_COMMIT)
             sourceDir.set(repoRoot.resolve("vendor/dav1d"))
-            outputDir.set(repoRoot.resolve("native-libs/deps/${target.dirName}/dav1d"))
+            outputDir.set(dependencyTree(repoRoot, target, "dav1d"))
         }
         val output = task.outputDir.get().asFile
         val inputs = BakeStamp.inputs(task.name, listOf(target.dirName, task.sourceRef.get(), task.sourceCommit.get()) + floors(target))
-        if (BakeStamp.isCurrent(output, inputs, listOf("lib/libdav1d.a", "include/dav1d/dav1d.h"), "dav1d for ${target.dirName}")) return
-        ensureKonanSysroot(target.konanTargetName, kotlinVersion)
-        task.run()
-        BakeStamp.record(output, inputs)
+        bakeDependency(output, inputs, listOf("lib/libdav1d.a", "include/dav1d/dav1d.h"), "dav1d for ${target.dirName}") { build { task.run() } }
     }
 
     /** Bakes libopus for [target] into `native-libs/deps/<target>/opus` (#220). */
-    fun opus(repoRoot: File, target: TargetTriple, kotlinVersion: String = KOTLIN_VERSION) {
+    fun opus(repoRoot: File, target: TargetTriple, kotlinVersion: String = KOTLIN_VERSION) =
+        opus(repoRoot, target, buildStep(target, kotlinVersion))
+
+    /** Bakes libopus for [target], with [build] as the step that builds it. */
+    internal fun opus(repoRoot: File, target: TargetTriple, build: (run: () -> Unit) -> Unit) {
         val task = BuildOpusTask().apply {
             name = "buildOpusFor${target.commandSuffix}"
             this.target.set(target)
             sourceTarball.set(repoRoot.resolve("vendor/opus/${BuildOpusTask.SOURCE.fileName}"))
-            outputDir.set(repoRoot.resolve("native-libs/deps/${target.dirName}/opus"))
+            outputDir.set(dependencyTree(repoRoot, target, "opus"))
         }
         val output = task.outputDir.get().asFile
         val inputs = BakeStamp.inputs(
@@ -161,19 +202,20 @@ object Bakes {
                 BuildOpusTask.MESON_OPTIONS + floors(target),
         )
         val required = listOf("lib/libopus.a", "include/opus/opus.h", BuildOpusTask.LICENSE_FILE)
-        if (BakeStamp.isCurrent(output, inputs, required, "libopus for ${target.dirName}")) return
-        ensureKonanSysroot(target.konanTargetName, kotlinVersion)
-        task.run()
-        BakeStamp.record(output, inputs)
+        bakeDependency(output, inputs, required, "libopus for ${target.dirName}") { build { task.run() } }
     }
 
     /** Bakes LAME's libmp3lame for [target] into `native-libs/deps/<target>/lame` (#220). */
-    fun lame(repoRoot: File, target: TargetTriple, kotlinVersion: String = KOTLIN_VERSION) {
+    fun lame(repoRoot: File, target: TargetTriple, kotlinVersion: String = KOTLIN_VERSION) =
+        lame(repoRoot, target, buildStep(target, kotlinVersion))
+
+    /** Bakes LAME for [target], with [build] as the step that builds it. */
+    internal fun lame(repoRoot: File, target: TargetTriple, build: (run: () -> Unit) -> Unit) {
         val task = BuildLameTask().apply {
             name = "buildLameFor${target.commandSuffix}"
             this.target.set(target)
             sourceTarball.set(repoRoot.resolve("vendor/lame/${BuildLameTask.SOURCE.fileName}"))
-            outputDir.set(repoRoot.resolve("native-libs/deps/${target.dirName}/lame"))
+            outputDir.set(dependencyTree(repoRoot, target, "lame"))
         }
         val output = task.outputDir.get().asFile
         val inputs = BakeStamp.inputs(
@@ -182,10 +224,7 @@ object Bakes {
                 floors(target),
         )
         val required = listOf("lib/libmp3lame.a", "include/lame/lame.h", BuildLameTask.LICENSE_FILE)
-        if (BakeStamp.isCurrent(output, inputs, required, "LAME for ${target.dirName}")) return
-        ensureKonanSysroot(target.konanTargetName, kotlinVersion)
-        task.run()
-        BakeStamp.record(output, inputs)
+        bakeDependency(output, inputs, required, "LAME for ${target.dirName}") { build { task.run() } }
     }
 
     /**
@@ -196,13 +235,17 @@ object Bakes {
         if (target.isDesktop) listOf("vpx=${BuildVpxTask.SOURCE.version}@${BuildVpxTask.SOURCE.sha256}") else emptyList()
 
     /** Bakes libvpx, with the VP9 encoder only, for a desktop [target] into `native-libs/deps/<target>/vpx` (#219). */
-    fun vpx(repoRoot: File, target: TargetTriple, kotlinVersion: String = KOTLIN_VERSION) {
+    fun vpx(repoRoot: File, target: TargetTriple, kotlinVersion: String = KOTLIN_VERSION) =
+        vpx(repoRoot, target, buildStep(target, kotlinVersion))
+
+    /** Bakes libvpx for a desktop [target], with [build] as the step that builds it. */
+    internal fun vpx(repoRoot: File, target: TargetTriple, build: (run: () -> Unit) -> Unit) {
         if (target !in BuildVpxTask.SUPPORTED_TARGETS || "vpx" !in BuildFFmpegTask.DESKTOP_VIDEO_DEPS) return
         val task = BuildVpxTask().apply {
             name = "buildVpxFor${target.commandSuffix}"
             this.target.set(target)
             sourceTarball.set(repoRoot.resolve("vendor/libvpx/${BuildVpxTask.SOURCE.fileName}"))
-            outputDir.set(repoRoot.resolve("native-libs/deps/${target.dirName}/vpx"))
+            outputDir.set(dependencyTree(repoRoot, target, "vpx"))
         }
         val output = task.outputDir.get().asFile
         val inputs = BakeStamp.inputs(
@@ -211,10 +254,7 @@ object Bakes {
                 BuildVpxTask.CONFIGURE_OPTIONS + floors(target) + VendoredTarball.STATIC_PKG_CONFIG,
         )
         val required = listOf("lib/libvpx.a", "include/vpx/vp8cx.h", BuildVpxTask.LICENSE_FILE, BuildVpxTask.PATENTS_FILE)
-        if (BakeStamp.isCurrent(output, inputs, required, "libvpx for ${target.dirName}")) return
-        ensureKonanSysroot(target.konanTargetName, kotlinVersion)
-        task.run()
-        BakeStamp.record(output, inputs)
+        bakeDependency(output, inputs, required, "libvpx for ${target.dirName}") { build { task.run() } }
     }
 
     fun assChain(repoRoot: File, target: TargetTriple, kotlinVersion: String = KOTLIN_VERSION) {
