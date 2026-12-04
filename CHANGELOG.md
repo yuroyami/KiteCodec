@@ -107,6 +107,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `AudioSpec`. They keep their constructors, `copy`, `equals`, `hashCode` and `toString`, but they
   no longer destructure, so `val (a, b) = info` does not compile. Read the properties by name
   instead. From now on, a new field in one of these types keeps compiled callers working (#247).
+- **Breaking:** `HardwareAccel` is now a value class over FFmpeg's device type name, such as
+  `videotoolbox` or `d3d11va`, instead of an enum. `HardwareAccel.VideoToolbox` and
+  `HardwareAccel.D3d11va` keep their names, so most calls compile unchanged. `entries`, `valueOf`
+  and `ordinal` are gone, and a `when` over `HardwareAccel` needs an `else` branch, because the set
+  of device types is open. `name` now answers FFmpeg's name, such as `videotoolbox`, not
+  `VideoToolbox`. On the JVM, the compiled name of `MediaSource.openDecoder` and
+  `AsyncMediaSource.openDecoder` changes, so a compiled caller of either must compile again.
+  Before, the enum could not take a new accelerator without a break, and a caller could not name
+  a device type that it did not list (#287).
 - The native libraries are now built from FFmpeg 9.1 and dav1d 1.5.5, and the web codec modules
   from FFmpeg 9.1. Before, they were built from FFmpeg 9.0.2 and dav1d 1.5.4. FFmpeg 9.1 keeps the
   library major versions of 9.0, and the fifteen KiteFFmpeg patches carry over. The prebuilt trees

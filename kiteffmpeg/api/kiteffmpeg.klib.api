@@ -317,17 +317,6 @@ final enum class io.github.yuroyami.kiteffmpeg/FieldOrder : kotlin/Enum<io.githu
     final object Companion // io.github.yuroyami.kiteffmpeg/FieldOrder.Companion|null[0]
 }
 
-final enum class io.github.yuroyami.kiteffmpeg/HardwareAccel : kotlin/Enum<io.github.yuroyami.kiteffmpeg/HardwareAccel> { // io.github.yuroyami.kiteffmpeg/HardwareAccel|null[0]
-    enum entry D3d11va // io.github.yuroyami.kiteffmpeg/HardwareAccel.D3d11va|null[0]
-    enum entry VideoToolbox // io.github.yuroyami.kiteffmpeg/HardwareAccel.VideoToolbox|null[0]
-
-    final val entries // io.github.yuroyami.kiteffmpeg/HardwareAccel.entries|#static{}entries[0]
-        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.kiteffmpeg/HardwareAccel> // io.github.yuroyami.kiteffmpeg/HardwareAccel.entries.<get-entries>|<get-entries>#static(){}[0]
-
-    final fun valueOf(kotlin/String): io.github.yuroyami.kiteffmpeg/HardwareAccel // io.github.yuroyami.kiteffmpeg/HardwareAccel.valueOf|valueOf#static(kotlin.String){}[0]
-    final fun values(): kotlin/Array<io.github.yuroyami.kiteffmpeg/HardwareAccel> // io.github.yuroyami.kiteffmpeg/HardwareAccel.values|values#static(){}[0]
-}
-
 final enum class io.github.yuroyami.kiteffmpeg/MatroskaSkipType : kotlin/Enum<io.github.yuroyami.kiteffmpeg/MatroskaSkipType> { // io.github.yuroyami.kiteffmpeg/MatroskaSkipType|null[0]
     enum entry Advertisement // io.github.yuroyami.kiteffmpeg/MatroskaSkipType.Advertisement|null[0]
     enum entry EndCredits // io.github.yuroyami.kiteffmpeg/MatroskaSkipType.EndCredits|null[0]
@@ -3089,6 +3078,24 @@ final value class io.github.yuroyami.kiteffmpeg/FFmpegOptionType { // io.github.
             final fun <get-Unsigned>(): io.github.yuroyami.kiteffmpeg/FFmpegOptionType // io.github.yuroyami.kiteffmpeg/FFmpegOptionType.Companion.Unsigned.<get-Unsigned>|<get-Unsigned>(){}[0]
         final val VideoRate // io.github.yuroyami.kiteffmpeg/FFmpegOptionType.Companion.VideoRate|{}VideoRate[0]
             final fun <get-VideoRate>(): io.github.yuroyami.kiteffmpeg/FFmpegOptionType // io.github.yuroyami.kiteffmpeg/FFmpegOptionType.Companion.VideoRate.<get-VideoRate>|<get-VideoRate>(){}[0]
+    }
+}
+
+final value class io.github.yuroyami.kiteffmpeg/HardwareAccel { // io.github.yuroyami.kiteffmpeg/HardwareAccel|null[0]
+    constructor <init>(kotlin/String) // io.github.yuroyami.kiteffmpeg/HardwareAccel.<init>|<init>(kotlin.String){}[0]
+
+    final val name // io.github.yuroyami.kiteffmpeg/HardwareAccel.name|{}name[0]
+        final fun <get-name>(): kotlin/String // io.github.yuroyami.kiteffmpeg/HardwareAccel.name.<get-name>|<get-name>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/HardwareAccel.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.kiteffmpeg/HardwareAccel.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.kiteffmpeg/HardwareAccel.toString|toString(){}[0]
+
+    final object Companion { // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion|null[0]
+        final val D3d11va // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion.D3d11va|{}D3d11va[0]
+            final fun <get-D3d11va>(): io.github.yuroyami.kiteffmpeg/HardwareAccel // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion.D3d11va.<get-D3d11va>|<get-D3d11va>(){}[0]
+        final val VideoToolbox // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion.VideoToolbox|{}VideoToolbox[0]
+            final fun <get-VideoToolbox>(): io.github.yuroyami.kiteffmpeg/HardwareAccel // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion.VideoToolbox.<get-VideoToolbox>|<get-VideoToolbox>(){}[0]
     }
 }
 
