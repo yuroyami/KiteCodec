@@ -9,10 +9,9 @@ import ffmpeg.ffkmp_codec_id_name
 import ffmpeg.ffkmp_codecctx_alloc
 import ffmpeg.ffkmp_codecctx_free
 import ffmpeg.ffkmp_codecctx_from_par
+import ffmpeg.ffkmp_codecctx_route_state
 import ffmpeg.ffkmp_codecctx_set_opt
 import ffmpeg.ffkmp_codecctx_open
-import ffmpeg.ffkmp_codecctx_use_d3d11va
-import ffmpeg.ffkmp_codecctx_use_videotoolbox
 import ffmpeg.ffkmp_codecctx_receive_frame
 import ffmpeg.ffkmp_codecctx_send_packet
 import ffmpeg.ffkmp_codecpar_bit_rate
@@ -433,7 +432,10 @@ public actual class MediaSource internal constructor(
             val copyInfo = if (decoder == null) copyByIndex[index] else null
             try {
                 when {
-                    decoder != null -> sendAndDrain(decoder, packet, frame, onFrame)
+                    decoder != null -> {
+                        sendAndDrain(decoder, packet, frame, onFrame)
+                        decoder.reportRoute()
+                    }
                     copyInfo != null -> onPacket(packet, copyInfo)
                 }
             } finally {
@@ -443,6 +445,7 @@ public actual class MediaSource internal constructor(
         // EOF on the container. Flush each decoder's buffered frames.
         for (decoder in decoders) {
             sendAndDrain(decoder, null, frame, onFrame)
+            decoder.reportRoute()
         }
     }
 
@@ -923,13 +926,20 @@ internal class StopDemux : Throwable()
 private class DecoderState(
     val stream: StreamInfo,
     val codecCtx: CPointer<kc_codec_ctx>,
+    private val report: RouteReport? = null,
 ) {
     fun free() = ffkmp_codecctx_free(codecCtx)
+
+    /** Logs which decoder of the AV1 route runs, once it is known (#288). */
+    fun reportRoute() {
+        report?.observe(ffkmp_codecctx_route_state(codecCtx))
+    }
 
     companion object {
         /**
          * Opens the decoder of [stream]. With [hardware], a video stream first tries this
          * platform's hardware decoder and falls back to software when that does not open (#273).
+         * An AV1 stream takes the AV1 route, which falls back when no hardware picture comes (#288).
          */
         fun open(ctx: CPointer<kc_fmt_ctx>, stream: StreamInfo, hardware: Boolean = false): DecoderState {
             val accel = if (hardware && stream.type == MediaType.Video) platformVideoAccel() else null
@@ -948,6 +958,13 @@ private class DecoderState(
                 ?: throw FFmpegException(FFmpegError.Internal("Stream ${stream.index} disappeared"))
             val codecpar = ffkmp_stream_codecpar(streamPtr)
                 ?: throw FFmpegException(FFmpegError.Internal("Stream ${stream.index} missing codecpar"))
+            val configure: (CPointer<kc_codec_ctx>) -> Unit = { codecCtx ->
+                check0(ffkmp_codecctx_from_par(codecCtx, codecpar), "avcodec_parameters_to_context")
+                stream.packetTimeBaseOption?.let { check0(ffkmp_codecctx_set_opt(codecCtx, "pkt_timebase", it), "av_opt_set ('pkt_timebase')") }
+            }
+            if (accel != null && Av1Route.applies(stream, accel, decoder = null)) {
+                openAv1Route(accel, configure)?.let { routed -> return DecoderState(stream, routed, RouteReport(stream, accel)) }
+            }
             val codecId = ffkmp_codecpar_codec_id(codecpar)
             val codec = ffkmp_find_decoder_by_id(codecId)
                 ?: throw FFmpegException(
@@ -957,14 +974,8 @@ private class DecoderState(
             val codecCtx = ffkmp_codecctx_alloc(codec)
                 ?: throw FFmpegException(FFmpegError.Internal("avcodec_alloc_context3 returned NULL"))
             try {
-                check0(ffkmp_codecctx_from_par(codecCtx, codecpar), "avcodec_parameters_to_context")
-                stream.packetTimeBaseOption?.let { check0(ffkmp_codecctx_set_opt(codecCtx, "pkt_timebase", it), "av_opt_set ('pkt_timebase')") }
-                when (accel) {
-                    HardwareAccel.VideoToolbox -> check0(ffkmp_codecctx_use_videotoolbox(codecCtx), "videotoolbox device attach")
-                    HardwareAccel.D3d11va -> check0(ffkmp_codecctx_use_d3d11va(codecCtx), "d3d11va device attach")
-                    null -> Unit
-                    else -> throw unattachableHardware(accel)
-                }
+                configure(codecCtx)
+                accel?.let { attachHardware(codecCtx, it) }
                 check0(ffkmp_codecctx_open(codecCtx, codec), "avcodec_open2")
             } catch (t: Throwable) {
                 ffkmp_codecctx_free(codecCtx)

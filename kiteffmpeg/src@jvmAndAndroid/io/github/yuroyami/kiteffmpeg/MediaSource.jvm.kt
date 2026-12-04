@@ -257,14 +257,20 @@ public actual class MediaSource internal constructor(
             val copyInfo = if (decoder == null) copyByIndex[index] else null
             try {
                 when {
-                    decoder != null -> sendAndDrain(decoder, packet, frame, onFrame)
+                    decoder != null -> {
+                        sendAndDrain(decoder, packet, frame, onFrame)
+                        decoder.reportRoute()
+                    }
                     copyInfo != null -> onPacket(packet, copyInfo)
                 }
             } finally {
                 Internals.packetUnref(packet)
             }
         }
-        decoders.forEach { sendAndDrain(it, 0L, frame, onFrame) }
+        decoders.forEach {
+            sendAndDrain(it, 0L, frame, onFrame)
+            it.reportRoute()
+        }
     }
 
     private suspend fun sendAndDrain(
@@ -646,7 +652,12 @@ public actual class MediaSource internal constructor(
 
 internal class StopDemux : Throwable()
 
-private class DecoderState(val stream: StreamInfo, var context: Long) {
+private class DecoderState(val stream: StreamInfo, var context: Long, private val report: RouteReport? = null) {
+    /** Logs which decoder of the AV1 route runs, once it is known (#288). */
+    fun reportRoute() {
+        if (report != null && context != 0L) report.observe(Internals.codecCtxRouteState(context))
+    }
+
     fun close() {
         val owned = context
         if (owned == 0L) return
@@ -658,6 +669,7 @@ private class DecoderState(val stream: StreamInfo, var context: Long) {
         /**
          * Opens the decoder of [stream]. With [hardware], a video stream first tries this
          * platform's hardware decoder and falls back to software when that does not open (#273).
+         * An AV1 stream takes the AV1 route, which falls back when no hardware picture comes (#288).
          */
         fun open(format: Long, stream: StreamInfo, hardware: Boolean = false): DecoderState {
             val route = if (hardware && stream.type == MediaType.Video) platformVideoRoute(stream) else null
@@ -678,6 +690,16 @@ private class DecoderState(val stream: StreamInfo, var context: Long) {
             try {
                 parameters = Internals.streamCodecPar(streamToken)
                 val codecId = Internals.codecParId(parameters)
+                val par = parameters
+                val configure: (Long) -> Unit = { context ->
+                    check0(Internals.codecCtxFromPar(context, par), "avcodec_parameters_to_context")
+                    stream.packetTimeBaseOption?.let { check0(Internals.codecCtxSetOpt(context, "pkt_timebase", it), "av_opt_set ('pkt_timebase')") }
+                }
+                val accelRoute = (route as? HardwareVideoRoute.Accel)?.accel
+                if (accelRoute != null && Av1Route.applies(stream, accelRoute, decoder = null)) {
+                    val routed = openAv1Route(accelRoute, configure)
+                    if (routed != 0L) return DecoderState(stream, routed, RouteReport(stream, accelRoute))
+                }
                 val named = (route as? HardwareVideoRoute.Named)?.decoder
                 codec = if (named == null) Internals.findDecoderById(codecId) else Internals.findDecoderByName(named.name)
                 if (codec == 0L) {
@@ -687,14 +709,8 @@ private class DecoderState(val stream: StreamInfo, var context: Long) {
                 }
                 val context = Internals.codecCtxAlloc(codec)
                 try {
-                    check0(Internals.codecCtxFromPar(context, parameters), "avcodec_parameters_to_context")
-                    stream.packetTimeBaseOption?.let { check0(Internals.codecCtxSetOpt(context, "pkt_timebase", it), "av_opt_set ('pkt_timebase')") }
-                    when (val accel = (route as? HardwareVideoRoute.Accel)?.accel) {
-                        HardwareAccel.VideoToolbox -> check0(Internals.codecCtxUseVideoToolbox(context), "videotoolbox device attach")
-                        HardwareAccel.D3d11va -> check0(Internals.codecCtxUseD3d11va(context), "d3d11va device attach")
-                        null -> Unit
-                        else -> throw unattachableHardware(accel)
-                    }
+                    configure(context)
+                    accelRoute?.let { attachHardware(context, it) }
                     check0(Internals.codecCtxOpen(context, codec), "avcodec_open2")
                     return DecoderState(stream, context)
                 } catch (error: Throwable) {

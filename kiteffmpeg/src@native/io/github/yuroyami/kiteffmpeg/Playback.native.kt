@@ -4,6 +4,7 @@ package io.github.yuroyami.kiteffmpeg
 
 import ffmpeg.ffkmp_avseek_flag_any
 import ffmpeg.ffkmp_avseek_flag_backward
+import ffmpeg.ffkmp_codecctx_add_fallback
 import ffmpeg.ffkmp_codecctx_alloc
 import ffmpeg.ffkmp_copy_bytes
 import ffmpeg.ffkmp_codecctx_flush
@@ -11,6 +12,7 @@ import ffmpeg.ffkmp_codecctx_free
 import ffmpeg.ffkmp_codecctx_from_par
 import ffmpeg.ffkmp_codecctx_open
 import ffmpeg.ffkmp_codecctx_receive_frame
+import ffmpeg.ffkmp_codecctx_route_state
 import ffmpeg.ffkmp_codecctx_send_packet
 import ffmpeg.ffkmp_codecctx_set_low_delay
 import ffmpeg.ffkmp_codecctx_set_opt
@@ -581,6 +583,12 @@ public actual class StreamDecoder internal constructor(
         ffkmp_codecctx_free(codecCtx)
     }
 
+    /** Which decoder of the AV1 hardware route runs (#288). */
+    internal actual val hardwareRoute: Int
+        get() = kotlinx.atomicfu.locks.synchronized(lock) {
+            if (closed) HardwareRouteState.NONE else ffkmp_codecctx_route_state(codecCtx)
+        }
+
     internal companion object {
         fun open(
             ctx: CPointer<kc_fmt_ctx>,
@@ -597,6 +605,30 @@ public actual class StreamDecoder internal constructor(
             val codecpar = ffkmp_stream_codecpar(streamPtr)
                 ?: throw FFmpegException(FFmpegError.Internal("Stream ${stream.index} missing codecpar"))
             val codecId = ffkmp_codecpar_codec_id(codecpar)
+            // Every setting before open, run on each context the open makes.
+            val configure: (CPointer<kc_codec_ctx>) -> Unit = { codecCtx ->
+                check0(ffkmp_codecctx_from_par(codecCtx, codecpar), "avcodec_parameters_to_context")
+                stream.packetTimeBaseOption?.let { check0(ffkmp_codecctx_set_opt(codecCtx, "pkt_timebase", it), "av_opt_set ('pkt_timebase')") }
+                // Frame-level threading for video is what makes real-time 4K possible at all. Low
+                // delay for audio keeps the decoder from holding frames a player is waiting for.
+                ffkmp_codecctx_set_threads(codecCtx, threadCount, if (stream.type == MediaType.Video) 1 else 0)
+                ffkmp_codecctx_set_low_delay(codecCtx, if (lowDelay) 1 else 0)
+                // Typed options through the existing av_opt_set funnel,
+                // between context creation and open, exactly where FFmpeg wants them.
+                options?.compile()?.forEach { (key, value) ->
+                    check0(ffkmp_codecctx_set_opt(codecCtx, key, value), "av_opt_set ('$key')")
+                }
+            }
+            if (hardware != null && Av1Route.applies(stream, hardware, decoder)) {
+                openAv1Route(hardware, configure)?.let { routed ->
+                    return try {
+                        StreamDecoder(stream, routed, corruptData)
+                    } catch (t: Throwable) {
+                        ffkmp_codecctx_free(routed)
+                        throw t
+                    }
+                }
+            }
             val codec = if (decoder == null) {
                 ffkmp_find_decoder_by_id(codecId)
                     ?: throw FFmpegException(
@@ -619,27 +651,10 @@ public actual class StreamDecoder internal constructor(
             val codecCtx = ffkmp_codecctx_alloc(codec)
                 ?: throw FFmpegException(FFmpegError.Internal("avcodec_alloc_context3 returned NULL"))
             try {
-                check0(ffkmp_codecctx_from_par(codecCtx, codecpar), "avcodec_parameters_to_context")
-                stream.packetTimeBaseOption?.let { check0(ffkmp_codecctx_set_opt(codecCtx, "pkt_timebase", it), "av_opt_set ('pkt_timebase')") }
-                // Frame-level threading for video is what makes real-time 4K possible at all. Low
-                // delay for audio keeps the decoder from holding frames a player is waiting for.
-                ffkmp_codecctx_set_threads(codecCtx, threadCount, if (stream.type == MediaType.Video) 1 else 0)
-                ffkmp_codecctx_set_low_delay(codecCtx, if (lowDelay) 1 else 0)
-                // Typed options through the existing av_opt_set funnel,
-                // between context creation and open, exactly where FFmpeg wants them.
-                options?.compile()?.forEach { (key, value) ->
-                    check0(ffkmp_codecctx_set_opt(codecCtx, key, value), "av_opt_set ('$key')")
-                }
+                configure(codecCtx)
                 // The hardware decoder attach, in the same pre-open moment. A build
                 // without the device type answers ENOSYS here, the typed capability refusal.
-                when (hardware) {
-                    HardwareAccel.VideoToolbox ->
-                        check0(ffkmp_codecctx_use_videotoolbox(codecCtx), "videotoolbox device attach")
-                    HardwareAccel.D3d11va ->
-                        check0(ffkmp_codecctx_use_d3d11va(codecCtx), "d3d11va device attach")
-                    null -> Unit
-                    else -> throw unattachableHardware(hardware)
-                }
+                hardware?.let { attachHardware(codecCtx, it) }
                 check0(ffkmp_codecctx_open(codecCtx, codec), "avcodec_open2")
                 // Construction allocates the landing frame. Keep it inside this ownership guard
                 // so a landing-frame OOM cannot strand an already-open codec context.
@@ -649,6 +664,50 @@ public actual class StreamDecoder internal constructor(
                 throw t
             }
         }
+    }
+}
+
+/** Attaches [hardware] to an allocated, not yet opened context, or throws its typed refusal. */
+internal fun attachHardware(codecCtx: CPointer<kc_codec_ctx>, hardware: HardwareAccel) {
+    when (hardware) {
+        HardwareAccel.VideoToolbox -> check0(ffkmp_codecctx_use_videotoolbox(codecCtx), "videotoolbox device attach")
+        HardwareAccel.D3d11va -> check0(ffkmp_codecctx_use_d3d11va(codecCtx), "d3d11va device attach")
+        else -> throw unattachableHardware(hardware)
+    }
+}
+
+/**
+ * Opens FFmpeg's native AV1 decoder with [hardware] and gives it libdav1d as its fallback (#288).
+ * [configure] runs on both contexts and only the first gets the device. Answers the opened
+ * context, which owns the fallback, or null when this build lacks either decoder. A device type
+ * the build cannot attach throws its typed refusal, as an ordinary open does.
+ */
+internal fun openAv1Route(
+    hardware: HardwareAccel,
+    configure: (CPointer<kc_codec_ctx>) -> Unit,
+): CPointer<kc_codec_ctx>? {
+    val native = ffkmp_find_decoder_by_name(Av1Route.HARDWARE_DECODER) ?: return null
+    val software = ffkmp_find_decoder_by_name(Av1Route.FALLBACK_DECODER) ?: return null
+    val fallback = ffkmp_codecctx_alloc(software)
+        ?: throw FFmpegException(FFmpegError.Internal("avcodec_alloc_context3 returned NULL"))
+    var fallbackOwned = true
+    try {
+        configure(fallback)
+        val routed = ffkmp_codecctx_alloc(native)
+            ?: throw FFmpegException(FFmpegError.Internal("avcodec_alloc_context3 returned NULL"))
+        try {
+            configure(routed)
+            attachHardware(routed, hardware)
+            check0(ffkmp_codecctx_open(routed, native), "avcodec_open2")
+            check0(ffkmp_codecctx_add_fallback(routed, fallback), "the AV1 fallback route")
+            fallbackOwned = false
+            return routed
+        } catch (t: Throwable) {
+            ffkmp_codecctx_free(routed)
+            throw t
+        }
+    } finally {
+        if (fallbackOwned) ffkmp_codecctx_free(fallback)
     }
 }
 

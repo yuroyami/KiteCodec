@@ -10,6 +10,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- An AV1 stream opened with a `HardwareAccel` now reaches the hardware. Before, the decoder opened by
+  codec id, which answers `libdav1d`, so the device did nothing and the frames came from software.
+  `Transcoder` with `VideoDecoding.Hardware` did the same with no warning (#288). The open now uses
+  FFmpeg's native `av1` decoder with the device and keeps `libdav1d` beside it. When the hardware
+  gives no picture, because it offers no hardware format for the stream or fails before the first
+  picture, the decoder moves to `libdav1d` and decodes the packets it held, so no picture is lost.
+  The transcode logs which decoder runs. The C ABI is 6.4, with the new
+  `ffkmp_codecctx_add_fallback` and `ffkmp_codecctx_route_state`.
+
 - `MediaSource.cancelRead()` and `AsyncMediaSource.cancelRead()` cut the read or seek in flight
   short without ending the source, so a player can seek during a slow network read. Before, the
   only way was `interrupt()`, which ends the source for good (#284). A source whose

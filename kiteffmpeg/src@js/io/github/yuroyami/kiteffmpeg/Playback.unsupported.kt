@@ -76,6 +76,8 @@ public actual class StreamDecoder private constructor() : AutoCloseable {
     public actual var corruptDataSkipped: Long = 0L
         private set
 
+    internal actual val hardwareRoute: Int get() = HardwareRouteState.NONE
+
     public actual fun send(packet: Packet?): Boolean =
         placeholderBackendUnavailable("Sending a decoder packet")
 

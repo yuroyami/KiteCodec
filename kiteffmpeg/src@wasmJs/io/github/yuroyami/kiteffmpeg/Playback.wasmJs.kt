@@ -293,6 +293,9 @@ public actual class StreamDecoder internal constructor(
     private val corruptData: CorruptData = CorruptData.Skip,
 ) : AutoCloseable {
 
+    /** The web build carries no hardware decoder, so it has no route. */
+    internal actual val hardwareRoute: Int get() = HardwareRouteState.NONE
+
     public actual var isDrained: Boolean = false
         private set
 

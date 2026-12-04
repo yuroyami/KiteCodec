@@ -16,6 +16,10 @@ import kotlin.jvm.JvmInline
  * so a device type that the companion does not list can still be named. A consumer who builds
  * their own FFmpeg tree can carry such a type.
  *
+ * An AV1 stream opened with an acceleration and no decoder name takes a route of its own: FFmpeg's
+ * native `av1` decoder with the device, and `libdav1d` beside it. When the hardware gives no
+ * picture, the decoder moves to `libdav1d` with the packets it held, so no picture is lost (#288).
+ *
  * Capability honesty: requesting an acceleration the running FFmpeg or KiteFFmpeg cannot attach
  * fails TYPED at open as [FFmpegError.Unsupported] (FFmpeg's ENOSYS on a build without the
  * framework, whose number each platform's C library sets differently), never silently. A build

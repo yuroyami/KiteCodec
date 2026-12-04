@@ -413,6 +413,9 @@ public expect class StreamDecoder : AutoCloseable {
     @Throws(FFmpegException::class)
     public fun setSkipFrame(skip: DecoderSkip)
 
+    /** Which decoder of the AV1 hardware route runs, as a [HardwareRouteState] code (#288). */
+    internal val hardwareRoute: Int
+
     override fun close()
 }
 

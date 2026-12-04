@@ -95,6 +95,13 @@ the encoder options set `strict` to `experimental`.
 | Android | MediaCodec for H.264, HEVC, AV1, VP8, VP9, MPEG-2, MPEG-4, AAC, MP3, AMR-NB and AMR-WB |
 | Linux | V4L2 M2M decoders for H.263, H.264, HEVC, MPEG-1, MPEG-2, MPEG-4, VC-1, VP8 and VP9, which you ask for by name, for example `DecoderId("h264_v4l2m2m")`. They need a board whose kernel has a V4L2 memory-to-memory decoder, and they have not run on one. Other Linux machines decode in software. |
 
+AV1 reaches VideoToolbox or Direct3D 11 through a route of its own. Looked up by codec, AV1 answers
+`libdav1d`, which has no hardware path. So a decoder opened with a `HardwareAccel` and no decoder
+name opens FFmpeg's native `av1` decoder with the device instead, with `libdav1d` beside it. When
+the hardware gives no picture for the stream, the decoder moves to `libdav1d` and decodes the
+packets it held, so no picture is lost. `FrameInfo.isHardware` says which one ran. Direct3D 11
+decodes AV1 only in a build that carries its AV1 hwaccel, which the current Windows tree does not.
+
 FFmpeg uses a MediaCodec decoder only when you ask for it by name, for example
 `source.openDecoder(stream, decoder = DecoderId.H264MediaCodec)` with the low-level API.
 [Decoding frames](decoding.md) describes it.

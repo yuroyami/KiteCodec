@@ -297,6 +297,12 @@ public actual class StreamDecoder internal constructor(
         check0(Internals.codecCtxSetOpt(codecContext, "skip_frame", skip.ff), "av_opt_set ('skip_frame')")
     }
 
+    /** Which decoder of the AV1 hardware route runs (#288). */
+    internal actual val hardwareRoute: Int
+        get() = synchronized(lock) {
+            if (codecContext == 0L) HardwareRouteState.NONE else Internals.codecCtxRouteState(codecContext)
+        }
+
     actual override fun close() {
         synchronized(lock) {
             val context = codecContext
@@ -326,6 +332,30 @@ public actual class StreamDecoder internal constructor(
             try {
                 parameters = Internals.streamCodecPar(streamToken)
                 val codecId = Internals.codecParId(parameters)
+                val par = parameters
+                // Every setting before open, run on each context the open makes.
+                val configure: (Long) -> Unit = { context ->
+                    check0(Internals.codecCtxFromPar(context, par), "avcodec_parameters_to_context")
+                    stream.packetTimeBaseOption?.let { check0(Internals.codecCtxSetOpt(context, "pkt_timebase", it), "av_opt_set ('pkt_timebase')") }
+                    Internals.codecCtxSetThreads(context, threadCount, stream.type == MediaType.Video)
+                    Internals.codecCtxSetLowDelay(context, lowDelay)
+                    // Typed options through the existing av_opt_set funnel,
+                    // between context creation and open, exactly where FFmpeg wants them.
+                    options?.compile()?.forEach { (key, value) ->
+                        check0(Internals.codecCtxSetOpt(context, key, value), "av_opt_set ('$key')")
+                    }
+                }
+                if (hardware != null && Av1Route.applies(stream, hardware, requestedDecoder)) {
+                    val routed = openAv1Route(hardware, configure)
+                    if (routed != 0L) {
+                        return try {
+                            StreamDecoder(stream, routed, corruptData)
+                        } catch (error: Throwable) {
+                            Internals.codecCtxFree(routed)
+                            throw error
+                        }
+                    }
+                }
                 codec = if (requestedDecoder == null) {
                     Internals.findDecoderById(codecId)
                 } else {
@@ -346,26 +376,11 @@ public actual class StreamDecoder internal constructor(
 
                 val context = Internals.codecCtxAlloc(codec)
                 try {
-                    check0(Internals.codecCtxFromPar(context, parameters), "avcodec_parameters_to_context")
-                    stream.packetTimeBaseOption?.let { check0(Internals.codecCtxSetOpt(context, "pkt_timebase", it), "av_opt_set ('pkt_timebase')") }
-                    Internals.codecCtxSetThreads(context, threadCount, stream.type == MediaType.Video)
-                    Internals.codecCtxSetLowDelay(context, lowDelay)
-                    // Typed options through the existing av_opt_set funnel,
-                    // between context creation and open, exactly where FFmpeg wants them.
-                    options?.compile()?.forEach { (key, value) ->
-                        check0(Internals.codecCtxSetOpt(context, key, value), "av_opt_set ('$key')")
-                    }
+                    configure(context)
                     // The hardware decoder attach, in the same pre-open moment. VideoToolbox
                     // works on macOS and D3D11VA on Windows, where the C archive carries each;
                     // elsewhere the attach answers ENOSYS and the refusal is typed, never silent.
-                    when (hardware) {
-                        HardwareAccel.VideoToolbox ->
-                            check0(Internals.codecCtxUseVideoToolbox(context), "videotoolbox device attach")
-                        HardwareAccel.D3d11va ->
-                            check0(Internals.codecCtxUseD3d11va(context), "d3d11va device attach")
-                        null -> Unit
-                        else -> throw unattachableHardware(hardware)
-                    }
+                    hardware?.let { attachHardware(context, it) }
                     check0(Internals.codecCtxOpen(context, codec), "avcodec_open2")
                     return StreamDecoder(stream, context, corruptData)
                 } catch (error: Throwable) {
@@ -382,3 +397,52 @@ public actual class StreamDecoder internal constructor(
 }
 
 private val FREE_PACKET: (Long) -> Unit = { Internals.packetFree(it) }
+
+/** Attaches [hardware] to an allocated, not yet opened context, or throws its typed refusal. */
+internal fun attachHardware(context: Long, hardware: HardwareAccel) {
+    when (hardware) {
+        HardwareAccel.VideoToolbox -> check0(Internals.codecCtxUseVideoToolbox(context), "videotoolbox device attach")
+        HardwareAccel.D3d11va -> check0(Internals.codecCtxUseD3d11va(context), "d3d11va device attach")
+        else -> throw unattachableHardware(hardware)
+    }
+}
+
+/**
+ * Opens FFmpeg's native AV1 decoder with [hardware] and gives it libdav1d as its fallback (#288).
+ * [configure] runs on both contexts and only the first gets the device. Answers the opened
+ * context, which owns the fallback, or 0 when this build lacks either decoder. A device type the
+ * build cannot attach throws its typed refusal, as an ordinary open does.
+ */
+internal fun openAv1Route(hardware: HardwareAccel, configure: (Long) -> Unit): Long {
+    val native = Internals.findDecoderByName(Av1Route.HARDWARE_DECODER)
+    if (native == 0L) return 0L
+    try {
+        val software = Internals.findDecoderByName(Av1Route.FALLBACK_DECODER)
+        if (software == 0L) return 0L
+        val fallback = try {
+            Internals.codecCtxAlloc(software)
+        } finally {
+            Internals.codecRelease(software)
+        }
+        var fallbackOwned = true
+        try {
+            configure(fallback)
+            val routed = Internals.codecCtxAlloc(native)
+            try {
+                configure(routed)
+                attachHardware(routed, hardware)
+                check0(Internals.codecCtxOpen(routed, native), "avcodec_open2")
+                check0(Internals.codecCtxAddFallback(routed, fallback), "the AV1 fallback route")
+                fallbackOwned = false
+                return routed
+            } catch (error: Throwable) {
+                Internals.codecCtxFree(routed)
+                throw error
+            }
+        } finally {
+            if (fallbackOwned) Internals.codecCtxFree(fallback)
+        }
+    } finally {
+        Internals.codecRelease(native)
+    }
+}

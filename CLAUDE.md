@@ -214,8 +214,10 @@ Each line is something that bit someone. Delete a line when it stops being true.
   without an allowlist: MP3 seeking is correct only when the table-of-contents option is off and
   fast seek is unset, together.
 - `avcodec_find_decoder` for AV1 returns the software dav1d decoder ahead of the native one in
-  every consumer build, so hardware AV1 can never engage without choosing a decoder by name.
-  That makes hardware AV1 a policy problem, not a hardware problem.
+  every consumer build, so hardware AV1 engages only by name. A hardware open of AV1 therefore
+  takes the route of `ffkmp_codecctx_add_fallback`: the native `av1` decoder with the device and
+  libdav1d beside it (#288). The native decoder has no software path, so without the route an M2
+  gives no picture at all.
 - FFmpeg's `fd:` protocol dups the descriptor but never rewinds it, and a POSIX dup shares the
   file offset, so reopening a descriptor-backed item mutates the caller's descriptor.
 - HLS through a byte source works only because of `0002-hls-trust-io-open.patch`. FFmpeg's

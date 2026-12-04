@@ -15,6 +15,58 @@ internal fun mediaCodecDecoderFor(codec: CodecId): DecoderId? =
 
 private val MEDIA_CODEC_DECODED = setOf("h264", "hevc", "av1", "vp9", "vp8")
 
+/**
+ * The AV1 hardware route (#288). Looked up by codec id, AV1 answers libdav1d, which has no
+ * hwaccel, so a device attached to it does nothing. The route opens FFmpeg's native `av1` decoder
+ * by name with the device, and libdav1d beside it. When the native decoder gives no hardware
+ * picture, the C layer opens libdav1d and sends it the packets held since the open.
+ */
+internal object Av1Route {
+    /** FFmpeg's native AV1 decoder, which decodes only through a hwaccel. */
+    const val HARDWARE_DECODER: String = "av1"
+
+    /** The software decoder the route falls back to. */
+    const val FALLBACK_DECODER: String = "libdav1d"
+
+    /** Whether a stream opened with an accelerator and no decoder name takes the route. */
+    fun applies(stream: StreamInfo, accel: HardwareAccel?, decoder: DecoderId?): Boolean =
+        accel != null && decoder == null && stream.type == MediaType.Video && stream.codec == CodecId.Av1
+}
+
+/** The decoder a routed context runs, as the C layer's `KC_ROUTE_*` codes answer it. */
+internal object HardwareRouteState {
+    const val NONE: Int = 0
+    const val TRYING: Int = 1
+    const val HARDWARE: Int = 2
+    const val SOFTWARE: Int = 3
+}
+
+/**
+ * Logs once which decoder of the AV1 route a transcode runs, so the software fallback is never
+ * silent: the hardware path at Info, the fallback as a warning.
+ */
+internal class RouteReport(private val stream: StreamInfo, private val accel: HardwareAccel) {
+    private var told = false
+
+    fun observe(state: Int) {
+        if (told) return
+        when (state) {
+            HardwareRouteState.HARDWARE -> FFmpegLog.deliver(
+                FFmpegLogLevel.Info.code,
+                "kiteffmpeg",
+                "Video stream ${stream.index} (${stream.codec.name}) decodes in hardware through ${accel.name}.",
+            )
+            HardwareRouteState.SOFTWARE -> FFmpegLog.warn(
+                "kiteffmpeg",
+                "The hardware decoder gave no picture for video stream ${stream.index} (${stream.codec.name}) " +
+                    "through ${accel.name}. The transcode decodes it with ${Av1Route.FALLBACK_DECODER}.",
+            )
+            else -> return
+        }
+        told = true
+    }
+}
+
 /** Logs why a hardware decoder did not open, before the software decoder opens instead. */
 internal fun warnHardwareFallback(stream: StreamInfo, refused: Throwable) {
     FFmpegLog.warn(

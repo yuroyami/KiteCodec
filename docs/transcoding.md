@@ -136,7 +136,9 @@ Transcoder.transcode(
 )
 ```
 
-When the hardware decoder does not open for a stream, the transcode logs one warning and decodes that stream on the CPU. A codec that the hardware does not decode also falls back to the CPU, without a warning. Each decoded picture is copied into main memory before the filter and the encoder, so the output is the same as from a CPU decode. The pictures do not stay on the device yet, even when the encoder is a hardware encoder too.
+When the hardware decoder does not open for a stream, the transcode logs one warning and decodes that stream on the CPU. A codec that the hardware does not decode also falls back to the CPU, without a warning.
+
+AV1 takes its own route. FFmpeg's native `av1` decoder decodes only in hardware, so the transcode opens it with the device and keeps `libdav1d` ready beside it. When the hardware gives no picture for the stream, the transcode sends the packets it held to `libdav1d` and loses no picture. It logs which decoder runs: an Info line for the hardware, a warning that names `libdav1d` for the fallback. A Mac before the M3 has no AV1 decoder in its media engine, so AV1 falls back there. Each decoded picture is copied into main memory before the filter and the encoder, so the output is the same as from a CPU decode. The pictures do not stay on the device yet, even when the encoder is a hardware encoder too.
 
 ### Color, HDR metadata, pixel shape and channel layout
 
