@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
@@ -233,6 +234,40 @@ abstract class AsyncRuntimeContract {
             }
         }
         assertEquals(listOf(PacketSideDataFixtures.SETTINGS, null), settings, "$name: the settings of each cue")
+    }
+
+    @Test
+    fun anAsyncPacketCopiesARangeOfItsPayload() = eachRuntime { name, runtime ->
+        val expected = MediaSource.open(SyncBytes(clip)).let { source ->
+            try {
+                source.openPacketReader(source.streams).use { reader ->
+                    reader.read()!!.use { packet ->
+                        val all = packet.copyBytes()
+                        ByteArray(all.size + 3).also { all.copyInto(it, destinationOffset = 3, startIndex = 2) }
+                    }
+                }
+            } finally {
+                source.close()
+            }
+        }
+        runtime.open(AsyncBytes(clip)).useAsync { source ->
+            source.openPacketReader(source.info.streams).useAsync { reader ->
+                reader.read()!!.useAsync { packet ->
+                    val destination = ByteArray(packet.sizeBytes + 3)
+                    assertEquals(
+                        packet.sizeBytes - 2,
+                        packet.copyInto(destination, destinationOffset = 3, offset = 2, length = packet.sizeBytes - 2),
+                        "$name: bytes copied",
+                    )
+                    assertContentEquals(expected, destination, "$name: the copied range")
+                    val untouched = ByteArray(packet.sizeBytes)
+                    assertFailsWith<IndexOutOfBoundsException>("$name: a range past the packet") {
+                        packet.copyInto(untouched, offset = 1, length = packet.sizeBytes)
+                    }
+                    assertTrue(untouched.all { it == 0.toByte() }, "$name: a byte moved before the refusal")
+                }
+            }
+        }
     }
 
     @Test

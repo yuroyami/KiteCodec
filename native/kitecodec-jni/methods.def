@@ -89,6 +89,7 @@ KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativePacketRescale",    "
 KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativePacketMoveRef",    "(JJ)V",                  kj_packet_move_ref)
 KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativePacketBytes",      "(J)[B",                  kj_packet_bytes)
 KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativePacketSideData",   "(JI)[B",                 kj_packet_side_data)
+KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativePacketCopyInto",   "(J[BIII)I",              kj_packet_copy_into)
 
 // ── format, borrowed views and codec parameters (kj_format.c) ─ COMPLETE ────────────────────
 KJ_METHOD("io/github/yuroyami/kiteffmpeg/Internals", "nativeFmtOpenInput",     "(Ljava/lang/String;)J",  kj_fmt_open_input)

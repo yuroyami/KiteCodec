@@ -100,6 +100,8 @@ public final class io/github/yuroyami/kiteffmpeg/AsyncPacket : io/github/yuroyam
 	public fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun copy (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun copyBytes (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun copyInto ([BIIILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun copyInto$default (Lio/github/yuroyami/kiteffmpeg/AsyncPacket;[BIIILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun getBytePosition ()J
 	public final fun getDts ()J
 	public final fun getDtsMicros ()Ljava/lang/Long;
@@ -1554,6 +1556,8 @@ public final class io/github/yuroyami/kiteffmpeg/Packet : java/lang/AutoCloseabl
 	public fun close ()V
 	public final fun copy ()Lio/github/yuroyami/kiteffmpeg/Packet;
 	public final fun copyBytes ()[B
+	public final fun copyInto ([BIII)I
+	public static synthetic fun copyInto$default (Lio/github/yuroyami/kiteffmpeg/Packet;[BIIIILjava/lang/Object;)I
 	public final fun getBytePosition ()J
 	public final fun getDts ()J
 	public final fun getDtsMicros ()Ljava/lang/Long;

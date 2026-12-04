@@ -3,6 +3,7 @@
 #include "kj_internal.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 JNIEXPORT jlong JNICALL kj_packet_alloc(JNIEnv *env, jclass cls)
 {
@@ -158,6 +159,40 @@ JNIEXPORT jbyteArray JNICALL kj_packet_bytes(JNIEnv *env, jclass cls, jlong toke
         return kj_bytes_new(env, &empty, 0);
     }
     return kj_bytes_new(env, ffkmp_packet_data(packet), size);
+}
+
+typedef struct {
+    const uint8_t *src;
+    int32_t destination_offset;
+    int32_t length;
+} kj_packet_range;
+
+static int kj_packet_range_out(void *ctx, uint8_t *dst, int32_t len)
+{
+    const kj_packet_range *range = (const kj_packet_range *)ctx;
+    if (range->destination_offset < 0 || range->length < 0 || range->length > len - range->destination_offset) return -22;
+    memcpy(dst + range->destination_offset, range->src, (size_t)range->length);
+    return range->length;
+}
+
+/* Copies length payload bytes from offset into the caller's array at destination_offset (#286).
+ * Kotlin checks the range first; this check only keeps a wrong caller from writing out of bounds,
+ * and answers -22 (EINVAL) for it. */
+JNIEXPORT jint JNICALL kj_packet_copy_into(JNIEnv *env, jclass cls, jlong token, jbyteArray destination,
+                                           jint destination_offset, jint offset, jint length)
+{
+    kc_packet *packet = (kc_packet *)kj_handle_get(env, token, KJ_KIND_PACKET);
+    kj_packet_range range;
+    int size;
+    (void)cls;
+    if (packet == NULL) return 0;
+    size = ffkmp_packet_size(packet);
+    if (offset < 0 || length < 0 || length > size - offset) return -22;
+    if (length == 0) return 0;
+    range.src = ffkmp_packet_data(packet) + offset;
+    range.destination_offset = destination_offset;
+    range.length = length;
+    return (jint)kj_bytes_written_in_place(env, destination, kj_packet_range_out, &range);
 }
 
 /* The side data of one KC_PACKET_SIDE_DATA_* type a packet carries, copied (#260), or null when it

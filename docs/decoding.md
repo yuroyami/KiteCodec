@@ -641,6 +641,18 @@ val settings = packet.sideData(PacketSideDataType.WebVttSettings)?.decodeToStrin
 // "align:start position:10% line:10%", or null when the cue has none
 ```
 
+To read part of a packet's payload, such as the NAL headers at its start, copy that range into an
+array you keep. `copyBytes()` makes a new array for the whole payload, while `copyInto` copies only
+the range you ask for:
+
+```kotlin
+val head = ByteArray(64)
+val copied = packet.copyInto(head, length = minOf(head.size, packet.sizeBytes))
+```
+
+`copyInto` throws `IndexOutOfBoundsException` for a range outside the payload or outside the array,
+before it copies a byte. `AsyncPacket.copyInto` takes the same parameters.
+
 ### Closed captions
 
 CEA-608 and CEA-708 captions reach you in one of two ways:

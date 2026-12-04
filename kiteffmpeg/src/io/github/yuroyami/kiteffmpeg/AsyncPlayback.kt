@@ -151,6 +151,24 @@ public class AsyncPacket internal constructor(private val lane: AsyncLane, inter
         return lane.immediate { packet.copyBytes() }
     }
 
+    /**
+     * Copies [length] bytes of the payload, from [offset], into [destination] at
+     * [destinationOffset], and returns [length]. It is the suspending form of [Packet.copyInto],
+     * with the same parameters and the same refusals, which run before the copy waits for the
+     * runtime.
+     */
+    @Throws(FFmpegException::class, CancellationException::class)
+    public suspend fun copyInto(
+        destination: ByteArray,
+        destinationOffset: Int = 0,
+        offset: Int = 0,
+        length: Int = sizeBytes - offset,
+    ): Int {
+        handle.requireOpen()
+        checkPacketCopyRange(capturedSize, destination, destinationOffset, offset, length)
+        return lane.immediate { packet.copyInto(destination, destinationOffset, offset, length) }
+    }
+
     /** The packet's side data of [type], copied out, or null when it has none. See [Packet.sideData]. */
     @Throws(FFmpegException::class, CancellationException::class)
     public suspend fun sideData(type: PacketSideDataType): ByteArray? {

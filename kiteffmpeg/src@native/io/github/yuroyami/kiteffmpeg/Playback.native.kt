@@ -5,6 +5,7 @@ package io.github.yuroyami.kiteffmpeg
 import ffmpeg.ffkmp_avseek_flag_any
 import ffmpeg.ffkmp_avseek_flag_backward
 import ffmpeg.ffkmp_codecctx_alloc
+import ffmpeg.ffkmp_copy_bytes
 import ffmpeg.ffkmp_codecctx_flush
 import ffmpeg.ffkmp_codecctx_free
 import ffmpeg.ffkmp_codecctx_from_par
@@ -58,6 +59,7 @@ import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import kotlinx.cinterop.plus
 import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -191,6 +193,14 @@ public actual class Packet internal constructor(
         if (size <= 0) return@locked ByteArray(0)
         val data = ffkmp_packet_data(live) ?: return@locked ByteArray(0)
         data.toByteArray(size)
+    }
+
+    public actual fun copyInto(destination: ByteArray, destinationOffset: Int, offset: Int, length: Int): Int = locked { live ->
+        checkPacketCopyRange(ffkmp_packet_size(live), destination, destinationOffset, offset, length)
+        if (length == 0) return@locked 0
+        val data = ffkmp_packet_data(live) ?: throw FFmpegException(FFmpegError.Internal("packet has no payload"))
+        destination.usePinned { pinned -> ffkmp_copy_bytes(pinned.addressOf(destinationOffset), data + offset, length) }
+        length
     }
 
     public actual fun sideData(type: PacketSideDataType): ByteArray? = locked { live ->

@@ -107,6 +107,29 @@ public expect class Packet : AutoCloseable {
     public fun copyBytes(): ByteArray
 
     /**
+     * Copies [length] bytes of the payload, from [offset], into [destination] at
+     * [destinationOffset], and returns [length] (#286). Use it to read part of a packet, such as
+     * the NAL headers at its start, without a new array for the whole payload.
+     *
+     * The packet and [destination] stay independent: no view of the packet's memory is handed
+     * out, because on the web a view of linear memory goes stale when the heap grows.
+     *
+     * @param offset the first payload byte to copy. [offset] and [length] follow the order of
+     *        [MediaByteSource.read].
+     * @param length how many bytes to copy, by default the rest of the payload from [offset].
+     * @throws IndexOutOfBoundsException when the range is not inside the payload or not inside
+     *         [destination]. The check runs before any byte is copied, so [destination] is
+     *         unchanged.
+     * @throws IllegalStateException when the packet is closed.
+     */
+    public fun copyInto(
+        destination: ByteArray,
+        destinationOffset: Int = 0,
+        offset: Int = 0,
+        length: Int = sizeBytes - offset,
+    ): Int
+
+    /**
      * A copy of the side data of [type] that this packet carries, or null when it carries none of
      * that type (#260). FFmpeg keeps some facts about a packet beside its payload rather than in
      * it, such as the settings of a WebVTT cue. A copy per call.
@@ -131,6 +154,22 @@ public enum class PacketSideDataType {
 
     /** The identifier of a WebVTT cue, the line before its times (`AV_PKT_DATA_WEBVTT_IDENTIFIER`). */
     WebVttIdentifier,
+}
+
+/**
+ * Refuses a [Packet.copyInto] range that is not inside a payload of [size] bytes or not inside
+ * [destination], before any backend copies a byte. The sums are widened, so a range whose end
+ * passes [Int.MAX_VALUE] is refused rather than wrapped.
+ */
+internal fun checkPacketCopyRange(size: Int, destination: ByteArray, destinationOffset: Int, offset: Int, length: Int) {
+    if (offset < 0 || length < 0 || offset.toLong() + length > size) {
+        throw IndexOutOfBoundsException("cannot copy $length bytes from offset $offset of a $size byte packet")
+    }
+    if (destinationOffset < 0 || destinationOffset.toLong() + length > destination.size) {
+        throw IndexOutOfBoundsException(
+            "cannot copy $length bytes to offset $destinationOffset of a ${destination.size} byte array",
+        )
+    }
 }
 
 /**

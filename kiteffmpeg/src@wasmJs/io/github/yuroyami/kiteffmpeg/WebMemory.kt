@@ -91,20 +91,20 @@ internal fun readBytes(module: JsAny, pointer: Int, length: Int): ByteArray =
     ByteArray(length).also { readBytesInto(module, pointer, it, length) }
 
 /**
- * Copies [length] bytes out of codec memory into the start of [destination], one crossing per
- * [READ_CHUNK] bytes (#209).
+ * Copies [length] bytes out of codec memory into [destination] from [destinationOffset], one
+ * crossing per [READ_CHUNK] bytes (#209).
  *
  * This used to cross once per BYTE, so one plane of a 1080p frame made about 3.1 million calls.
  * The bytes now travel as the mirror of [writeBytes]: a string of code units 0..255 that a tight
  * JavaScript loop builds from the heap, unpacked on the Kotlin side. Latin-1 by construction, so
  * no code unit is ever in the surrogate range and no encoding step can reinterpret one.
  */
-internal fun readBytesInto(module: JsAny, pointer: Int, destination: ByteArray, length: Int) {
+internal fun readBytesInto(module: JsAny, pointer: Int, destination: ByteArray, length: Int, destinationOffset: Int = 0) {
     var done = 0
     while (done < length) {
         val n = minOf(READ_CHUNK, length - done)
         val packed = readChunk(module, pointer + done, n)
-        for (i in 0 until n) destination[done + i] = packed[i].code.toByte()
+        for (i in 0 until n) destination[destinationOffset + done + i] = packed[i].code.toByte()
         done += n
     }
 }

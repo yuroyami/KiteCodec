@@ -50,6 +50,12 @@ public actual class Packet internal constructor(
 
     public actual fun copyBytes(): ByteArray = locked { Internals.packetBytes(it) }
 
+    public actual fun copyInto(destination: ByteArray, destinationOffset: Int, offset: Int, length: Int): Int = locked { open ->
+        checkPacketCopyRange(Internals.packetSize(open), destination, destinationOffset, offset, length)
+        if (length == 0) return@locked 0
+        Internals.packetCopyInto(open, destination, destinationOffset, offset, length).also { check0(it, "packet copy") }
+    }
+
     public actual fun sideData(type: PacketSideDataType): ByteArray? = locked { Internals.packetSideData(it, sideDataCode(type)) }
 
     actual override fun close() {

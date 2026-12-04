@@ -10,6 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `Packet.copyInto(destination, destinationOffset, offset, length)` copies a range of the payload
+  into an array that the caller owns, and returns the number of bytes copied. Before, the only copy
+  was `copyBytes()`, which makes a new array for the whole payload, so reading the NAL headers at
+  the start of a packet copied all of it (#286). A range outside the payload or outside the array
+  throws `IndexOutOfBoundsException` before any byte is copied. `AsyncPacket.copyInto` is the
+  suspending form. No view of the packet's memory is offered, because on the web a view of linear
+  memory goes stale when the heap grows.
 - The JVM jar now carries the JNI library for Intel Macs (`macos-x64`). Before, the first call on
   an Intel Mac threw `UnsatisfiedLinkError` (#212).
 - An `ftp://` address now opens on every native target, through FFmpeg's own `ftp` protocol.

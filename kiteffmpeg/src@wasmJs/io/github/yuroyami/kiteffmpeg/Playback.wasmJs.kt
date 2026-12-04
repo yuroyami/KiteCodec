@@ -82,6 +82,16 @@ public actual class Packet internal constructor(
         return readBytes(m, ffkmp_packet_data(m, p), size)
     }
 
+    public actual fun copyInto(destination: ByteArray, destinationOffset: Int, offset: Int, length: Int): Int {
+        val m = requireModule()
+        val p = alive()
+        checkPacketCopyRange(ffkmp_packet_size(m, p), destination, destinationOffset, offset, length)
+        if (length == 0) return 0
+        // The address is read after the check and used at once, so heap growth cannot move it.
+        readBytesInto(m, ffkmp_packet_data(m, p) + offset, destination, length, destinationOffset)
+        return length
+    }
+
     public actual fun sideData(type: PacketSideDataType): ByteArray? {
         val m = requireModule()
         val p = alive()

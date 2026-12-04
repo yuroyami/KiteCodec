@@ -1205,6 +1205,7 @@ final class io.github.yuroyami.kiteffmpeg/AsyncPacket : io.github.yuroyami.kitef
     final suspend fun close() // io.github.yuroyami.kiteffmpeg/AsyncPacket.close|close(){}[0]
     final suspend fun copy(): io.github.yuroyami.kiteffmpeg/AsyncPacket // io.github.yuroyami.kiteffmpeg/AsyncPacket.copy|copy(){}[0]
     final suspend fun copyBytes(): kotlin/ByteArray // io.github.yuroyami.kiteffmpeg/AsyncPacket.copyBytes|copyBytes(){}[0]
+    final suspend fun copyInto(kotlin/ByteArray, kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ...): kotlin/Int // io.github.yuroyami.kiteffmpeg/AsyncPacket.copyInto|copyInto(kotlin.ByteArray;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
     final suspend fun sideData(io.github.yuroyami.kiteffmpeg/PacketSideDataType): kotlin/ByteArray? // io.github.yuroyami.kiteffmpeg/AsyncPacket.sideData|sideData(io.github.yuroyami.kiteffmpeg.PacketSideDataType){}[0]
 }
 
@@ -2371,6 +2372,7 @@ final class io.github.yuroyami.kiteffmpeg/Packet : kotlin/AutoCloseable { // io.
     final fun close() // io.github.yuroyami.kiteffmpeg/Packet.close|close(){}[0]
     final fun copy(): io.github.yuroyami.kiteffmpeg/Packet // io.github.yuroyami.kiteffmpeg/Packet.copy|copy(){}[0]
     final fun copyBytes(): kotlin/ByteArray // io.github.yuroyami.kiteffmpeg/Packet.copyBytes|copyBytes(){}[0]
+    final fun copyInto(kotlin/ByteArray, kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ...): kotlin/Int // io.github.yuroyami.kiteffmpeg/Packet.copyInto|copyInto(kotlin.ByteArray;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
     final fun sideData(io.github.yuroyami.kiteffmpeg/PacketSideDataType): kotlin/ByteArray? // io.github.yuroyami.kiteffmpeg/Packet.sideData|sideData(io.github.yuroyami.kiteffmpeg.PacketSideDataType){}[0]
 }
 
