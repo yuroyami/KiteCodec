@@ -1,6 +1,8 @@
 package io.github.yuroyami.kiteffmpeg
 
+import ffmpeg.KC_NO_SUCH_COMPONENT
 import ffmpeg.ffkmp_component_names
+import ffmpeg.ffkmp_component_options
 import ffmpeg.ffkmp_filter_exists
 import ffmpeg.ffkmp_find_decoder_by_name
 import ffmpeg.ffkmp_find_encoder_by_name
@@ -62,8 +64,17 @@ public actual object FFmpeg {
         return componentList(bytes.decodeToString(0, minOf(written, needed)))
     }
 
-    public actual fun options(kind: FFmpegComponent, name: String): List<FFmpegOption>? =
-        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "component options are not wired yet"))
+    public actual fun options(kind: FFmpegComponent, name: String): List<FFmpegOption>? {
+        requireCompatibleFFmpeg()
+        val code = componentCode(kind)
+        val needed = ffkmp_component_options(code, name, null, 0)
+        if (needed == KC_NO_SUCH_COMPONENT) return null
+        if (needed < 0) throw FFmpegException(avError(needed))
+        val bytes = ByteArray(needed + 1)
+        val written = bytes.usePinned { ffkmp_component_options(code, name, it.addressOf(0), bytes.size) }
+        if (written < 0) throw FFmpegException(avError(written))
+        return componentOptionList(bytes.decodeToString(0, minOf(written, needed)))
+    }
 
     public actual fun codecOf(encoder: EncoderId): CodecId? {
         requireCompatibleFFmpeg()

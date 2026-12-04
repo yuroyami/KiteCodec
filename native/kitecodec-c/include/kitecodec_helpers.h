@@ -532,6 +532,30 @@ KC_API int ffkmp_fmt_add_chapter(kc_fmt_ctx *ctx, int64_t id, int64_t start_us, 
  * cap, or a NULL buf with a positive cap is refused with AVERROR(EINVAL). */
 KC_API int ffkmp_component_names(int kind, char *buf, int cap);
 
+/* What ffkmp_component_options answers when the build has no component of that kind and name: the
+ * same number on every platform. */
+#define KC_NO_SUCH_COMPONENT (-1)
+
+/* The options of the component of kind (a KC_COMPONENT_* value) named name, read with av_opt_next
+ * (#44): first the component's own class, then the class of the context it runs in, for the
+ * options that apply to it. A demuxer or a decoder keeps the context options that are not writing
+ * only, a muxer or an encoder those that are not reading only, and a decoder or an encoder those
+ * of its media type. A protocol has no context class. For a demuxer or a muxer, name may be one of
+ * its comma-separated names.
+ *
+ * One record per option or named constant, separated by newlines; nine fields separated by tabs:
+ * table (p for the component's own class, c for the context), name, type (FFmpeg's help name, such
+ * as int, flags or duration, const for a named constant, unknown for a type this layer does not
+ * know), unit, min, max, default ("=" and the value as av_opt_set takes it, or empty when there is
+ * none), flags (a for an array, d for deprecated, r for read only) and help. A tab or a line break
+ * inside a name or a help text is written as a space.
+ *
+ * The buffer contract is ffkmp_component_names': the answer is the length the whole list needs
+ * without the NUL, and the text in buf is NUL-ended. An unknown kind, a NULL name, a negative cap
+ * or a NULL buf with a positive cap is refused with AVERROR(EINVAL). A name the build does not
+ * carry answers KC_NO_SUCH_COMPONENT. */
+KC_API int ffkmp_component_options(int kind, const char *name, char *buf, int cap);
+
 /* The audio resampler, libswresample behind one opaque handle. Channel layouts are FFmpeg's
  * default for each channel count; sample formats are AVSampleFormat values, as
  * ffkmp_sample_fmt_from_name answers them.

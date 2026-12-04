@@ -36,8 +36,10 @@ public actual object FFmpeg {
         return componentList(Internals.componentNames(componentCode(kind)))
     }
 
-    public actual fun options(kind: FFmpegComponent, name: String): List<FFmpegOption>? =
-        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "component options are not wired yet"))
+    public actual fun options(kind: FFmpegComponent, name: String): List<FFmpegOption>? {
+        Internals.requireCompatible()
+        return Internals.componentOptions(componentCode(kind), name)?.let(::componentOptionList)
+    }
 
     public actual fun codecOf(encoder: EncoderId): CodecId? {
         Internals.requireCompatible()

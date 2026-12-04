@@ -123,3 +123,46 @@ public value class FFmpegOptionType(public val name: String) {
         public val Unknown: FFmpegOptionType = FFmpegOptionType("unknown")
     }
 }
+
+/**
+ * What ffkmp_component_options answers for a component the build does not carry:
+ * KC_NO_SUCH_COMPONENT, the same number on every platform.
+ */
+internal const val NO_SUCH_COMPONENT: Int = -1
+
+/**
+ * The options in the records that ffkmp_component_options writes: one record per line, nine tab
+ * separated fields (table, name, type, unit, min, max, default, flags, help). The named constants
+ * join the options of their table that share their unit.
+ */
+internal fun componentOptionList(records: String): List<FFmpegOption> {
+    if (records.isEmpty()) return emptyList()
+    val rows = records.split('\n').map { it.split('\t', limit = 9) }
+    rows.forEach { require(it.size == 9) { "an option record has ${it.size} fields: $it" } }
+    val constants = rows.filter { it[2] == "const" }.groupBy({ it[0] to it[3] }) {
+        FFmpegOptionConstant(name = it[1], help = it[8], value = it[6].removePrefix("=").toLongOrNull() ?: 0L)
+    }
+    return rows.filter { it[2] != "const" }.map {
+        FFmpegOption(
+            name = it[1],
+            help = it[8],
+            type = FFmpegOptionType(it[2]),
+            isPrivate = it[0] == "p",
+            defaultValue = if (it[6].startsWith("=")) it[6].substring(1) else null,
+            min = optionNumber(it[4]),
+            max = optionNumber(it[5]),
+            isArray = 'a' in it[7],
+            isDeprecated = 'd' in it[7],
+            isReadOnly = 'r' in it[7],
+            constants = if (it[3].isEmpty()) emptyList() else constants[it[0] to it[3]].orEmpty(),
+        )
+    }
+}
+
+/** A number as C's printf writes it, which spells the infinities and NaN its own way. */
+private fun optionNumber(text: String): Double = when (text.lowercase()) {
+    "inf", "+inf", "infinity" -> Double.POSITIVE_INFINITY
+    "-inf", "-infinity" -> Double.NEGATIVE_INFINITY
+    "nan", "-nan" -> Double.NaN
+    else -> text.toDouble()
+}

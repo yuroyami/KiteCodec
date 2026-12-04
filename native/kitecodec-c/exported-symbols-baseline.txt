@@ -1,6 +1,6 @@
 # The exported symbol baseline of the KiteFFmpeg C archive.
 #
-# abi-version 6.1
+# abi-version 6.2
 #
 # Every external symbol the archive may export, one per line, without the Mach-O
 # underscore. symbol-audit.sh check 6 compares the archive against this file, so the
@@ -90,6 +90,7 @@ ffkmp_codecpar_spherical
 ffkmp_codecpar_stereo3d
 ffkmp_codecpar_width
 ffkmp_component_names
+ffkmp_component_options
 ffkmp_copy_bytes
 ffkmp_dict_entry_key
 ffkmp_dict_entry_value

@@ -221,7 +221,7 @@ Add a suite by adding `tests/test_<name>.c`. Both scripts pick it up.
 
 ## The suites
 
-The `tests/` directory holds 40 suites, and the header of each one says what it establishes. These
+The `tests/` directory holds 42 suites, and the header of each one says what it establishes. These
 cover the core contracts:
 
 | Suite | What it establishes |
@@ -236,6 +236,7 @@ cover the core contracts:
 | `test_args.c` | One invalid vector for each guarded entry point, and controls for arguments whose NULL meaning is part of FFmpeg's contract. |
 | `test_filter.c` | The filter graph builders' boundaries, the channel layout they take, and the count of requests a source could not serve. |
 | `test_build.c` | The component lists a build reports, and the codec lookups by format. |
+| `test_options.c` | The option records of one component of each family, their two tables and the context options kept for a direction and a media type. |
 | `test_handles.c` | The generation-tagged handle table, past the wrap its token layout implies, and its borrowed children. |
 | `test_jni_bridge.c` | The JNI units on paths no JVM test can reach, against a stand-in `jni.h`. |
 | `test_interrupt.c` | The caller-owned interrupt cell. |

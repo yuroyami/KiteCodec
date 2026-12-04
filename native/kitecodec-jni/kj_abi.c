@@ -420,3 +420,28 @@ JNIEXPORT jstring JNICALL kj_component_names(JNIEnv *env, jclass cls, jint kind)
     free(buf);
     return names;
 }
+
+/* The option records of one component (#44), or null when the build has no such component. */
+JNIEXPORT jstring JNICALL kj_component_options(JNIEnv *env, jclass cls, jint kind, jstring name)
+{
+    char *cname = kj_string_dup(env, name);
+    char *buf;
+    jstring records;
+    int needed;
+    (void)cls;
+    if (cname == NULL) {
+        if (!(*env)->ExceptionCheck(env)) kj_throw_handle(env, "component_options: NULL name");
+        return NULL;
+    }
+    needed = ffkmp_component_options(kind, cname, NULL, 0);
+    if (needed == KC_NO_SUCH_COMPONENT) { free(cname); return NULL; }
+    if (needed < 0) { free(cname); kj_throw_ffmpeg(env, needed, "component_options"); return NULL; }
+    buf = (char *)malloc((size_t)needed + 1);
+    if (buf == NULL) { free(cname); kj_throw_handle(env, "component_options: out of memory"); return NULL; }
+    needed = ffkmp_component_options(kind, cname, buf, needed + 1);
+    free(cname);
+    records = needed < 0 ? NULL : kj_string_new(env, buf);
+    if (needed < 0) kj_throw_ffmpeg(env, needed, "component_options");
+    free(buf);
+    return records;
+}

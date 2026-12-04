@@ -60,6 +60,24 @@ input opened from a file reaches only the three protocols above. Any other open 
 further than it needs can say so with `protocolWhitelist`, which holds every nested open to the same
 list.
 
+### Finding an option by name
+
+`DemuxOptions.options` passes any FFmpeg option by name. To learn which names a component accepts
+in the build that runs, ask FFmpeg for its option table:
+
+```kotlin
+val rtsp = FFmpeg.options(FFmpegComponent.Demuxers, "rtsp") ?: error("no rtsp demuxer in this build")
+for (option in rtsp.filter { it.isPrivate }) {
+    println("${option.name} <${option.type.name}> default=${option.defaultValue}: ${option.help}")
+}
+```
+
+- The list holds the component's own options first (`isPrivate` is true), then the options of the
+  context it runs in, such as the format context of a demuxer.
+- `constants` lists the named values an option takes, such as `genpts` for `fflags`.
+- The answer is null when the build has no such component. Builds differ, and the web build has
+  fewer demuxers than the native builds.
+
 ### Pausing a live stream
 
 ```kotlin

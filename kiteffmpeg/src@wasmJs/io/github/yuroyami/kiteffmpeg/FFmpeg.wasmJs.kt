@@ -1,6 +1,7 @@
 package io.github.yuroyami.kiteffmpeg
 
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_component_names
+import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_component_options
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_find_decoder_by_name
 import io.github.yuroyami.kiteffmpeg.wasm.ffkmp_find_encoder_by_name
 import io.github.yuroyami.kiteffmpeg.wasm.kc_ffmpeg_configuration
@@ -66,8 +67,23 @@ public actual object FFmpeg {
         }
     }
 
-    public actual fun options(kind: FFmpegComponent, name: String): List<FFmpegOption>? =
-        throw FFmpegException(FFmpegError.Unsupported(FFmpegError.AVERROR_PATCHWELCOME, "component options are not wired yet"))
+    public actual fun options(kind: FFmpegComponent, name: String): List<FFmpegOption>? {
+        val m = requireModule()
+        val code = componentCode(kind)
+        return withCString(m, name) { cName ->
+            val needed = ffkmp_component_options(m, code, cName, 0, 0)
+            if (needed == NO_SUCH_COMPONENT) return@withCString null
+            if (needed < 0) throw FFmpegException(webFromCode(needed, "listing component options failed with $needed"))
+            val buffer = wasmAlloc(m, needed + 1)
+            try {
+                val written = ffkmp_component_options(m, code, cName, buffer, needed + 1)
+                if (written < 0) throw FFmpegException(webFromCode(written, "listing component options failed with $written"))
+                componentOptionList(utf8OrNull(m, buffer).orEmpty())
+            } finally {
+                wasmFree(m, buffer)
+            }
+        }
+    }
 
     public actual fun codecOf(encoder: EncoderId): CodecId? {
         requireModule()

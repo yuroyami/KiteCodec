@@ -10,6 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `FFmpeg.options(kind, name)` lists every option that one component of the running FFmpeg
+  accepts, as `FFmpegOption` values: its own options first, then the options of the context it runs
+  in. Before, only the typed options such as `DemuxOptions` were known, and an option outside them
+  had to be found in FFmpeg's documentation, which can describe another build (#44). Each option
+  carries its name, help text, `FFmpegOptionType`, default, range and named values. The answer is
+  null when the build has no such component. The C ABI is 6.2, with the new
+  `ffkmp_component_options`.
 - `Packet.copyInto(destination, destinationOffset, offset, length)` copies a range of the payload
   into an array that the caller owns, and returns the number of bytes copied. Before, the only copy
   was `copyBytes()`, which makes a new array for the whole payload, so reading the NAL headers at
