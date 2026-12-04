@@ -1308,6 +1308,15 @@ library {
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_graph_build_video_color(out_graph: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterGraph /* = ffmpeg/kc_filter_graph^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterGraph /* = ffmpeg/kc_filter_graph^ */> */>?, out_src: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */> */>?, out_sink: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */> */>?, description: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/ByteVarOf<kotlin/Byte> /* = kotlinx/cinterop/ByteVar^ */>?, width: kotlin/Int, height: kotlin/Int, pix_fmt: kotlin/Int, tb_num: kotlin/Int, tb_den: kotlin/Int, fr_num: kotlin/Int, fr_den: kotlin/Int, sar_num: kotlin/Int, sar_den: kotlin/Int, color_space: kotlin/Int, color_range: kotlin/Int): kotlin/Int
 
+      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_graph_build_video_hw")
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final external fun ffkmp_graph_build_video_hw(out_graph: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterGraph /* = ffmpeg/kc_filter_graph^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterGraph /* = ffmpeg/kc_filter_graph^ */> */>?, out_src: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */> */>?, out_sink: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */> */>?, @kotlinx/cinterop/internal/CCall.CString description: kotlin/String?, like: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?, tb_num: kotlin/Int, tb_den: kotlin/Int, fr_num: kotlin/Int, fr_den: kotlin/Int): kotlin/Int
+
+      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_graph_build_video_hw")
+      @kotlin/internal/LowPriorityInOverloadResolution
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final external fun ffkmp_graph_build_video_hw(out_graph: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterGraph /* = ffmpeg/kc_filter_graph^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterGraph /* = ffmpeg/kc_filter_graph^ */> */>?, out_src: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */> */>?, out_sink: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */> */>?, description: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/ByteVarOf<kotlin/Byte> /* = kotlinx/cinterop/ByteVar^ */>?, like: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?, tb_num: kotlin/Int, tb_den: kotlin/Int, fr_num: kotlin/Int, fr_den: kotlin/Int): kotlin/Int
+
       @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_graph_build_audio")
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_graph_build_audio(out_graph: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterGraph /* = ffmpeg/kc_filter_graph^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterGraph /* = ffmpeg/kc_filter_graph^ */> */>?, out_src: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */> */>?, out_sink: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */> */>?, @kotlinx/cinterop/internal/CCall.CString description: kotlin/String?, sample_rate: kotlin/Int, sample_fmt: kotlin/Int, channels: kotlin/Int, tb_num: kotlin/Int, tb_den: kotlin/Int, out_sample_fmt: kotlin/Int, out_sample_rate: kotlin/Int, out_channels: kotlin/Int, layout_mask: kotlin/Long /* = platform/posix/int64_t^ */, out_layout_mask: kotlin/Long /* = platform/posix/int64_t^ */): kotlin/Int
@@ -1316,6 +1325,13 @@ library {
       @kotlin/internal/LowPriorityInOverloadResolution
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_graph_build_audio(out_graph: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterGraph /* = ffmpeg/kc_filter_graph^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterGraph /* = ffmpeg/kc_filter_graph^ */> */>?, out_src: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */> */>?, out_sink: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */> */>?, description: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/ByteVarOf<kotlin/Byte> /* = kotlinx/cinterop/ByteVar^ */>?, sample_rate: kotlin/Int, sample_fmt: kotlin/Int, channels: kotlin/Int, tb_num: kotlin/Int, tb_den: kotlin/Int, out_sample_fmt: kotlin/Int, out_sample_rate: kotlin/Int, out_channels: kotlin/Int, layout_mask: kotlin/Long /* = platform/posix/int64_t^ */, out_layout_mask: kotlin/Long /* = platform/posix/int64_t^ */): kotlin/Int
+    }
+  }
+
+  library fragment {
+    // package name: ffmpeg
+
+    package {
 
       @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_graph_build_video_multi")
       @kotlinx/cinterop/ExperimentalForeignApi
@@ -1325,13 +1341,6 @@ library {
       @kotlin/internal/LowPriorityInOverloadResolution
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_graph_build_video_multi(out_graph: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterGraph /* = ffmpeg/kc_filter_graph^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterGraph /* = ffmpeg/kc_filter_graph^ */> */>?, out_srcs: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */> */>?, out_sink: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/CPointerVarOf<kotlinx/cinterop/CPointer<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */>> /* = kotlinx/cinterop/CPointerVar^<cnames/structs/AVFilterContext /* = ffmpeg/kc_filter_ctx^ */> */>?, description: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/ByteVarOf<kotlin/Byte> /* = kotlinx/cinterop/ByteVar^ */>?, n: kotlin/Int, widths: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/IntVarOf<kotlin/Int> /* = kotlinx/cinterop/IntVar^ */>?, heights: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/IntVarOf<kotlin/Int> /* = kotlinx/cinterop/IntVar^ */>?, pix_fmts: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/IntVarOf<kotlin/Int> /* = kotlinx/cinterop/IntVar^ */>?, tb_nums: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/IntVarOf<kotlin/Int> /* = kotlinx/cinterop/IntVar^ */>?, tb_dens: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/IntVarOf<kotlin/Int> /* = kotlinx/cinterop/IntVar^ */>?, fr_nums: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/IntVarOf<kotlin/Int> /* = kotlinx/cinterop/IntVar^ */>?, fr_dens: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/IntVarOf<kotlin/Int> /* = kotlinx/cinterop/IntVar^ */>?, sar_nums: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/IntVarOf<kotlin/Int> /* = kotlinx/cinterop/IntVar^ */>?, sar_dens: kotlinx/cinterop/CValuesRef<kotlinx/cinterop/IntVarOf<kotlin/Int> /* = kotlinx/cinterop/IntVar^ */>?): kotlin/Int
-    }
-  }
-
-  library fragment {
-    // package name: ffmpeg
-
-    package {
 
       @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_graph_build_video_multi_color")
       @kotlinx/cinterop/ExperimentalForeignApi
@@ -1567,6 +1576,18 @@ library {
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_frame_hw_download(src: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?, dst: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?): kotlin/Int
 
+      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_codecctx_use_videotoolbox_frames")
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final external fun ffkmp_codecctx_use_videotoolbox_frames(c: kotlinx/cinterop/CValuesRef<cnames/structs/AVCodecContext /* = ffmpeg/kc_codec_ctx^ */>?, sw_pix_fmt: kotlin/Int): kotlin/Int
+
+      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_frame_hw_videotoolbox")
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final external fun ffkmp_frame_hw_videotoolbox(dst: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?, sw_pix_fmt: kotlin/Int, width: kotlin/Int, height: kotlin/Int): kotlin/Int
+
+      @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_frame_hw_upload")
+      @kotlinx/cinterop/ExperimentalForeignApi
+      public final external fun ffkmp_frame_hw_upload(like: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?, src: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?, dst: kotlinx/cinterop/CValuesRef<cnames/structs/AVFrame /* = ffmpeg/kc_frame^ */>?): kotlin/Int
+
       @kotlinx/cinterop/internal/CCall.Direct(name = "_ffkmp_codecctx_add_fallback")
       @kotlinx/cinterop/ExperimentalForeignApi
       public final external fun ffkmp_codecctx_add_fallback(c: kotlinx/cinterop/CValuesRef<cnames/structs/AVCodecContext /* = ffmpeg/kc_codec_ctx^ */>?, fallback: kotlinx/cinterop/CValuesRef<cnames/structs/AVCodecContext /* = ffmpeg/kc_codec_ctx^ */>?): kotlin/Int
@@ -1600,7 +1621,7 @@ library {
         public final get
 
       @kotlinx/cinterop/ExperimentalForeignApi
-      public final const val KITECODEC_C_ABI_MINOR: kotlin/Int /* = 4 */
+      public final const val KITECODEC_C_ABI_MINOR: kotlin/Int /* = 5 */
         public final get
 
       @kotlinx/cinterop/ExperimentalForeignApi
@@ -1826,6 +1847,13 @@ library {
       @kotlinx/cinterop/ExperimentalForeignApi
       public final const val KC_JVM_BAD_ARGUMENT: kotlin/Int /* = ffmpeg/kc_jvm_status^ */ /* = -1 */
         public final get
+    }
+  }
+
+  library fragment {
+    // package name: ffmpeg
+
+    package {
 
       @kotlinx/cinterop/ExperimentalForeignApi
       public final const val KC_JVM_UNSUPPORTED: kotlin/Int /* = ffmpeg/kc_jvm_status^ */ /* = -2 */

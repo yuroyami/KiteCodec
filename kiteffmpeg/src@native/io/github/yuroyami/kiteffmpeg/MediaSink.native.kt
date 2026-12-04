@@ -21,6 +21,7 @@ import ffmpeg.ffkmp_codecctx_set_sample_aspect_ratio
 import ffmpeg.ffkmp_stream_set_sample_aspect_ratio
 import ffmpeg.ffkmp_codecctx_set_global_header
 import ffmpeg.ffkmp_codecctx_set_opt
+import ffmpeg.ffkmp_codecctx_use_videotoolbox_frames
 import ffmpeg.ffkmp_codecctx_set_video
 import ffmpeg.ffkmp_codecctx_time_base
 import ffmpeg.ffkmp_codecctx_width
@@ -231,9 +232,16 @@ public actual class MediaSink internal constructor(
     }
 
     @Throws(FFmpegException::class)
-    public actual fun addVideoEncoder(spec: VideoEncoderSpec): VideoEncoder = withLoggedReason { addVideoEncoderLogged(spec) }
+    public actual fun addVideoEncoder(spec: VideoEncoderSpec): VideoEncoder = withLoggedReason { addVideoEncoderLogged(spec, null) }
 
-    private fun addVideoEncoderLogged(spec: VideoEncoderSpec): VideoEncoder = synchronized(muxLock) {
+    /**
+     * A VideoToolbox encoder that takes hardware frames whose pixels are in [softwareFormat], for a
+     * transcode whose pictures stay on the device (#273). It refuses software frames.
+     */
+    internal fun addDeviceVideoEncoder(spec: VideoEncoderSpec, softwareFormat: PixelFormat): VideoEncoder =
+        withLoggedReason { addVideoEncoderLogged(spec, softwareFormat) }
+
+    private fun addVideoEncoderLogged(spec: VideoEncoderSpec, deviceFormat: PixelFormat?): VideoEncoder = synchronized(muxLock) {
         requireNoTypedVideoOptionCollision(spec)
         check(!closeBegun) { "MediaSink is closed" }
         checkUsable()
@@ -255,6 +263,9 @@ public actual class MediaSink internal constructor(
             }
             spec.hdr?.let { hdr -> applyHdr(cc, hdr) }
             spec.options.forEach { (k, v) -> check0(ffkmp_codecctx_set_opt(cc, k, v), "av_opt_set ('$k')") }
+            deviceFormat?.let { format ->
+                check0(ffkmp_codecctx_use_videotoolbox_frames(cc, pixelFormatToAv(format)), "encoder hardware frames")
+            }
         }
         val stream = newStreamFor(codecCtx, spec.sampleAspectRatio, spec.frameRate)
         val core = EncoderCore(

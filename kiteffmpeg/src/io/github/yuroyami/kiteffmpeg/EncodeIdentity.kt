@@ -31,6 +31,7 @@ internal suspend fun firstEncodedFrameInfo(
     stream: StreamInfo,
     videoFilter: String?,
     startMicros: Long,
+    device: DeviceFrames? = null,
 ): FrameInfo? = if (!input.reopensSafely) null else input.open().use { source ->
     val video = source.streams.firstOrNull { it.index == stream.index } ?: return null
     if (startMicros > 0) source.seekMicros(startMicros)
@@ -50,6 +51,22 @@ internal suspend fun firstEncodedFrameInfo(
                     found = info
                     frame.close()
                     true
+                }
+                // The filter of a device transcode reads hardware frames, so the peek uploads (#273).
+                device != null -> {
+                    val uploaded = try {
+                        device.upload(frame)
+                    } finally {
+                        frame.close()
+                    }
+                    val filter = graph ?: try {
+                        device.graph(videoFilter, uploaded, video.timeBase, video.video?.frameRate ?: Rational(25, 1))
+                    } catch (failure: Throwable) {
+                        uploaded.close()
+                        throw failure
+                    }.also { graph = it }
+                    filter.feedInput(0, uploaded) { out -> if (found == null) found = out.info }
+                    found != null
                 }
                 else -> {
                     val filter = graph ?: FilterGraph.buildVideo(

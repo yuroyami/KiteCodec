@@ -531,7 +531,7 @@ open class BuildFFmpegTask : BuildStep() {
         "--disable-autodetect",
         "--enable-zlib",
         "--enable-audiotoolbox",
-    ) + appleHardwareArgs()
+    ) + appleHardwareArgs() + MACOS_VIDEOTOOLBOX_FILTER_ARGS
 
     /**
      * VideoToolbox hardware encode on macOS desktop targets.
@@ -1126,6 +1126,15 @@ open class BuildFFmpegTask : BuildStep() {
         val DESKTOP_VIDEO_ENCODER_ARGS: List<String> = listOf(
             "--enable-libvpx", "--enable-encoder=libvpx_vp9", "--disable-decoder=libvpx_vp8,libvpx_vp9",
         )
+
+        /**
+         * The VideoToolbox filters of the two macOS trees (#273). scale_vt scales a picture without
+         * leaving the video hardware. Its VTPixelTransferSession exists from macOS 10.8, below the
+         * floor of 12.0. The iPhone and Apple TV trees get none: the session needs iOS and tvOS 16,
+         * and configure checks the function under -Werror=partial-availability, so it would drop the
+         * filter without a word. transpose_vt needs macOS 13, so no tree carries it.
+         */
+        val MACOS_VIDEOTOOLBOX_FILTER_ARGS: List<String> = listOf("--enable-filter=scale_vt")
 
         /** The libraries that the tree of [target] bundles, in link order. */
         fun bundledDeps(target: TargetTriple): List<String> =

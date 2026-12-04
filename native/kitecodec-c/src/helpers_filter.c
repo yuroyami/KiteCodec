@@ -5,6 +5,7 @@
 #include <libavfilter/avfilter.h>
 #include <libavfilter/buffersink.h>
 #include <libavfilter/buffersrc.h>
+#include <libavfilter/version.h>
 #include <libavutil/channel_layout.h>
 #include <libavutil/error.h>
 #include <libavutil/mem.h>
@@ -121,6 +122,52 @@ KC_API int ffkmp_graph_build_video_color(
        in MediaSink.native.kt), which is what makes an unpinned graph safe here. Pinning is still
        cheaper: put `format=yuv420p` last in the description and the conversion becomes a no-op. */
 
+    rc = ffkmp_graph_finish_(graph, src_ctx, sink_ctx, description);
+    if (rc < 0) { avfilter_graph_free(&graph); return rc; }
+
+    *out_graph = graph; *out_src = src_ctx; *out_sink = sink_ctx;
+    return 0;
+}
+
+/* The buffer source cannot take a hardware format from its argument string, because it needs the
+   frame pool before init. So the source is allocated, given its parameters and then initialised. */
+KC_API int ffkmp_graph_build_video_hw(
+    AVFilterGraph **out_graph, AVFilterContext **out_src, AVFilterContext **out_sink,
+    const char *description, const AVFrame *like,
+    int tb_num, int tb_den, int fr_num, int fr_den
+) {
+    if (!KC_GATE_OPEN()) return AVERROR_EXTERNAL;
+    if (!out_graph || !out_src || !out_sink) return AVERROR(EINVAL);
+    *out_graph = NULL; *out_src = NULL; *out_sink = NULL;
+    if (!description || !like || !like->hw_frames_ctx) return AVERROR(EINVAL);
+    AVFilterGraph *graph = avfilter_graph_alloc();
+    if (!graph) return AVERROR(ENOMEM);
+    const AVFilter *src = avfilter_get_by_name("buffer");
+    const AVFilter *sink = avfilter_get_by_name("buffersink");
+    if (!src || !sink) { avfilter_graph_free(&graph); return AVERROR_FILTER_NOT_FOUND; }
+
+    AVFilterContext *src_ctx = avfilter_graph_alloc_filter(graph, src, "in");
+    AVBufferSrcParameters *par = av_buffersrc_parameters_alloc();
+    if (!src_ctx || !par) { av_free(par); avfilter_graph_free(&graph); return AVERROR(ENOMEM); }
+    par->format = like->format;
+    par->width = like->width;
+    par->height = like->height;
+    par->sample_aspect_ratio = like->sample_aspect_ratio.num > 0 ? like->sample_aspect_ratio : av_make_q(1, 1);
+    par->time_base = av_make_q(tb_num, tb_den ? tb_den : 1);
+    par->frame_rate = av_make_q(fr_num ? fr_num : 30, fr_den ? fr_den : 1);
+    par->hw_frames_ctx = like->hw_frames_ctx;
+#if LIBAVFILTER_VERSION_INT >= AV_VERSION_INT(9, 16, 100)
+    par->color_space = like->colorspace;
+    par->color_range = like->color_range;
+#endif
+    int rc = av_buffersrc_parameters_set(src_ctx, par);
+    av_free(par);
+    if (rc >= 0) rc = avfilter_init_dict(src_ctx, NULL);
+    if (rc < 0) { avfilter_graph_free(&graph); return rc; }
+
+    AVFilterContext *sink_ctx = NULL;
+    rc = avfilter_graph_create_filter(&sink_ctx, sink, "out", NULL, NULL, graph);
+    if (rc < 0) { avfilter_graph_free(&graph); return rc; }
     rc = ffkmp_graph_finish_(graph, src_ctx, sink_ctx, description);
     if (rc < 0) { avfilter_graph_free(&graph); return rc; }
 

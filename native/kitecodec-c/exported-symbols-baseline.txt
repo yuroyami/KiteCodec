@@ -1,6 +1,6 @@
 # The exported symbol baseline of the KiteFFmpeg C archive.
 #
-# abi-version 6.4
+# abi-version 6.5
 #
 # Every external symbol the archive may export, one per line, without the Mach-O
 # underscore. symbol-audit.sh check 6 compares the archive against this file, so the
@@ -59,6 +59,7 @@ ffkmp_codecctx_set_video
 ffkmp_codecctx_time_base
 ffkmp_codecctx_use_d3d11va
 ffkmp_codecctx_use_videotoolbox
+ffkmp_codecctx_use_videotoolbox_frames
 ffkmp_codecctx_width
 ffkmp_codecpar_audio_frame_samples
 ffkmp_codecpar_bit_depth
@@ -188,6 +189,8 @@ ffkmp_frame_get_buffer
 ffkmp_frame_height
 ffkmp_frame_hw_download
 ffkmp_frame_hw_surface
+ffkmp_frame_hw_upload
+ffkmp_frame_hw_videotoolbox
 ffkmp_frame_is_hardware
 ffkmp_frame_is_keyframe
 ffkmp_frame_linesize
@@ -214,6 +217,7 @@ ffkmp_graph_build_audio
 ffkmp_graph_build_audio_multi
 ffkmp_graph_build_video
 ffkmp_graph_build_video_color
+ffkmp_graph_build_video_hw
 ffkmp_graph_build_video_multi
 ffkmp_graph_build_video_multi_color
 ffkmp_graph_failed_requests

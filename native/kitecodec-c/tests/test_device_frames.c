@@ -1,0 +1,165 @@
+/* The frames that stay on the device (#273): the refusals of the VideoToolbox encoder switch, the
+ * frame pool, the upload and the hardware graph, an upload that comes back byte for byte, and a
+ * graph that scales hardware frames with scale_vt. A build without VideoToolbox checks the
+ * refusals and the ENOSYS answer only, and a build without scale_vt skips the graph case. */
+
+#include "harness.h"
+
+#include "kitecodec_helpers.h"
+
+#include <libavcodec/avcodec.h>
+#include <libavfilter/avfilter.h>
+#include <libavutil/error.h>
+#include <libavutil/frame.h>
+#include <libavutil/hwcontext.h>
+#include <libavutil/pixfmt.h>
+
+#include <string.h>
+
+/* A yuv420p picture of w x h whose bytes follow their position, so a wrong plane or row shows. */
+static AVFrame *software_picture(int w, int h)
+{
+    AVFrame *f = av_frame_alloc();
+    int p, x, y;
+    KC_NOT_NULL(f);
+    f->width = w;
+    f->height = h;
+    f->format = AV_PIX_FMT_YUV420P;
+    f->pts = 1234;
+    KC_EQ_INT(av_frame_get_buffer(f, 0), 0);
+    for (p = 0; p < 3; p++) {
+        int pw = p ? w / 2 : w, ph = p ? h / 2 : h;
+        for (y = 0; y < ph; y++) {
+            for (x = 0; x < pw; x++) f->data[p][y * f->linesize[p] + x] = (uint8_t)(16 + (x * 3 + y * 5 + p * 40) % 200);
+        }
+    }
+    return f;
+}
+
+static int videotoolbox_built(void)
+{
+    enum AVHWDeviceType type = AV_HWDEVICE_TYPE_NONE;
+    while ((type = av_hwdevice_iterate_types(type)) != AV_HWDEVICE_TYPE_NONE) {
+        if (type == AV_HWDEVICE_TYPE_VIDEOTOOLBOX) return 1;
+    }
+    return 0;
+}
+
+static void case_refusals(void)
+{
+    AVFrame *soft = software_picture(64, 48);
+    AVFrame *dst = av_frame_alloc();
+    AVFilterGraph *graph = (AVFilterGraph *)0x1;
+    AVFilterContext *src = NULL, *sink = NULL;
+    AVCodecContext *c = avcodec_alloc_context3(NULL);
+
+    kc_case("NULL and software arguments are refused with EINVAL");
+    KC_NOT_NULL(dst);
+    KC_NOT_NULL(c);
+    KC_EQ_INT(ffkmp_codecctx_use_videotoolbox_frames(NULL, AV_PIX_FMT_NV12), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_codecctx_use_videotoolbox_frames(c, -5), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_frame_hw_videotoolbox(NULL, AV_PIX_FMT_NV12, 64, 48), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_frame_hw_videotoolbox(dst, AV_PIX_FMT_NV12, 0, 48), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_frame_hw_upload(soft, soft, dst), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_frame_hw_upload(NULL, soft, dst), AVERROR(EINVAL));
+    KC_EQ_INT(ffkmp_graph_build_video_hw(&graph, &src, &sink, "null", soft, 1, 25, 25, 1), AVERROR(EINVAL));
+    KC_NULL(graph);
+
+    kc_case("the encoder switch sets the hardware format and the format inside it");
+    KC_EQ_INT(ffkmp_codecctx_use_videotoolbox_frames(c, AV_PIX_FMT_P010LE), 0);
+    KC_EQ_INT(c->pix_fmt, AV_PIX_FMT_VIDEOTOOLBOX);
+    KC_EQ_INT(c->sw_pix_fmt, AV_PIX_FMT_P010LE);
+
+    avcodec_free_context(&c);
+    av_frame_free(&soft);
+    av_frame_free(&dst);
+}
+
+static void case_an_upload_comes_back_byte_for_byte(void)
+{
+    AVFrame *soft = software_picture(64, 48);
+    AVFrame *pool = av_frame_alloc();
+    AVFrame *up = av_frame_alloc();
+    AVFrame *down = av_frame_alloc();
+    AVFrame *expected;
+    int rc;
+
+    kc_case("a yuv420p picture uploads as nv12 and downloads as the same nv12 bytes");
+    KC_NOT_NULL(pool);
+    KC_NOT_NULL(up);
+    KC_NOT_NULL(down);
+    rc = ffkmp_frame_hw_videotoolbox(pool, AV_PIX_FMT_NV12, 64, 48);
+    if (!videotoolbox_built()) {
+        KC_EQ_INT(rc, AVERROR(ENOSYS));
+        kc_note("this FFmpeg has no VideoToolbox, so only the refusal is checked");
+    } else {
+        KC_EQ_INT(rc, 0);
+        KC_EQ_INT(pool->format, AV_PIX_FMT_VIDEOTOOLBOX);
+        KC_EQ_INT(ffkmp_frame_hw_upload(pool, soft, up), 0);
+        KC_EQ_INT(up->format, AV_PIX_FMT_VIDEOTOOLBOX);
+        KC_EQ_I64(up->pts, 1234);
+        KC_EQ_INT(ffkmp_frame_hw_download(up, down), 0);
+        KC_EQ_INT(down->format, AV_PIX_FMT_NV12);
+        expected = ffkmp_frame_convert_pixfmt(soft, AV_PIX_FMT_NV12);
+        KC_NOT_NULL(expected);
+        if (expected) {
+            int y;
+            for (y = 0; y < 48; y++) KC_EQ_MEM(down->data[0] + y * down->linesize[0], expected->data[0] + y * expected->linesize[0], 64);
+            for (y = 0; y < 24; y++) KC_EQ_MEM(down->data[1] + y * down->linesize[1], expected->data[1] + y * expected->linesize[1], 64);
+        }
+        av_frame_free(&expected);
+
+        kc_case("a picture of another size than the pool is refused and leaves dst blank");
+        av_frame_free(&soft);
+        soft = software_picture(32, 32);
+        av_frame_unref(up);
+        KC_EQ_INT(ffkmp_frame_hw_upload(pool, soft, up), AVERROR(EINVAL));
+        KC_NULL(up->buf[0]);
+    }
+    av_frame_free(&soft);
+    av_frame_free(&pool);
+    av_frame_free(&up);
+    av_frame_free(&down);
+}
+
+static void case_scale_vt_scales_hardware_frames(void)
+{
+    AVFrame *soft = software_picture(64, 48);
+    AVFrame *pool = av_frame_alloc();
+    AVFrame *up = av_frame_alloc();
+    AVFrame *out = av_frame_alloc();
+    AVFilterGraph *graph = NULL;
+    AVFilterContext *src = NULL, *sink = NULL;
+
+    kc_case("a hardware graph with scale_vt halves a hardware picture and keeps it on the device");
+    if (!videotoolbox_built() || !ffkmp_filter_exists("scale_vt")) {
+        kc_note("this FFmpeg has no VideoToolbox or no scale_vt, so the case is skipped");
+    } else {
+        KC_EQ_INT(ffkmp_frame_hw_videotoolbox(pool, AV_PIX_FMT_NV12, 64, 48), 0);
+        KC_EQ_INT(ffkmp_frame_hw_upload(pool, soft, up), 0);
+        KC_EQ_INT(ffkmp_graph_build_video_hw(&graph, &src, &sink, "scale_vt=w=32:h=24", up, 1, 25, 25, 1), 0);
+        KC_NOT_NULL(graph);
+        KC_EQ_INT(ffkmp_graph_send(src, up), 0);
+        KC_EQ_INT(ffkmp_graph_send(src, NULL), 0);
+        KC_EQ_INT(ffkmp_graph_receive(sink, out), 0);
+        KC_EQ_INT(out->format, AV_PIX_FMT_VIDEOTOOLBOX);
+        KC_EQ_INT(out->width, 32);
+        KC_EQ_INT(out->height, 24);
+        ffkmp_graph_free(&graph);
+    }
+    av_frame_free(&soft);
+    av_frame_free(&pool);
+    av_frame_free(&up);
+    av_frame_free(&out);
+}
+
+int main(void)
+{
+    kc_suite_begin("test_device_frames");
+
+    case_refusals();
+    case_an_upload_comes_back_byte_for_byte();
+    case_scale_vt_scales_hardware_frames();
+
+    return kc_suite_end();
+}

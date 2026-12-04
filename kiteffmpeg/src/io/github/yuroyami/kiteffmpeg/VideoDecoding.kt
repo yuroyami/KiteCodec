@@ -9,7 +9,8 @@ public enum class VideoDecoding {
      * The platform's hardware decoder, where the running build carries one for the stream:
      * VideoToolbox on Apple platforms, MediaCodec on Android and Direct3D 11 on Windows. A stream
      * that no hardware decoder takes decodes in software, and so does Linux, which has none. Each
-     * picture is copied into main memory before the filter and the encoder. An AV1 stream opens
+     * picture is copied into main memory before the filter and the encoder, unless VideoToolbox
+     * also encodes it and the filter works on the device ([VideoFramePath.Device]). An AV1 stream opens
      * FFmpeg's native `av1` decoder with the device and moves to `libdav1d` when no hardware
      * picture comes, and the transcode logs which of the two runs.
      */

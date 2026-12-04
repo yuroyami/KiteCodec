@@ -138,7 +138,36 @@ Transcoder.transcode(
 
 When the hardware decoder does not open for a stream, the transcode logs one warning and decodes that stream on the CPU. A codec that the hardware does not decode also falls back to the CPU, without a warning.
 
-AV1 takes its own route. FFmpeg's native `av1` decoder decodes only in hardware, so the transcode opens it with the device and keeps `libdav1d` ready beside it. When the hardware gives no picture for the stream, the transcode sends the packets it held to `libdav1d` and loses no picture. It logs which decoder runs: an Info line for the hardware, a warning that names `libdav1d` for the fallback. A Mac before the M3 has no AV1 decoder in its media engine, so AV1 falls back there. Each decoded picture is copied into main memory before the filter and the encoder, so the output is the same as from a CPU decode. The pictures do not stay on the device yet, even when the encoder is a hardware encoder too.
+AV1 takes its own route. FFmpeg's native `av1` decoder decodes only in hardware, so the transcode opens it with the device and keeps `libdav1d` ready beside it. When the hardware gives no picture for the stream, the transcode sends the packets it held to `libdav1d` and loses no picture. It logs which decoder runs: an Info line for the hardware, a warning that names `libdav1d` for the fallback. A Mac before the M3 has no AV1 decoder in its media engine, so AV1 falls back there. Each decoded picture is copied into main memory before the filter and the encoder, so the output is the same as from a CPU decode, unless the pictures stay on the device as the next section says.
+
+### Keep the pictures on the device
+
+When VideoToolbox both decodes and encodes the video, the decoded pictures can stay in the memory of the video hardware. The transcode then copies no picture into main memory and back. It takes this path by itself when all of these hold:
+
+- `videoDecoding` is `VideoDecoding.Hardware`, on macOS, iOS or tvOS, natively or on the JVM.
+- The input video is H.264 or HEVC. AV1 can move to `libdav1d` for the whole stream, so it goes through main memory.
+- The encoder is `EncoderId.H264VideoToolbox` or `EncoderId.HevcVideoToolbox`, by name or as the default encoder of the codec.
+- The input and the spec agree on the bit depth: 8-bit 4:2:0 input with `PixelFormat.Yuv420p` or `PixelFormat.Nv12` in the spec, or 10-bit 4:2:0 input with `PixelFormat.P010le`.
+- `videoFilter` is null, or a chain of `scale_vt` filters only. `scale_vt` scales on the device, and only the macOS builds carry it.
+
+Every other transcode copies each picture into main memory, as before. Each `TranscodeProgress` says which path the transcode took in `videoFramePath`:
+
+```kotlin
+Transcoder.transcode(
+    input = "phone-4k.mov",
+    output = "small.mp4",
+    spec = VideoEncoderSpec(CodecId.Hevc, width = 1920, height = 1080, frameRate = Rational(30, 1)),
+    videoFilter = "scale_vt=w=1920:h=1080",
+    videoDecoding = VideoDecoding.Hardware,
+    onProgress = { progress -> println(progress.videoFramePath) },  // Device on a Mac
+)
+```
+
+The decoder can still hand over a picture in main memory, for example when the hardware refuses a part of the stream. The transcode then copies that one picture to the device before the filter and the encoder, so no picture is lost.
+
+The iPhone and Apple TV builds carry no device filter. There `scale_vt` needs iOS and tvOS 16, which is above the iOS 15.0 floor of these builds, and FFmpeg's configure leaves the filter out. `transpose_vt` needs macOS 13 as well, so no build carries it. A transcode that names a filter the build does not have fails with an `FFmpegException`.
+
+Android has no device path. In surface mode, FFmpeg's MediaCodec encoder renders each decoder buffer once, but the constant frame rate of the transcode must be able to send a picture twice. MediaCodec also fixes the input mode of an encoder when it is configured, so one transcode cannot switch between a surface and buffers. A relay through OpenGL that keeps Android pictures on the GPU is filed as #289.
 
 ### Color, HDR metadata, pixel shape and channel layout
 

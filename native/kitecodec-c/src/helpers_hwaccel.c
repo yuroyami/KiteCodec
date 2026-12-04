@@ -15,6 +15,7 @@
 #include <libavutil/error.h>
 #include <libavutil/frame.h>
 #include <libavutil/hwcontext.h>
+#include <libavutil/pixdesc.h>
 #include <libavutil/pixfmt.h>
 
 /* The format negotiation. The decoder calls this with every output format it can produce, and
@@ -98,6 +99,66 @@ KC_API int ffkmp_codecctx_use_d3d11va(AVCodecContext *c) {
    single: the caller frees both frames exactly as it allocated them. A src that is not a
    hardware frame is refused rather than copied, because the caller reaching this function on a
    software frame means its is-hardware bookkeeping is wrong and copying would hide that. */
+/* The encoder then reads each CVPixelBuffer as it is. videotoolboxenc.c asserts that every frame
+   it receives is a hardware frame, so the caller uploads any software frame first (#273). */
+KC_API int ffkmp_codecctx_use_videotoolbox_frames(AVCodecContext *c, int sw_pix_fmt) {
+    if (!c || !av_pix_fmt_desc_get((enum AVPixelFormat)sw_pix_fmt)) return AVERROR(EINVAL);
+    c->pix_fmt = AV_PIX_FMT_VIDEOTOOLBOX;
+    c->sw_pix_fmt = (enum AVPixelFormat)sw_pix_fmt;
+    return 0;
+}
+
+/* One frame from a new pool. The device and the pool live as long as a frame refers to them. */
+KC_API int ffkmp_frame_hw_videotoolbox(AVFrame *dst, int sw_pix_fmt, int width, int height) {
+    AVBufferRef *device = NULL;
+    AVBufferRef *frames;
+    AVHWFramesContext *pool;
+    int rc;
+    if (!KC_GATE_OPEN()) return AVERROR_EXTERNAL;
+    if (!dst || width <= 0 || height <= 0 || !av_pix_fmt_desc_get((enum AVPixelFormat)sw_pix_fmt)) {
+        return AVERROR(EINVAL);
+    }
+    if (!ffkmp_device_type_built_(AV_HWDEVICE_TYPE_VIDEOTOOLBOX)) return AVERROR(ENOSYS);
+    rc = av_hwdevice_ctx_create(&device, AV_HWDEVICE_TYPE_VIDEOTOOLBOX, NULL, NULL, 0);
+    if (rc < 0) return rc;
+    frames = av_hwframe_ctx_alloc(device);
+    av_buffer_unref(&device);
+    if (!frames) return AVERROR(ENOMEM);
+    pool = (AVHWFramesContext *)frames->data;
+    pool->format = AV_PIX_FMT_VIDEOTOOLBOX;
+    pool->sw_format = (enum AVPixelFormat)sw_pix_fmt;
+    pool->width = width;
+    pool->height = height;
+    rc = av_hwframe_ctx_init(frames);
+    if (rc >= 0) rc = av_hwframe_get_buffer(frames, dst, 0);
+    av_buffer_unref(&frames);
+    if (rc < 0) av_frame_unref(dst);
+    return rc;
+}
+
+/* The way back for a frame that a decoder made in software in the middle of a hardware stream. */
+KC_API int ffkmp_frame_hw_upload(const AVFrame *like, const AVFrame *src, AVFrame *dst) {
+    const AVHWFramesContext *pool;
+    AVFrame *converted = NULL;
+    const AVFrame *pixels = src;
+    int rc;
+    if (!like || !src || !dst) return AVERROR(EINVAL);
+    if (!like->hw_frames_ctx || src->hw_frames_ctx) return AVERROR(EINVAL);
+    pool = (const AVHWFramesContext *)like->hw_frames_ctx->data;
+    if (src->width != pool->width || src->height != pool->height) return AVERROR(EINVAL);
+    if (src->format != pool->sw_format) {
+        converted = ffkmp_frame_convert_pixfmt(src, pool->sw_format);
+        if (!converted) return AVERROR(EINVAL);
+        pixels = converted;
+    }
+    rc = av_hwframe_get_buffer(like->hw_frames_ctx, dst, 0);
+    if (rc >= 0) rc = av_hwframe_transfer_data(dst, pixels, 0);
+    if (rc >= 0) rc = av_frame_copy_props(dst, src);
+    if (rc < 0) av_frame_unref(dst);
+    av_frame_free(&converted);
+    return rc;
+}
+
 KC_API int ffkmp_frame_hw_download(AVFrame *src, AVFrame *dst) {
     int rc;
     if (!src || !dst) return AVERROR(EINVAL);

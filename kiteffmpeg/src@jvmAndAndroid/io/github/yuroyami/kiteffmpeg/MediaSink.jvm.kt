@@ -135,9 +135,16 @@ public actual class MediaSink internal constructor(
         get() = synchronized(muxLock) { headerState == HeaderState.Written }
 
     @Throws(FFmpegException::class)
-    public actual fun addVideoEncoder(spec: VideoEncoderSpec): VideoEncoder = withLoggedReason { addVideoEncoderLogged(spec) }
+    public actual fun addVideoEncoder(spec: VideoEncoderSpec): VideoEncoder = withLoggedReason { addVideoEncoderLogged(spec, null) }
 
-    private fun addVideoEncoderLogged(spec: VideoEncoderSpec): VideoEncoder = synchronized(muxLock) {
+    /**
+     * A VideoToolbox encoder that takes hardware frames whose pixels are in [softwareFormat], for a
+     * transcode whose pictures stay on the device (#273). It refuses software frames.
+     */
+    internal fun addDeviceVideoEncoder(spec: VideoEncoderSpec, softwareFormat: PixelFormat): VideoEncoder =
+        withLoggedReason { addVideoEncoderLogged(spec, softwareFormat) }
+
+    private fun addVideoEncoderLogged(spec: VideoEncoderSpec, deviceFormat: PixelFormat?): VideoEncoder = synchronized(muxLock) {
         requireNoTypedVideoOptionCollision(spec)
         val context = newEncoderContext(codecLookups.encoderFor(spec.codec, spec.encoder)) { _, codecContext ->
             Internals.codecCtxSetVideo(
@@ -166,6 +173,9 @@ public actual class MediaSink internal constructor(
             }
             spec.options.forEach { (key, value) ->
                 check0(Internals.codecCtxSetOpt(codecContext, key, value), "av_opt_set ('$key')")
+            }
+            deviceFormat?.let { format ->
+                check0(Internals.codecCtxUseVideoToolboxFrames(codecContext, pixelFormatToAv(format)), "encoder hardware frames")
             }
         }
         val stream = newStreamFor(context, spec.sampleAspectRatio, spec.frameRate)

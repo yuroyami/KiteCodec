@@ -326,6 +326,30 @@ JNIEXPORT jint JNICALL kj_frame_hw_download(JNIEnv *env, jclass cls, jlong src_t
     return (jint)ffkmp_frame_hw_download(src, dst);
 }
 
+/* One hardware frame from a new VideoToolbox pool, into the blank frame dst (#273). */
+JNIEXPORT jint JNICALL kj_frame_hw_videotoolbox(JNIEnv *env, jclass cls, jlong dst_token, jint sw_format, jint width, jint height)
+{
+    kc_frame *dst = (kc_frame *)kj_handle_get(env, dst_token, KJ_KIND_FRAME);
+    (void)cls;
+    if (dst == NULL) return -1;
+    return (jint)ffkmp_frame_hw_videotoolbox(dst, sw_format, width, height);
+}
+
+/* Uploads the software frame src into the blank frame dst, from the pool of like (#273). */
+JNIEXPORT jint JNICALL kj_frame_hw_upload(JNIEnv *env, jclass cls, jlong like_token, jlong src_token, jlong dst_token)
+{
+    kc_frame *like = (kc_frame *)kj_handle_get(env, like_token, KJ_KIND_FRAME);
+    kc_frame *src;
+    kc_frame *dst;
+    (void)cls;
+    if (like == NULL) return -1;
+    src = (kc_frame *)kj_handle_get(env, src_token, KJ_KIND_FRAME);
+    if (src == NULL) return -1;
+    dst = (kc_frame *)kj_handle_get(env, dst_token, KJ_KIND_FRAME);
+    if (dst == NULL) return -1;
+    return (jint)ffkmp_frame_hw_upload(like, src, dst);
+}
+
 /* The frame's Dolby Vision metadata as eight ints, or NULL when it carries none. */
 JNIEXPORT jintArray JNICALL kj_frame_dovi_metadata(JNIEnv *env, jclass cls, jlong token)
 {

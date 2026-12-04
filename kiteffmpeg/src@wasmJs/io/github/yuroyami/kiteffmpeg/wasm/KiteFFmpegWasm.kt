@@ -171,6 +171,9 @@ internal external fun ffkmp_codecctx_use_d3d11va(module: JsAny, a0: Int): Int
 @JsFun("(m, a0) => m._ffkmp_codecctx_use_videotoolbox(a0)")
 internal external fun ffkmp_codecctx_use_videotoolbox(module: JsAny, a0: Int): Int
 
+@JsFun("(m, a0, a1) => m._ffkmp_codecctx_use_videotoolbox_frames(a0, a1)")
+internal external fun ffkmp_codecctx_use_videotoolbox_frames(module: JsAny, a0: Int, a1: Int): Int
+
 @JsFun("(m, a0) => m._ffkmp_codecctx_width(a0)")
 internal external fun ffkmp_codecctx_width(module: JsAny, a0: Int): Int
 
@@ -438,6 +441,12 @@ internal external fun ffkmp_frame_height(module: JsAny, a0: Int): Int
 @JsFun("(m, a0, a1) => m._ffkmp_frame_hw_download(a0, a1)")
 internal external fun ffkmp_frame_hw_download(module: JsAny, a0: Int, a1: Int): Int
 
+@JsFun("(m, a0, a1, a2) => m._ffkmp_frame_hw_upload(a0, a1, a2)")
+internal external fun ffkmp_frame_hw_upload(module: JsAny, a0: Int, a1: Int, a2: Int): Int
+
+@JsFun("(m, a0, a1, a2, a3) => m._ffkmp_frame_hw_videotoolbox(a0, a1, a2, a3)")
+internal external fun ffkmp_frame_hw_videotoolbox(module: JsAny, a0: Int, a1: Int, a2: Int, a3: Int): Int
+
 @JsFun("(m, a0) => m._ffkmp_frame_is_hardware(a0)")
 internal external fun ffkmp_frame_is_hardware(module: JsAny, a0: Int): Int
 
@@ -479,6 +488,9 @@ internal external fun ffkmp_graph_build_video(module: JsAny, a0: Int, a1: Int, a
 
 @JsFun("(m, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14) => m._ffkmp_graph_build_video_color(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14)")
 internal external fun ffkmp_graph_build_video_color(module: JsAny, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int, a6: Int, a7: Int, a8: Int, a9: Int, a10: Int, a11: Int, a12: Int, a13: Int, a14: Int): Int
+
+@JsFun("(m, a0, a1, a2, a3, a4, a5, a6, a7, a8) => m._ffkmp_graph_build_video_hw(a0, a1, a2, a3, a4, a5, a6, a7, a8)")
+internal external fun ffkmp_graph_build_video_hw(module: JsAny, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int, a6: Int, a7: Int, a8: Int): Int
 
 @JsFun("(m, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13) => m._ffkmp_graph_build_video_multi(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13)")
 internal external fun ffkmp_graph_build_video_multi(module: JsAny, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int, a6: Int, a7: Int, a8: Int, a9: Int, a10: Int, a11: Int, a12: Int, a13: Int): Int

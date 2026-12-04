@@ -197,6 +197,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   back to the CPU for a stream that the hardware does not take. Before, the transcode always
   decoded on the CPU (#273). The default stays `VideoDecoding.Software`. The decoded pictures are
   copied into main memory before the filter and the encoder.
+- A transcode keeps its pictures on the device when VideoToolbox both decodes and encodes them
+  (#273). The input must be H.264 or HEVC, the encoder `h264_videotoolbox` or `hevc_videotoolbox`,
+  and the filter null or a chain of `scale_vt`. The pictures then go from the decoder to the encoder
+  without a copy into main memory, the repeats of the constant frame rate included. A picture that
+  the decoder hands over in main memory is copied to the device first. `TranscodeProgress` gains
+  `videoFramePath`, which says `VideoFramePath.Device` or `VideoFramePath.Memory`. On an M2 Mac the
+  device path gives the pictures of the path through main memory within 35 dB, on the JVM and on
+  macOS arm64. The iPhone and the Apple TV: built, not run. Android has no device path: FFmpeg's
+  MediaCodec surface mode sends each picture once, and the constant frame rate must be able to send
+  one twice. #289 tracks a relay through OpenGL.
+- The macOS builds carry the `scale_vt` filter, which scales VideoToolbox pictures on the device
+  (#273). The iPhone and Apple TV builds do not: it needs iOS and tvOS 16, above their 15.0 floor,
+  and FFmpeg's configure drops it there. `transpose_vt` needs macOS 13 as well, so no build carries
+  it.
+- The C layer is at ABI 6.5. New: `ffkmp_codecctx_use_videotoolbox_frames`,
+  `ffkmp_frame_hw_videotoolbox`, `ffkmp_frame_hw_upload` and `ffkmp_graph_build_video_hw`.
 
 ### Changed
 

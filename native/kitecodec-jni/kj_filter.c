@@ -72,6 +72,34 @@ JNIEXPORT jlongArray JNICALL kj_graph_build_video(
     return kj_graph_result(env, graph, sources, 1, sink);
 }
 
+/* A video graph for the hardware frames of like, which the graph takes its pool from (#273). */
+JNIEXPORT jlongArray JNICALL kj_graph_build_video_hw(
+    JNIEnv *env, jclass cls, jstring description, jlong like_token,
+    jint tbn, jint tbd, jint frn, jint frd)
+{
+    kc_frame *like = (kc_frame *)kj_handle_get(env, like_token, KJ_KIND_FRAME);
+    char *desc;
+    kc_filter_graph *graph = NULL;
+    kc_filter_ctx *source = NULL, *sink = NULL;
+    kc_filter_ctx *sources[1];
+    int rc;
+    (void)cls;
+    if (like == NULL) return NULL;
+    desc = kj_string_dup(env, description);
+    if (desc == NULL) {
+        kj_throw_handle(env, "video filter description is null");
+        return NULL;
+    }
+    rc = ffkmp_graph_build_video_hw(&graph, &source, &sink, desc, like, tbn, tbd, frn, frd);
+    free(desc);
+    if (rc < 0) {
+        kj_throw_ffmpeg(env, rc, "graph_build_video_hw");
+        return NULL;
+    }
+    sources[0] = source;
+    return kj_graph_result(env, graph, sources, 1, sink);
+}
+
 JNIEXPORT jlongArray JNICALL kj_graph_build_audio(
     JNIEnv *env, jclass cls, jstring description,
     jint rate, jint format, jint channels, jint tbn, jint tbd,

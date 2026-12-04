@@ -299,241 +299,277 @@ public actual object Transcoder {
                 }
             }
 
-            // What the source declares and the specs leave open: colour, pixel shape and HDR
-            // metadata from the first frame the encoder will receive, the channel layout from the
-            // audio stream.
-            val videoSpec = spec?.let { requested ->
-                if (!requested.inheritsAnything) requested
-                else requested.inheriting(firstEncodedFrameInfo(input, videoStream!!, videoFilter, startMicros), videoStream)
+            // The pictures stay on the device only when VideoToolbox both decodes and encodes them (#273).
+            val device = deviceFramePlan(videoDecoding, videoStream, spec, videoFilter)?.let { format ->
+                NativeDeviceFrames.openOrNull(format, videoStream!!.video!!.width, videoStream.video.height)
             }
-            val audioEncoderSpec = audioSpec?.inheriting(audioStream)
+            val framePath = if (device != null) VideoFramePath.Device else VideoFramePath.Memory
 
-            output.open().use { sink ->
-                // All encoders + copy mappings + metadata must exist before the header.
-                if (metadata.isNotEmpty()) sink.setMetadata(metadata)
-                // Placed when the header is written, against the origin the copied or encoded media takes.
-                sink.setSourceChapters(SourceChapters.of(source, startMicros, endMicros))
-                val venc = if (videoSpec != null) sink.addVideoEncoder(videoSpec) else null
-                if (venc != null && videoStream != null && keepsSourceOrientation(videoFilter)) {
-                    sink.inheritOrientation(venc, source, videoStream)
+            try {
+                // What the source declares and the specs leave open: colour, pixel shape and HDR
+                // metadata from the first frame the encoder will receive, the channel layout from the
+                // audio stream.
+                val videoSpec = spec?.let { requested ->
+                    if (!requested.inheritsAnything) requested
+                    else requested.inheriting(firstEncodedFrameInfo(input, videoStream!!, videoFilter, startMicros, device), videoStream)
                 }
-                val aenc = if (audioEncoderSpec != null && ainfo != null) sink.addAudioEncoder(audioEncoderSpec) else null
-                val vcopy = if (videoCopy && videoStream != null) sink.addCopyStream(source, videoStream) else null
-                val acopy = if (audioCopy && audioStream != null) sink.addCopyStream(source, audioStream) else null
-                val subCopies = if (subtitleCodec == null) {
-                    subtitleStreams.associate { it.index to sink.addCopyStream(source, it) }
-                } else {
-                    emptyMap()
-                }
-                // Each one holds a decoder and an encoder, so every one made is closed, even when
-                // a later one fails to open.
-                val subConversions = mutableMapOf<Int, SubtitleConversion>()
-                if (subtitleCodec != null) {
-                    try {
-                        subtitleStreams.forEach { subConversions[it.index] = sink.addSubtitleConversion(source, it, subtitleCodec) }
-                    } catch (failure: Throwable) {
-                        subConversions.values.forEach(SubtitleConversion::close)
-                        throw failure
+                val audioEncoderSpec = audioSpec?.inheriting(audioStream)
+
+                output.open().use { sink ->
+                    // All encoders + copy mappings + metadata must exist before the header.
+                    if (metadata.isNotEmpty()) sink.setMetadata(metadata)
+                    // Placed when the header is written, against the origin the copied or encoded media takes.
+                    sink.setSourceChapters(SourceChapters.of(source, startMicros, endMicros))
+                    val venc = when {
+                        videoSpec == null -> null
+                        device != null -> sink.addDeviceVideoEncoder(videoSpec, device.softwareFormat)
+                        else -> sink.addVideoEncoder(videoSpec)
                     }
-                }
-
-                // Built from what each stream declares and rebuilt whenever a frame's shape differs
-                // (see ShapedGraph). The vars live at this scope so the finally below owns them.
-                var videoGraph: ShapedGraph<VideoShape>? = null
-                var audioGraph: ShapedGraph<AudioShape>? = null
-                // The video is written at the spec's constant rate: frames are dropped or repeated
-                // against the input timeline, so a rate change keeps the duration. A decoder's frame
-                // durations hold; a filter's may not.
-                val videoRate = spec?.let { ConstantFrameRate(it.frameRate, durationsHold = videoFilter == null) }
-                try {
-                    if (videoFilter != null && videoStream != null) {
-                        videoGraph = transcodeVideoGraph(videoFilter, videoStream)
+                    if (venc != null && videoStream != null && keepsSourceOrientation(videoFilter)) {
+                        sink.inheritOrientation(venc, source, videoStream)
                     }
-                    if (aenc != null && audioStream != null) {
-                        // Re-encoded audio always runs through a graph: it converts to what the
-                        // encoder negotiated and chunks the output to the codec's frame size.
-                        audioGraph = transcodeAudioGraph(audioFilter, audioStream, aenc)
+                    val aenc = if (audioEncoderSpec != null && ainfo != null) sink.addAudioEncoder(audioEncoderSpec) else null
+                    val vcopy = if (videoCopy && videoStream != null) sink.addCopyStream(source, videoStream) else null
+                    val acopy = if (audioCopy && audioStream != null) sink.addCopyStream(source, audioStream) else null
+                    val subCopies = if (subtitleCodec == null) {
+                        subtitleStreams.associate { it.index to sink.addCopyStream(source, it) }
+                    } else {
+                        emptyMap()
                     }
-                    withPacket { videoPacket ->
-                        withPacket { audioPacket ->
-                            val progressEvery = if (venc != null) 30L else 100L
-                            var sinceReport = 0L
-                            val primaryCore = venc?.core ?: aenc?.core
-
-                            /**
-                             * How far a COPY-only output has got, in microseconds.
-                             *
-                             * Progress was read from the encoders alone, so a transcode with
-                             * nothing to encode, `-c copy` on every stream, reported zero percent
-                             * from beginning to end while doing real work at full speed. Copied
-                             * packets carry the timeline just as well; they just have no encoder
-                             * to ask.
-                             */
-                            var copiedMicros = 0L
-                            fun noteCopied(micros: Long) {
-                                if (micros > copiedMicros) copiedMicros = micros
-                            }
-
-                            fun reportMaybe(force: Boolean = false) {
-                                if (publish == null) return
-                                sinceReport += 1
-                                if (!force && sinceReport < progressEvery) return
-                                sinceReport = 0
-                                val outMicros = primaryCore?.outputMicros
-                                    ?: (copiedMicros - startMicros).coerceAtLeast(0)
-                                publish(
-                                    TranscodeProgress(
-                                        framesEncoded = venc?.core?.framesEncoded ?: 0,
-                                        outputMicros = outMicros,
-                                        percent = totalWindowMicros?.let {
-                                            (outMicros.toDouble() / it).coerceIn(0.0, 1.0)
-                                        },
-                                    )
-                                )
-                            }
-
-                            // Both bounds are relative to the start of the content (see
-                            // MediaSource.startTimeMicros).
-                            val trim = TrimWindow(startMicros, endMicros, source.startTimeMicros)
-
-                            // One output frame per tick of the spec's rate, each its own copy.
-                            fun encodeVideoTick(frame: Frame, tick: Long) {
-                                context.ensureActive()
-                                venc!!.core.encode(videoPacket, frame.copyAt(tick, videoRate!!.tickBase))
-                                reportMaybe()
-                            }
-
-                            // No trim check here. The trim applies once, to the decoded input
-                            // below; a filter that moves time may put its frames past endMicros,
-                            // and they still belong to the selection. Checked here as well as
-                            // per tick: the rate can drop every frame a filter makes, and a filter
-                            // that never stops making them is stopped only by this check.
-                            fun encodeVideo(frame: Frame) {
-                                frame.use {
-                                    context.ensureActive()
-                                    videoRate!!.push(it, ::encodeVideoTick)
-                                }
-                            }
-                            fun encodeAudio(frame: Frame) {
-                                context.ensureActive()
-                                aenc!!.core.encode(audioPacket, frame)
-                                if (venc == null) reportMaybe()
-                            }
-
-                            val decodeList = listOfNotNull(
-                                videoStream?.takeIf { venc != null },
-                                audioStream?.takeIf { aenc != null },
-                            )
-                            val copyList = listOfNotNull(
-                                videoStream?.takeIf { vcopy != null },
-                                audioStream?.takeIf { acopy != null },
-                            ) + subtitleStreams
-                            val leading = if (startMicros > 0L && vcopy != null) LeadingPictures() else null
-                            // Each stream stops at its own end (#233).
-                            val cut = CutEnd(listOfNotNull(videoStream?.index, audioStream?.index), endMicros)
-
-                            source.demuxRouted(
-                                decode = decodeList,
-                                copy = copyList,
-                                hardwareVideo = videoDecoding == VideoDecoding.Hardware,
-                                onFrame = { received ->
-                                    // The filter and the encoder read main memory (#273).
-                                    inMemory(received) { frame -> when {
-                                        trim.isPastEnd(frame) -> {
-                                            val index = frame.streamIndex
-                                            frame.close()
-                                            if (cut.passed(index)) throw StopDemux()
-                                        }
-                                        frame.streamIndex == videoStream?.index -> when {
-                                            // Decode-discard up to the exact start.
-                                            trim.startsBeforeStart(frame) -> frame.close()
-                                            else -> videoGraph?.feed(frame, ::encodeVideo) ?: encodeVideo(frame)
-                                        }
-                                        frame.streamIndex == audioStream?.index -> {
-                                            // Cut to the sample: a block that straddles a bound
-                                            // keeps the part inside it. The decoded block picks
-                                            // the graph (see ShapedGraph.feed).
-                                            val decoded = frame.info
-                                            val kept = trim.keptAudio(frame)
-                                            if (kept !== frame) frame.close()
-                                            if (kept != null) audioGraph!!.feed(kept, ::encodeAudio, shapeFrom = decoded)
-                                        }
-                                        else -> frame.close()
-                                    } }
-                                },
-                                onPacket = { packet, info ->
-                                    // Copied packets: keyframe-snapped at start (a copied video
-                                    // stream keeps everything from the seek keyframe onwards,
-                                    // because dropping "before start" packets would break decode
-                                    // until the next keyframe), pts-filtered for audio and
-                                    // subtitles, end-bounded.
-                                    // End detection gates on dts (monotonic in demux order); pts
-                                    // reorders around B-frames and would stop the demux early.
-                                    val pktDts = ffkmp_packet_dts(packet)
-                                    val pktPts = ffkmp_packet_pts(packet)
-                                    val gateTs = if (pktDts != FrameInfo.NOPTS) pktDts else pktPts
-                                    // Media-relative, like the trim window's bounds.
-                                    val gateMicros = if (gateTs != FrameInfo.NOPTS) {
-                                        source.toRelativeMicros(gateTs, info.timeBase)
-                                    } else Long.MIN_VALUE
-                                    val ptsMs = if (pktPts != FrameInfo.NOPTS) {
-                                        source.toRelativeMicros(pktPts, info.timeBase)
-                                    } else Long.MIN_VALUE
-                                    val pastEnd = gateMicros != Long.MIN_VALUE && gateMicros > endMicros
-                                    val isVideoCopy = info.index == vcopy?.sourceIndex
-                                    val beforeStart = !isVideoCopy && startMicros > 0 &&
-                                        ptsMs != Long.MIN_VALUE && ptsMs < startMicros
-                                    when {
-                                        pastEnd -> if (cut.passed(info.index, gateMicros)) throw StopDemux()
-                                        beforeStart -> {}  // drop
-                                        // At a cut, the pictures no decoder can show from the keyframe it starts on.
-                                        isVideoCopy -> if (leading?.isLeading(info, pktPts) != true) {
-                                            vcopy!!.writeCopyPacket(packet)
-                                            if (ptsMs != Long.MIN_VALUE) noteCopied(ptsMs)
-                                        }
-                                        info.index == acopy?.sourceIndex -> {
-                                            acopy.writeCopyPacket(packet)
-                                            if (ptsMs != Long.MIN_VALUE) noteCopied(ptsMs)
-                                        }
-                                        else -> {
-                                            val copy = subCopies[info.index]
-                                            val conversion = subConversions[info.index]
-                                            copy?.writeCopyPacket(packet)
-                                            conversion?.convert(packet)
-                                            if ((copy != null || conversion != null) && ptsMs != Long.MIN_VALUE) noteCopied(ptsMs)
-                                        }
-                                    }
-                                    // A copy-only run has no encoder to drive the report, so the
-                                    // packets themselves do it.
-                                    if (primaryCore == null) reportMaybe()
-                                },
-                            )
-
-                            // Drain filter graphs and the held video frame, then flush encoders.
-                            videoGraph?.flush(::encodeVideo)
-                            audioGraph?.flush(::encodeAudio)
-                            videoRate?.finish(::encodeVideoTick)
-                            venc?.core?.finish(videoPacket)
-                            aenc?.core?.finish(audioPacket)
-                            // Writes the header, and the copied packets a short source still
-                            // holds for the output's origin. Without this a source that yields
-                            // no frames at all never reaches the drain loop that would trigger it,
-                            // so avio_open never runs and the call returns "successfully" having
-                            // created no file whatsoever. An empty but valid container is the
-                            // honest result.
-                            sink.ensureHeaderWritten()
-                            reportMaybe(force = true)
+                    // Each one holds a decoder and an encoder, so every one made is closed, even when
+                    // a later one fails to open.
+                    val subConversions = mutableMapOf<Int, SubtitleConversion>()
+                    if (subtitleCodec != null) {
+                        try {
+                            subtitleStreams.forEach { subConversions[it.index] = sink.addSubtitleConversion(source, it, subtitleCodec) }
+                        } catch (failure: Throwable) {
+                            subConversions.values.forEach(SubtitleConversion::close)
+                            throw failure
                         }
                     }
-                } finally {
-                    videoGraph?.close()
-                    audioGraph?.close()
-                    subConversions.values.forEach(SubtitleConversion::close)
-                    videoRate?.close()
-                    // The encoders are the sink's: its close, which the use above runs next,
-                    // drains each one and then frees it. Closing them here first made that drain
-                    // skip them, so a cancelled or failed transcode lost what they held (#202).
+
+                    // Built from what each stream declares and rebuilt whenever a frame's shape differs
+                    // (see ShapedGraph). The vars live at this scope so the finally below owns them.
+                    var videoGraph: ShapedGraph<VideoShape>? = null
+                    var deviceGraph: DeviceVideoGraph? = null
+                    var audioGraph: ShapedGraph<AudioShape>? = null
+                    // The video is written at the spec's constant rate: frames are dropped or repeated
+                    // against the input timeline, so a rate change keeps the duration. A decoder's frame
+                    // durations hold; a filter's may not.
+                    val videoRate = spec?.let { ConstantFrameRate(it.frameRate, durationsHold = videoFilter == null) }
+                    try {
+                        if (videoFilter != null && videoStream != null) {
+                            if (device != null) {
+                                deviceGraph = DeviceVideoGraph(videoFilter, videoStream, device)
+                            } else {
+                                videoGraph = transcodeVideoGraph(videoFilter, videoStream)
+                            }
+                        }
+                        if (aenc != null && audioStream != null) {
+                            // Re-encoded audio always runs through a graph: it converts to what the
+                            // encoder negotiated and chunks the output to the codec's frame size.
+                            audioGraph = transcodeAudioGraph(audioFilter, audioStream, aenc)
+                        }
+                        withPacket { videoPacket ->
+                            withPacket { audioPacket ->
+                                val progressEvery = if (venc != null) 30L else 100L
+                                var sinceReport = 0L
+                                val primaryCore = venc?.core ?: aenc?.core
+
+                                /**
+                                 * How far a COPY-only output has got, in microseconds.
+                                 *
+                                 * Progress was read from the encoders alone, so a transcode with
+                                 * nothing to encode, `-c copy` on every stream, reported zero percent
+                                 * from beginning to end while doing real work at full speed. Copied
+                                 * packets carry the timeline just as well; they just have no encoder
+                                 * to ask.
+                                 */
+                                var copiedMicros = 0L
+                                fun noteCopied(micros: Long) {
+                                    if (micros > copiedMicros) copiedMicros = micros
+                                }
+
+                                fun reportMaybe(force: Boolean = false) {
+                                    if (publish == null) return
+                                    sinceReport += 1
+                                    if (!force && sinceReport < progressEvery) return
+                                    sinceReport = 0
+                                    val outMicros = primaryCore?.outputMicros
+                                        ?: (copiedMicros - startMicros).coerceAtLeast(0)
+                                    publish(
+                                        TranscodeProgress(
+                                            framesEncoded = venc?.core?.framesEncoded ?: 0,
+                                            outputMicros = outMicros,
+                                            percent = totalWindowMicros?.let {
+                                                (outMicros.toDouble() / it).coerceIn(0.0, 1.0)
+                                            },
+                                            videoFramePath = framePath,
+                                        )
+                                    )
+                                }
+
+                                // Both bounds are relative to the start of the content (see
+                                // MediaSource.startTimeMicros).
+                                val trim = TrimWindow(startMicros, endMicros, source.startTimeMicros)
+
+                                // One output frame per tick of the spec's rate, each its own copy.
+                                fun encodeVideoTick(frame: Frame, tick: Long) {
+                                    context.ensureActive()
+                                    venc!!.core.encode(videoPacket, frame.copyAt(tick, videoRate!!.tickBase))
+                                    reportMaybe()
+                                }
+
+                                // No trim check here. The trim applies once, to the decoded input
+                                // below; a filter that moves time may put its frames past endMicros,
+                                // and they still belong to the selection. Checked here as well as
+                                // per tick: the rate can drop every frame a filter makes, and a filter
+                                // that never stops making them is stopped only by this check.
+                                fun encodeVideo(frame: Frame) {
+                                    frame.use {
+                                        context.ensureActive()
+                                        videoRate!!.push(it, ::encodeVideoTick)
+                                    }
+                                }
+                                fun encodeAudio(frame: Frame) {
+                                    context.ensureActive()
+                                    aenc!!.core.encode(audioPacket, frame)
+                                    if (venc == null) reportMaybe()
+                                }
+
+                                val decodeList = listOfNotNull(
+                                    videoStream?.takeIf { venc != null },
+                                    audioStream?.takeIf { aenc != null },
+                                )
+                                val copyList = listOfNotNull(
+                                    videoStream?.takeIf { vcopy != null },
+                                    audioStream?.takeIf { acopy != null },
+                                ) + subtitleStreams
+                                val leading = if (startMicros > 0L && vcopy != null) LeadingPictures() else null
+                                // Each stream stops at its own end (#233).
+                                val cut = CutEnd(listOfNotNull(videoStream?.index, audioStream?.index), endMicros)
+                                var videoFramesIn = 0
+
+                                fun route(frame: Frame) { when {
+                                    trim.isPastEnd(frame) -> {
+                                        val index = frame.streamIndex
+                                        frame.close()
+                                        if (cut.passed(index)) throw StopDemux()
+                                    }
+                                    frame.streamIndex == videoStream?.index -> when {
+                                        // Decode-discard up to the exact start.
+                                        trim.startsBeforeStart(frame) -> frame.close()
+                                        else -> deviceGraph?.feed(frame, ::encodeVideo)
+                                            ?: videoGraph?.feed(frame, ::encodeVideo)
+                                            ?: encodeVideo(frame)
+                                    }
+                                    frame.streamIndex == audioStream?.index -> {
+                                        // Cut to the sample: a block that straddles a bound keeps the
+                                        // part inside it. The decoded block picks the graph (see
+                                        // ShapedGraph.feed).
+                                        val decoded = frame.info
+                                        val kept = trim.keptAudio(frame)
+                                        if (kept !== frame) frame.close()
+                                        if (kept != null) audioGraph!!.feed(kept, ::encodeAudio, shapeFrom = decoded)
+                                    }
+                                    else -> frame.close()
+                                } }
+
+                                source.demuxRouted(
+                                    decode = decodeList,
+                                    copy = copyList,
+                                    hardwareVideo = videoDecoding == VideoDecoding.Hardware,
+                                    onFrame = { received ->
+                                        if (device != null && videoStream != null) {
+                                            // Hardware frames pass by reference; a software one is uploaded (#273).
+                                            val frame = if (received.streamIndex == videoStream.index) {
+                                                DeviceFaults.maybeSoftware(received, videoFramesIn++)
+                                            } else received
+                                            onDevice(frame, device, videoStream.index, ::route)
+                                        } else {
+                                            // The filter and the encoder read main memory (#273).
+                                            inMemory(received, ::route)
+                                        }
+                                    },
+                                    onPacket = { packet, info ->
+                                        // Copied packets: keyframe-snapped at start (a copied video
+                                        // stream keeps everything from the seek keyframe onwards,
+                                        // because dropping "before start" packets would break decode
+                                        // until the next keyframe), pts-filtered for audio and
+                                        // subtitles, end-bounded.
+                                        // End detection gates on dts (monotonic in demux order); pts
+                                        // reorders around B-frames and would stop the demux early.
+                                        val pktDts = ffkmp_packet_dts(packet)
+                                        val pktPts = ffkmp_packet_pts(packet)
+                                        val gateTs = if (pktDts != FrameInfo.NOPTS) pktDts else pktPts
+                                        // Media-relative, like the trim window's bounds.
+                                        val gateMicros = if (gateTs != FrameInfo.NOPTS) {
+                                            source.toRelativeMicros(gateTs, info.timeBase)
+                                        } else Long.MIN_VALUE
+                                        val ptsMs = if (pktPts != FrameInfo.NOPTS) {
+                                            source.toRelativeMicros(pktPts, info.timeBase)
+                                        } else Long.MIN_VALUE
+                                        val pastEnd = gateMicros != Long.MIN_VALUE && gateMicros > endMicros
+                                        val isVideoCopy = info.index == vcopy?.sourceIndex
+                                        val beforeStart = !isVideoCopy && startMicros > 0 &&
+                                            ptsMs != Long.MIN_VALUE && ptsMs < startMicros
+                                        when {
+                                            pastEnd -> if (cut.passed(info.index, gateMicros)) throw StopDemux()
+                                            beforeStart -> {}  // drop
+                                            // At a cut, the pictures no decoder can show from the keyframe it starts on.
+                                            isVideoCopy -> if (leading?.isLeading(info, pktPts) != true) {
+                                                vcopy!!.writeCopyPacket(packet)
+                                                if (ptsMs != Long.MIN_VALUE) noteCopied(ptsMs)
+                                            }
+                                            info.index == acopy?.sourceIndex -> {
+                                                acopy.writeCopyPacket(packet)
+                                                if (ptsMs != Long.MIN_VALUE) noteCopied(ptsMs)
+                                            }
+                                            else -> {
+                                                val copy = subCopies[info.index]
+                                                val conversion = subConversions[info.index]
+                                                copy?.writeCopyPacket(packet)
+                                                conversion?.convert(packet)
+                                                if ((copy != null || conversion != null) && ptsMs != Long.MIN_VALUE) noteCopied(ptsMs)
+                                            }
+                                        }
+                                        // A copy-only run has no encoder to drive the report, so the
+                                        // packets themselves do it.
+                                        if (primaryCore == null) reportMaybe()
+                                    },
+                                )
+
+                                // Drain filter graphs and the held video frame, then flush encoders.
+                                deviceGraph?.flush(::encodeVideo)
+                                videoGraph?.flush(::encodeVideo)
+                                audioGraph?.flush(::encodeAudio)
+                                videoRate?.finish(::encodeVideoTick)
+                                venc?.core?.finish(videoPacket)
+                                aenc?.core?.finish(audioPacket)
+                                // Writes the header, and the copied packets a short source still
+                                // holds for the output's origin. Without this a source that yields
+                                // no frames at all never reaches the drain loop that would trigger it,
+                                // so avio_open never runs and the call returns "successfully" having
+                                // created no file whatsoever. An empty but valid container is the
+                                // honest result.
+                                sink.ensureHeaderWritten()
+                                reportMaybe(force = true)
+                            }
+                        }
+                    } finally {
+                        deviceGraph?.close()
+                        videoGraph?.close()
+                        audioGraph?.close()
+                        subConversions.values.forEach(SubtitleConversion::close)
+                        videoRate?.close()
+                        // The encoders are the sink's: its close, which the use above runs next,
+                        // drains each one and then frees it. Closing them here first made that drain
+                        // skip them, so a cancelled or failed transcode lost what they held (#202).
+                    }
                 }
+            } finally {
+                // After the sink's close, which drains the encoder of the frames it holds.
+                device?.close()
             }
         }
     }

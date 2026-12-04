@@ -1,11 +1,11 @@
 # The normalized public C declaration baseline of KiteFFmpeg.
 #
-# abi-version 6.4
+# abi-version 6.5
 #
-# Exact scope: 289 helper KC_API prototypes, eleven opaque handle typedefs, seven
+# Exact scope: 293 helper KC_API prototypes, eleven opaque handle typedefs, seven
 # ABI KC_API prototypes, three ABI enum definitions and the full kc_ffmpeg_report
 # typedef. Comments and preprocessor lines are absent; whitespace is normalized;
-# records are sorted without deduplication. There must be exactly 312 records.
+# records are sorted without deduplication. There must be exactly 316 records.
 #
 # THE MOVE, and this file is the only place it is written down: change the public
 # declaration deliberately, run ./scripts/symbol-audit.sh
@@ -62,6 +62,7 @@ KC_API int ffkmp_codecctx_set_opt(kc_codec_ctx *c, const char *key, const char *
 KC_API int ffkmp_codecctx_set_sample_aspect_ratio(kc_codec_ctx *c, int num, int den);
 KC_API int ffkmp_codecctx_use_d3d11va(kc_codec_ctx *c);
 KC_API int ffkmp_codecctx_use_videotoolbox(kc_codec_ctx *c);
+KC_API int ffkmp_codecctx_use_videotoolbox_frames(kc_codec_ctx *c, int sw_pix_fmt);
 KC_API int ffkmp_codecctx_width(kc_codec_ctx *c);
 KC_API int ffkmp_codecpar_audio_frame_samples(kc_codec_par *p, int frame_bytes);
 KC_API int ffkmp_codecpar_bit_depth(kc_codec_par *p);
@@ -152,6 +153,8 @@ KC_API int ffkmp_frame_format(kc_frame *f);
 KC_API int ffkmp_frame_get_buffer(kc_frame *f, int align);
 KC_API int ffkmp_frame_height(kc_frame *f);
 KC_API int ffkmp_frame_hw_download(kc_frame *src, kc_frame *dst);
+KC_API int ffkmp_frame_hw_upload(const kc_frame *like, const kc_frame *src, kc_frame *dst);
+KC_API int ffkmp_frame_hw_videotoolbox(kc_frame *dst, int sw_pix_fmt, int width, int height);
 KC_API int ffkmp_frame_is_hardware(kc_frame *f);
 KC_API int ffkmp_frame_is_keyframe(kc_frame *f);
 KC_API int ffkmp_frame_linesize(kc_frame *f, int p);
@@ -166,6 +169,7 @@ KC_API int ffkmp_graph_build_audio( kc_filter_graph **out_graph, kc_filter_ctx *
 KC_API int ffkmp_graph_build_audio_multi( kc_filter_graph **out_graph, kc_filter_ctx **out_srcs, kc_filter_ctx **out_sink, const char *description, int n, const int *sample_rates, const int *sample_fmts, const int *channels, const int *tb_nums, const int *tb_dens, int out_sample_fmt, int out_sample_rate, int out_channels, const int64_t *layout_masks, int64_t out_layout_mask );
 KC_API int ffkmp_graph_build_video( kc_filter_graph **out_graph, kc_filter_ctx **out_src, kc_filter_ctx **out_sink, const char *description, int width, int height, int pix_fmt, int tb_num, int tb_den, int fr_num, int fr_den, int sar_num, int sar_den );
 KC_API int ffkmp_graph_build_video_color( kc_filter_graph **out_graph, kc_filter_ctx **out_src, kc_filter_ctx **out_sink, const char *description, int width, int height, int pix_fmt, int tb_num, int tb_den, int fr_num, int fr_den, int sar_num, int sar_den, int color_space, int color_range );
+KC_API int ffkmp_graph_build_video_hw( kc_filter_graph **out_graph, kc_filter_ctx **out_src, kc_filter_ctx **out_sink, const char *description, const kc_frame *like, int tb_num, int tb_den, int fr_num, int fr_den );
 KC_API int ffkmp_graph_build_video_multi( kc_filter_graph **out_graph, kc_filter_ctx **out_srcs, kc_filter_ctx **out_sink, const char *description, int n, const int *widths, const int *heights, const int *pix_fmts, const int *tb_nums, const int *tb_dens, const int *fr_nums, const int *fr_dens, const int *sar_nums, const int *sar_dens );
 KC_API int ffkmp_graph_build_video_multi_color( kc_filter_graph **out_graph, kc_filter_ctx **out_srcs, kc_filter_ctx **out_sink, const char *description, int n, const int *widths, const int *heights, const int *pix_fmts, const int *tb_nums, const int *tb_dens, const int *fr_nums, const int *fr_dens, const int *sar_nums, const int *sar_dens, const int *color_spaces, const int *color_ranges );
 KC_API int ffkmp_graph_failed_requests(kc_filter_ctx *src);

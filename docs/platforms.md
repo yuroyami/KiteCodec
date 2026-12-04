@@ -136,6 +136,18 @@ FFmpeg uses a MediaCodec decoder only when you ask for it by name, for example
 `source.openDecoder(stream, decoder = DecoderId.H264MediaCodec)` with the low-level API.
 [Decoding frames](decoding.md) describes it.
 
+### Pictures that stay on the device
+
+A transcode keeps its pictures in the memory of the video hardware when VideoToolbox both decodes
+and encodes them, as [Transcoding](transcoding.md#keep-the-pictures-on-the-device) explains.
+`TranscodeProgress.videoFramePath` says which path a transcode took.
+
+| Platform | Device path | Run on |
+| --- | --- | --- |
+| macOS | H.264 and HEVC, with no filter or with `scale_vt` | An M2 Mac on the JVM and on macOS arm64 (2026-12-04). macOS x64: built, not run. |
+| iOS, tvOS | H.264 and HEVC, with no filter. These builds have no `scale_vt`, because it needs iOS and tvOS 16. | Built, not run. |
+| Android, Windows, Linux | None. Each picture goes through main memory. Android waits on a relay through OpenGL (#289). | Not applicable. |
+
 ### Muxers, protocols and filters
 
 | Part | Contents |
@@ -144,6 +156,7 @@ FFmpeg uses a MediaCodec decoder only when you ask for it by name, for example
 | Protocols | `file`, `fd`, `pipe`, `data`, `http`, `tcp`, `udp`, `rtp`, `rtmp`, `ftp` |
 | Video filters | `scale`, `pad`, `crop`, `transpose`, `hflip`, `vflip`, `fps`, `fade`, `setsar`, `setdar`, `setparams`, `drawbox`, `overlay`, `hue`, `unsharp`, `vignette`, `colorbalance`, `colorlevels`, `curves`, `lut`, `colorchannelmixer`, `gblur`, `avgblur`, `format`, `split`, `null`, `trim`, `setpts`, `loop`, `tpad`, `yadif`, `bwdif`, `rotate` |
 | Audio filters | `aresample`, `aformat`, `volume`, `atempo`, `adelay`, `afade`, `amix`, `pan`, `anull`, `atrim`, `asetpts`, `asetrate`, `loudnorm`, `ebur128`, `alimiter` |
+| Video filters on the device | `scale_vt`, in the macOS builds only. It reads and writes VideoToolbox pictures, so only a transcode on the device path can use it. |
 | Bitstream filters | All of them. FFmpeg inserts the right one during a stream copy. |
 
 There is no `drawtext`, `eq` or `boxblur`, because `eq` and `boxblur` are GPL in FFmpeg. For text,

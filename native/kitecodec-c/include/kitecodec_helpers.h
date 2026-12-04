@@ -1194,6 +1194,18 @@ KC_API int ffkmp_graph_build_video_color(
     int color_space, int color_range
 );
 
+/* A single-input video graph for hardware frames (#273). The buffer source takes the size, the
+ * format, the sample aspect ratio, the colour and the hw_frames_ctx of `like`, which must be a
+ * hardware frame. A hardware filter such as scale_vt reads the device from that context. A NULL
+ * `like` or one without a hw_frames_ctx is refused with AVERROR(EINVAL). Ownership as
+ * ffkmp_graph_build_video.
+ */
+KC_API int ffkmp_graph_build_video_hw(
+    kc_filter_graph **out_graph, kc_filter_ctx **out_src, kc_filter_ctx **out_sink,
+    const char *description, const kc_frame *like,
+    int tb_num, int tb_den, int fr_num, int fr_den
+);
+
 /* Ownership. On success the caller owns the graph through *out_graph and releases it with
  * ffkmp_graph_free; the two filter contexts belong to the graph and must never be freed
  * separately. On every failure path the graph is freed inside the call and all three out
@@ -1408,6 +1420,26 @@ KC_API int ffkmp_codecctx_use_videotoolbox(kc_codec_ctx *c);
  * answers AVERROR(ENOSYS). */
 KC_API int ffkmp_codecctx_use_d3d11va(kc_codec_ctx *c);
 KC_API int ffkmp_frame_hw_download(kc_frame *src, kc_frame *dst);
+
+/* Frames that stay on the device, VideoToolbox only (#273).
+ *
+ * ffkmp_codecctx_use_videotoolbox_frames makes an allocated, not yet opened VideoToolbox encoder
+ * take hardware frames: its pixel format becomes AV_PIX_FMT_VIDEOTOOLBOX, and sw_pix_fmt names the
+ * format of the pixels inside them, which picks the profile's bit depth. The encoder then takes
+ * only hardware frames. A NULL context or an unknown sw_pix_fmt is refused with AVERROR(EINVAL).
+ *
+ * ffkmp_frame_hw_videotoolbox fills a blank allocated dst with one hardware frame from a new
+ * VideoToolbox frame pool of width x height pixels in sw_pix_fmt. dst keeps the pool alive, so
+ * it serves as the `like` of ffkmp_frame_hw_upload and ffkmp_graph_build_video_hw. A build without
+ * VideoToolbox answers AVERROR(ENOSYS), and bad arguments AVERROR(EINVAL).
+ *
+ * ffkmp_frame_hw_upload copies the software frame src into a blank allocated dst, a new hardware
+ * frame from the pool of `like`. A src in another pixel format than the pool's is converted first.
+ * dst carries the presentation properties of src. A src of another size than the pool, a hardware
+ * src or a `like` without a pool is refused with AVERROR(EINVAL). dst is blank again on failure. */
+KC_API int ffkmp_codecctx_use_videotoolbox_frames(kc_codec_ctx *c, int sw_pix_fmt);
+KC_API int ffkmp_frame_hw_videotoolbox(kc_frame *dst, int sw_pix_fmt, int width, int height);
+KC_API int ffkmp_frame_hw_upload(const kc_frame *like, const kc_frame *src, kc_frame *dst);
 
 /* The fallback route of a hardware decoder (#288). FFmpeg's native av1 decoder decodes only
  * through a hwaccel, so an AV1 stream that the hardware refuses gives no picture at all.

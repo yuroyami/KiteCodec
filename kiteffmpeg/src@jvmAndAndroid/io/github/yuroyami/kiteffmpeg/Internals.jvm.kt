@@ -219,6 +219,7 @@ internal object Internals {
     private external fun nativeCodecCtxSetOpt(context: Long, key: String, value: String?): Int
     private external fun nativeCodecCtxUseVideoToolbox(context: Long): Int
     private external fun nativeCodecCtxUseD3d11va(context: Long): Int
+    private external fun nativeCodecCtxUseVideoToolboxFrames(context: Long, swFormat: Int): Int
     private external fun nativeCodecCtxAddFallback(context: Long, fallback: Long): Int
     private external fun nativeCodecCtxRouteState(context: Long): Int
     private external fun nativeCodecCtxSendPacket(context: Long, packet: Long): Int
@@ -290,6 +291,8 @@ internal object Internals {
     private external fun nativeFrameSampleAspectRatio(token: Long): Long
     private external fun nativeFrameIsHardware(token: Long): Boolean
     private external fun nativeFrameHwDownload(source: Long, destination: Long): Int
+    private external fun nativeFrameHwVideoToolbox(destination: Long, swFormat: Int, width: Int, height: Int): Int
+    private external fun nativeFrameHwUpload(like: Long, source: Long, destination: Long): Int
     private external fun nativeFrameDoviMetadata(token: Long): IntArray?
     private external fun nativeFrameDoviRpu(token: Long): IntArray?
     private external fun nativeFrameDoviComposePrepare(source: Long, destination: Long): Int
@@ -307,6 +310,7 @@ internal object Internals {
     private external fun nativeFrameFillAudio(token: Long, bytes: ByteArray): Int
 
     private external fun nativeGraphBuildVideo(description: String, width: Int, height: Int, format: Int, tbn: Int, tbd: Int, frn: Int, frd: Int, sarn: Int, sard: Int, colorSpace: Int, colorRange: Int): LongArray
+    private external fun nativeGraphBuildVideoHw(description: String, like: Long, tbn: Int, tbd: Int, frn: Int, frd: Int): LongArray
     private external fun nativeGraphBuildAudio(description: String?, rate: Int, format: Int, channels: Int, tbn: Int, tbd: Int, outFormat: Int, outRate: Int, outChannels: Int, layoutMask: Long, outLayoutMask: Long): LongArray
     private external fun nativeGraphBuildVideoMulti(description: String, count: Int, widths: IntArray, heights: IntArray, formats: IntArray, tbns: IntArray, tbds: IntArray, frns: IntArray, frds: IntArray, sarns: IntArray, sards: IntArray, spaces: IntArray, ranges: IntArray): LongArray
     private external fun nativeGraphBuildAudioMulti(description: String?, count: Int, rates: IntArray, formats: IntArray, channels: IntArray, tbns: IntArray, tbds: IntArray, outFormat: Int, outRate: Int, outChannels: Int, layoutMasks: LongArray, outLayoutMask: Long): LongArray
@@ -637,6 +641,7 @@ internal object Internals {
     internal fun codecCtxSetOpt(context: Long, key: String, value: String?) = checked { nativeCodecCtxSetOpt(context, key, value) }
     internal fun codecCtxUseVideoToolbox(context: Long) = checked { nativeCodecCtxUseVideoToolbox(context) }
     internal fun codecCtxUseD3d11va(context: Long) = checked { nativeCodecCtxUseD3d11va(context) }
+    internal fun codecCtxUseVideoToolboxFrames(context: Long, swFormat: Int) = checked { nativeCodecCtxUseVideoToolboxFrames(context, swFormat) }
     internal fun codecCtxAddFallback(context: Long, fallback: Long) = checked { nativeCodecCtxAddFallback(context, fallback) }
     internal fun codecCtxRouteState(context: Long) = checked { nativeCodecCtxRouteState(context) }
     internal fun codecCtxSendPacket(context: Long, packet: Long) = checked { nativeCodecCtxSendPacket(context, packet) }
@@ -715,6 +720,8 @@ internal object Internals {
     internal fun frameSampleAspectRatio(token: Long) = unpackRational(checked { nativeFrameSampleAspectRatio(token) })
     internal fun frameIsHardware(token: Long) = checked { nativeFrameIsHardware(token) }
     internal fun frameHwDownload(source: Long, destination: Long) = checked { nativeFrameHwDownload(source, destination) }
+    internal fun frameHwVideoToolbox(destination: Long, swFormat: Int, width: Int, height: Int) = checked { nativeFrameHwVideoToolbox(destination, swFormat, width, height) }
+    internal fun frameHwUpload(like: Long, source: Long, destination: Long) = checked { nativeFrameHwUpload(like, source, destination) }
     internal fun frameDolbyVision(token: Long): DolbyVisionMetadata? =
         checked { nativeFrameDoviMetadata(token) }?.let(::dolbyVisionMetadataOf)
     internal fun frameDolbyVisionRpu(token: Long): DolbyVisionRpu? = checked { nativeFrameDoviRpu(token) }?.let(::dolbyVisionRpuOf)
@@ -735,6 +742,7 @@ internal object Internals {
     internal fun frameFillAudio(token: Long, bytes: ByteArray) = checked { nativeFrameFillAudio(token, bytes) }
 
     internal fun graphBuildVideo(description: String, width: Int, height: Int, format: Int, timeBase: Rational, frameRate: Rational, sar: Rational, colorSpace: Int, colorRange: Int) = checked { nativeGraphBuildVideo(description, width, height, format, timeBase.num, timeBase.den, frameRate.num, frameRate.den, sar.num, sar.den, colorSpace, colorRange) }
+    internal fun graphBuildVideoHw(description: String, like: Long, timeBase: Rational, frameRate: Rational) = checked { nativeGraphBuildVideoHw(description, like, timeBase.num, timeBase.den, frameRate.num, frameRate.den) }
     internal fun graphBuildAudio(description: String?, rate: Int, format: Int, channels: Int, timeBase: Rational, outFormat: Int, outRate: Int, outChannels: Int, layoutMask: Long, outLayoutMask: Long) = checked { nativeGraphBuildAudio(description, rate, format, channels, timeBase.num, timeBase.den, outFormat, outRate, outChannels, layoutMask, outLayoutMask) }
     internal fun graphBuildVideoMulti(description: String, count: Int, widths: IntArray, heights: IntArray, formats: IntArray, tbns: IntArray, tbds: IntArray, frns: IntArray, frds: IntArray, sarns: IntArray, sards: IntArray, spaces: IntArray, ranges: IntArray) = checked { nativeGraphBuildVideoMulti(description, count, widths, heights, formats, tbns, tbds, frns, frds, sarns, sards, spaces, ranges) }
     internal fun graphBuildAudioMulti(description: String?, count: Int, rates: IntArray, formats: IntArray, channels: IntArray, tbns: IntArray, tbds: IntArray, outFormat: Int, outRate: Int, outChannels: Int, layoutMasks: LongArray, outLayoutMask: Long) = checked { nativeGraphBuildAudioMulti(description, count, rates, formats, channels, tbns, tbds, outFormat, outRate, outChannels, layoutMasks, outLayoutMask) }

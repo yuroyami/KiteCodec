@@ -176,7 +176,7 @@ internal actual fun buildAudioMultiBackend(
     )
 }
 
-private fun fromTokens(tokens: LongArray, count: Int, type: MediaType): FilterBackend {
+internal fun fromTokens(tokens: LongArray, count: Int, type: MediaType): FilterBackend {
     if (tokens.size != count + 2 || tokens.any { it == 0L }) {
         tokens.firstOrNull()?.takeIf { it != 0L }?.let(Internals::graphFree)
         throw FFmpegException(FFmpegError.Internal("Malformed filter graph handle result"))
