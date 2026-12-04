@@ -3136,8 +3136,12 @@ final value class io.github.yuroyami.kiteffmpeg/HardwareAccel { // io.github.yur
     final fun toString(): kotlin/String // io.github.yuroyami.kiteffmpeg/HardwareAccel.toString|toString(){}[0]
 
     final object Companion { // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion|null[0]
+        final val Cuda // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion.Cuda|{}Cuda[0]
+            final fun <get-Cuda>(): io.github.yuroyami.kiteffmpeg/HardwareAccel // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion.Cuda.<get-Cuda>|<get-Cuda>(){}[0]
         final val D3d11va // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion.D3d11va|{}D3d11va[0]
             final fun <get-D3d11va>(): io.github.yuroyami.kiteffmpeg/HardwareAccel // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion.D3d11va.<get-D3d11va>|<get-D3d11va>(){}[0]
+        final val Vaapi // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion.Vaapi|{}Vaapi[0]
+            final fun <get-Vaapi>(): io.github.yuroyami.kiteffmpeg/HardwareAccel // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion.Vaapi.<get-Vaapi>|<get-Vaapi>(){}[0]
         final val VideoToolbox // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion.VideoToolbox|{}VideoToolbox[0]
             final fun <get-VideoToolbox>(): io.github.yuroyami.kiteffmpeg/HardwareAccel // io.github.yuroyami.kiteffmpeg/HardwareAccel.Companion.VideoToolbox.<get-VideoToolbox>|<get-VideoToolbox>(){}[0]
     }

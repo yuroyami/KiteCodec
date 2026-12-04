@@ -1323,7 +1323,9 @@ public final class io/github/yuroyami/kiteffmpeg/HardwareAccel {
 }
 
 public final class io/github/yuroyami/kiteffmpeg/HardwareAccel$Companion {
+	public final fun getCuda-2ilZzRM ()Ljava/lang/String;
 	public final fun getD3d11va-2ilZzRM ()Ljava/lang/String;
+	public final fun getVaapi-2ilZzRM ()Ljava/lang/String;
 	public final fun getVideoToolbox-2ilZzRM ()Ljava/lang/String;
 }
 

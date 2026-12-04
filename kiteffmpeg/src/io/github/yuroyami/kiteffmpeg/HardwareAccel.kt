@@ -42,6 +42,24 @@ public value class HardwareAccel(public val name: String) {
          * ([FrameInfo.isHardware]) until [Frame.downloadFromHardware] copies them into main memory.
          */
         public val D3d11va: HardwareAccel = HardwareAccel("d3d11va")
+
+        /**
+         * NVIDIA's video decoder (NVDEC) through CUDA on Linux, attached as a device context behind
+         * the ordinary decoders. Only the Linux builds carry it: the `linuxX64` and `linuxArm64`
+         * targets and the JVM on Linux. They load `libcuda.so.1` and `libnvcuvid.so.1` when a decoder
+         * opens with it, so a machine without the NVIDIA driver fails typed at open. Its frames stay
+         * in GPU memory ([FrameInfo.isHardware]) until [Frame.downloadFromHardware] copies them.
+         */
+        public val Cuda: HardwareAccel = HardwareAccel("cuda")
+
+        /**
+         * VA-API on Linux, the video decoder of Intel and AMD graphics, attached as a device context
+         * behind the ordinary decoders. Only the Linux builds carry it. They load `libva.so.2` and
+         * `libva-drm.so.2` when a decoder opens with it, so a machine without libva or without a
+         * render node fails typed at open. Its frames stay in GPU memory until
+         * [Frame.downloadFromHardware] copies them.
+         */
+        public val Vaapi: HardwareAccel = HardwareAccel("vaapi")
     }
 }
 
