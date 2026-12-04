@@ -256,7 +256,14 @@ Do not reopen these without new evidence.
   software AV1 decoder; libopus and LAME (#220), because FFmpeg's own Opus encoder is experimental
   and it has no MP3 encoder, and no Kotlin encoder exists for either. Both build from a release
   tarball pinned by SHA-256, carry no patches and stay out of the web build, which encodes nothing.
-  The libopus decoder stays off, so FFmpeg's own decoder keeps decoding Opus.
+  The libopus decoder stays off, so FFmpeg's own decoder keeps decoding Opus. Recorded exception
+  for the five desktop trees only (macOS, Linux and Windows): libvpx (#219), because FFmpeg has no
+  native VP9 encoder. It follows the libopus rules and builds the VP9 encoder only, with no VP8
+  encoder and no decoder, so FFmpeg's own decoders keep decoding VP8 and VP9. The mobile and web
+  trees do not carry it, because the phones encode VP9 with MediaCodec. SVT-AV1 was built for the
+  same reason (FFmpeg has no usable native AV1 encoder) and refused on size: it added 6,995,056
+  bytes to the stripped linux-x64 JNI library, against a limit of 5,000,000. No software H.264
+  encoder comes in: x264 is GPL, and OpenH264's patent cover is only for Cisco's own binary.
 - The C surface keeps the Java bridge adapter, the ABI and identity probe, the `get_format`
   callback, and FFmpeg itself. Everything that is a one-line forward becomes direct interop. The
   goal is no redundant C, not no C.

@@ -234,6 +234,9 @@ enum class TargetTriple(val dirName: String, val commandSuffix: String) {
      */
     val isPortableDesktop: Boolean get() = this == LinuxX64 || this == LinuxArm64 || this == MingwX64
 
+    /** The five desktop targets: macOS, Linux and Windows. Only they link libvpx (#219). */
+    val isDesktop: Boolean get() = isPortableDesktop || this == MacosArm64 || this == MacosX64
+
     /** How Kotlin/Native spells this target, which is how the C tasks key their sysroots. */
     val konanTargetName: String get() = dirName.replace('-', '_')
 }

@@ -81,6 +81,8 @@ fun prepareFFmpegInterop(
             android -> listOf(stdioShim.resolve(CompileKiteFFmpegCTask.ARCHIVE_NAME))
             else -> emptyList()
         },
+        // The desktop video encoders (#219), when the tree holds them: a tree baked before them still links.
+        targetArchives = StaticLinkFlags.desktopArchivesIn(triple, File(paths.libDir)),
     )
     if (!paths.isStaticVendored) {
         BuildLog.warn(

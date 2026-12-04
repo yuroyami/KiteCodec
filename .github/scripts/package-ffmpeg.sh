@@ -5,7 +5,8 @@
 #
 # dav1d is MANDATORY (2026-08-22), and libopus and LAME since #220: there is no flavour axis;
 # every zip carries lib/libdav1d.a, lib/libopus.a and lib/libmp3lame.a, and the packaging refuses
-# a tree without one of them.
+# a tree without one of them. The five desktop trees (macos-*, linux-*, mingw-x64) also carry
+# lib/libvpx.a since #219, and only those trees may carry it.
 #
 # Zips the {include,lib} tree at native-libs/<license>/<triple> (NOT the parent dir, so the archive
 # root is {include,lib}, which is the layout the build reads from native-libs/<license>/<triple>) into
@@ -21,6 +22,8 @@
 #   - COPYING.opus and COPYING.lame, the licences of libopus (BSD-3-Clause, which also requires
 #     its notice) and LAME (LGPL-2.0-or-later), which the bake copied into lib/kiteffmpeg from the
 #     release tarballs it built,
+#   - on the desktop trees, COPYING.libvpx and PATENTS.libvpx (libvpx: BSD-3-Clause and its
+#     patent grant), copied the same way,
 #   - a generated BUILD-INFO.txt (tag, commit, configure line, the libraries outside FFmpeg
 #     that configure enabled, build date, target, license profile, source-code URL).
 # The FFmpeg source tree defaults to vendor/ffmpeg, where the release workflow clones it.
@@ -106,6 +109,15 @@ bundled_release() {
 opus_release="$(bundled_release opus)"
 lame_release="$(bundled_release lame)"
 
+# The desktop trees link the libvpx VP9 encoder (#219).
+case "${triple}" in
+  macos-*|linux-*|mingw-x64) desktop=1 ;;
+  *) desktop=0 ;;
+esac
+if [ "${desktop}" = 1 ]; then
+  vpx_release="$(bundled_release vpx)"
+fi
+
 # --- stage the license texts + build info ---------------------------------------------------
 if [ ! -d "${ffmpeg_src}" ]; then
   echo "::error::FFmpeg source tree not found at ${ffmpeg_src} (needed for license texts + build info)" >&2
@@ -132,7 +144,11 @@ if [ ! -f "${dav1d_src}/COPYING" ]; then
   exit 1
 fi
 cp "${dav1d_src}/COPYING" "${stage}/COPYING.dav1d"
-for bundled in COPYING.opus COPYING.lame; do
+bundled_legal=(COPYING.opus COPYING.lame)
+if [ "${desktop}" = 1 ]; then
+  bundled_legal+=(COPYING.libvpx PATENTS.libvpx)
+fi
+for bundled in "${bundled_legal[@]}"; do
   if [ ! -f "${src}/lib/kiteffmpeg/${bundled}" ]; then
     echo "::error::${src}/lib/kiteffmpeg/${bundled} missing, cannot ship a compliant zip (bake the tree again)" >&2
     exit 1
@@ -140,7 +156,7 @@ for bundled in COPYING.opus COPYING.lame; do
   cp "${src}/lib/kiteffmpeg/${bundled}" "${stage}/${bundled}"
 done
 # Every licence text the stage holds goes into the zip.
-legal_files+=("COPYING.dav1d" "COPYING.opus" "COPYING.lame")
+legal_files+=("COPYING.dav1d" "${bundled_legal[@]}")
 
 commit="$(git -C "${ffmpeg_src}" rev-parse HEAD 2>/dev/null || echo "unknown")"
 
@@ -158,6 +174,9 @@ ${libraries_line}
 ${hardware_line}
 libopus:          ${opus_release%@*} (opus-${opus_release%@*}.tar.gz, SHA-256 ${opus_release#*@})
 LAME:             ${lame_release%@*} (lame-${lame_release%@*}.tar.gz, SHA-256 ${lame_release#*@})
+$(if [ "${desktop}" = 1 ]; then
+  echo "libvpx:           ${vpx_release%@*} (libvpx-${vpx_release%@*}.tar.gz, SHA-256 ${vpx_release#*@})"
+fi)
 
 FFmpeg is licensed under the LGPL v2.1 or later; builds with --enable-gpl are covered by the
 GPL instead. See the bundled COPYING.* files and LICENSE.md. This build is the source-code tree
@@ -172,6 +191,13 @@ lame-${lame_release%@*}.tar.gz with no changes, an asset of the same KiteFFmpeg 
 BSD-3-Clause (COPYING.opus) and is built unchanged from the release named above. dav1d is
 BSD-2-Clause (COPYING.dav1d).
 EOF
+if [ "${desktop}" = 1 ]; then
+  cat >> "${stage}/BUILD-INFO.txt" <<EOF
+
+libvpx is BSD-3-Clause (COPYING.libvpx), with Google's patent grant in PATENTS.libvpx. It is built
+unchanged from the release tarball named above, with the VP9 encoder only.
+EOF
+fi
 
 # --- self-containment check -----------------------------------------------------------------
 # Every profile is PORTABLE and dav1d is MANDATORY: the one third-party archive, the cross-built
@@ -181,6 +207,16 @@ EOF
 for archive in libdav1d libopus libmp3lame; do
   if [ ! -f "${src}/lib/${archive}.a" ]; then
     echo "::error::${src}/lib/${archive}.a is missing; it is mandatory in every tree (bake the tree again)" >&2
+    exit 1
+  fi
+done
+for archive in libvpx; do
+  if [ "${desktop}" = 1 ] && [ ! -f "${src}/lib/${archive}.a" ]; then
+    echo "::error::${src}/lib/${archive}.a is missing; every desktop tree carries it (bake the tree again)" >&2
+    exit 1
+  fi
+  if [ "${desktop}" = 0 ] && [ -f "${src}/lib/${archive}.a" ]; then
+    echo "::error::${src}/lib/${archive}.a is in a ${triple} tree; only the desktop trees carry it" >&2
     exit 1
   fi
 done

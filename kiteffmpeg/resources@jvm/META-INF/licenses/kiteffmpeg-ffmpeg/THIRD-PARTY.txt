@@ -1,5 +1,6 @@
 This artifact embeds compiled FFmpeg libraries (LGPL-2.1-or-later), dav1d (BSD-2-Clause),
-libopus (BSD-3-Clause) and LAME's libmp3lame (LGPL-2.0-or-later) inside its native library.
+libopus (BSD-3-Clause), LAME's libmp3lame (LGPL-2.0-or-later) and libvpx (BSD-3-Clause) inside
+its native libraries.
 KiteFFmpeg's own code is Apache-2.0.
 
 FFmpeg source (the exact tag this build was compiled from, with KiteFFmpeg's patches applied;
@@ -23,6 +24,11 @@ unchanged from lame-3.100.tar.gz. COPYING.lame beside this file is its licence. 
 tarball is an asset of the KiteFFmpeg release that built the native libraries, which is the
 LAME source offer. LAME's LGPL terms are the same kind as FFmpeg's, so the obligations below
 cover both.
+
+libvpx 1.17.0: https://www.webmproject.org (BSD-3-Clause), built unchanged from
+https://storage.googleapis.com/downloads.webmproject.org/releases/webm/libvpx-1.17.0.tar.gz with
+the VP9 encoder only. Its copyright notice, conditions and disclaimer are in COPYING.libvpx beside
+this file, and Google's patent grant for it is in PATENTS.libvpx.
 
 The bundled COPYING.LGPLv2.1 applies to the FFmpeg portions, and COPYING.lame to LAME. Consumer obligations
 (notice, source offer, LGPL section 6) are summarised in the repository NOTICE and

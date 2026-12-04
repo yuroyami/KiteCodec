@@ -13,7 +13,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 # A copy of the three recipes that hold the pins.
 src="$work/root/build-plugins/native-build/src"
 mkdir -p "$src"
-for f in BuildFFmpegTask.kt BuildDav1dTask.kt BuildOpusTask.kt BuildLameTask.kt BuildAssChainTask.kt; do
+for f in BuildFFmpegTask.kt BuildDav1dTask.kt BuildOpusTask.kt BuildLameTask.kt BuildVpxTask.kt BuildAssChainTask.kt; do
     cp "$repo/build-plugins/native-build/src/$f" "$src/$f"
 done
 
@@ -30,6 +30,9 @@ lame=$(sed -n 's/^ *version = "\([^"]*\)",$/\1/p' "$src/BuildLameTask.kt")
 [ -n "$opus" ] && [ -n "$lame" ] || fail "the recipes hold no libopus or LAME pin"
 printf '%s\n' v1.4 "v$opus" v1.7-rc1 v1.5.2 > "$tags/libopus"
 printf '%s\n' 3.99.5 "$lame" > "$tags/lame"
+vpx=$(sed -n 's/^ *version = "\([^"]*\)",$/\1/p' "$src/BuildVpxTask.kt")
+[ -n "$vpx" ] || fail "the recipes hold no libvpx pin"
+printf '%s\n' v1.8.2 "v$vpx" v1.99.0-rc1 > "$tags/libvpx"
 printf '%s\n' v1.0.17 v1.0.18 > "$tags/fribidi"
 printf '%s\n' VER-2-14-3 VER-2-15-0 VER-2-15-0-rc1 > "$tags/freetype"
 printf '%s\n' 14.0.0 15.2.0 > "$tags/harfbuzz"
@@ -40,7 +43,7 @@ check() { bash "$repo/scripts/check-upstream-pins.sh" --root "$work/root" --tags
 # Every pin is the newest release: the check passes and reports nothing behind.
 out=$(check) || fail "a check with every pin current exited $?: $out"
 grep -q "behind" <<<"$out" && fail "a current pin was reported behind: $out"
-for name in FFmpeg dav1d libopus LAME fribidi freetype harfbuzz libass; do
+for name in FFmpeg dav1d libopus LAME libvpx fribidi freetype harfbuzz libass; do
     grep -q "^| $name |" <<<"$out" || fail "the report has no row for $name: $out"
 done
 

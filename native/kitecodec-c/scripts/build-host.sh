@@ -27,8 +27,9 @@
 #   KC_FFMPEG_PREFIX  when set, FFmpeg include and library flags are derived from it instead
 #                     of from pkg-config. Expects <prefix>/include and <prefix>/lib.
 #                     A vendored static tree (native-libs/lgpl/<triple>) also carries dav1d,
-#                     libopus and LAME, so their archives, zlib and the macOS media frameworks
-#                     are added when <prefix>/lib/libdav1d.a exists.
+#                     libopus and LAME, and a desktop tree libvpx, so their archives,
+#                     zlib and the macOS media frameworks are added when <prefix>/lib/libdav1d.a
+#                     exists.
 #   KC_BUILD_REF      the FFmpeg ref this build claims to target, default n8.0. Reaches the
 #   KC_BUILD_LICENSE  identity report of src/kitecodec_abi.c as -D defines, the same three the
 #                     shipped archive gets from CompileKiteFFmpegCTask.buildDefines. They are
@@ -73,8 +74,9 @@ if [ -n "${KC_FFMPEG_PREFIX:-}" ]; then
     FF_LIBS="-lavformat -lavcodec -lavfilter -lavutil -lswscale -lswresample"
     if [ -f "$KC_FFMPEG_PREFIX/lib/libdav1d.a" ]; then
         FF_LIBS="$FF_LIBS -ldav1d"
-        # libavcodec draws on libopus and LAME in a tree baked since #220.
-        for bundled in opus mp3lame; do
+        # libavcodec draws on libopus and LAME in a tree baked since #220, and on libvpx in a
+        # desktop tree baked since #219.
+        for bundled in opus mp3lame vpx; do
             if [ -f "$KC_FFMPEG_PREFIX/lib/lib$bundled.a" ]; then FF_LIBS="$FF_LIBS -l$bundled"; fi
         done
         FF_LIBS="$FF_LIBS -lz"

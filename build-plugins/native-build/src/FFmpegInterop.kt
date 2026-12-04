@@ -9,7 +9,8 @@ import java.security.MessageDigest
  * The committed templates (`kiteffmpeg/interop/ffmpeg.def` and `ffmpeg-system.def`) hold the headers,
  * the embedded archives and the platform linker flags. The paths differ per target and per machine, so
  * this adds them: `libraryPaths` (the FFmpeg tree and the helper archive), `compilerOpts` (the header
- * folders) and, for a system FFmpeg, the `-L` and rpath flags of the test binaries.
+ * folders) and, for a system FFmpeg, the `-L` and rpath flags of the test binaries. It also adds the
+ * archives that only some targets embed, such as the desktop video encoders (#219).
  */
 object FFmpegInterop {
 
@@ -24,10 +25,13 @@ object FFmpegInterop {
         destination: File,
         singleArchive: Boolean = false,
         extraArchives: List<File> = emptyList(),
+        targetArchives: List<String> = emptyList(),
     ) {
         if (!helperArchive.isFile) throw BuildFailure("No helper archive at $helperArchive.")
         val template = if (paths.isStaticVendored) vendoredTemplate else systemTemplate
-        val embedded = staticLibraries(template.readText())
+        // The target's own archives follow the template's, after libavcodec, which draws from them.
+        val added = if (paths.isStaticVendored) targetArchives else emptyList()
+        val embedded = staticLibraries(template.readText()) + added
         val searchDirs = listOf(File(paths.libDir), helperArchive.parentFile)
         val missing = embedded.filter { name -> searchDirs.none { it.resolve(name).isFile } }
         if (missing.isNotEmpty()) {
@@ -38,6 +42,8 @@ object FFmpegInterop {
             val merged = helperArchive.resolveSibling(SINGLE_ARCHIVE_NAME)
             mergeArchives(merged, embeddedFiles + extraArchives)
             replaceStaticLibraries(template.readText(), merged.name)
+        } else if (added.isNotEmpty()) {
+            replaceStaticLibraries(template.readText(), embedded.joinToString(" "))
         } else {
             template.readText()
         }
@@ -127,10 +133,10 @@ object FFmpegInterop {
         return lines.toMutableList().apply { this[at] = "${this[at].trimEnd()} $flags" }.joinToString("\n")
     }
 
-    /** [definition] with its `staticLibraries` line naming only [archive]. */
-    fun replaceStaticLibraries(definition: String, archive: String): String =
+    /** [definition] with its `staticLibraries` line naming only [archives], a list separated by spaces. */
+    fun replaceStaticLibraries(definition: String, archives: String): String =
         definition.lineSequence().joinToString("\n") { line ->
-            if (line.trim().startsWith("staticLibraries") && '=' in line) "staticLibraries = $archive" else line
+            if (line.trim().startsWith("staticLibraries") && '=' in line) "staticLibraries = $archives" else line
         }
 
     private fun runArchiver(command: List<String>): String {

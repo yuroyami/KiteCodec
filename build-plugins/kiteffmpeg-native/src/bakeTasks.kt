@@ -37,7 +37,17 @@ fun bakeLame(target: String, repoRoot: String, kotlinVersion: String, @Output ou
     expectTree(outputDir)
 }
 
-/** Bakes the LGPL FFmpeg of one target into `native-libs/lgpl/<target>`. dav1d, libopus and LAME come first. */
+/** Bakes libvpx, with the VP9 encoder only, for one desktop target into `native-libs/deps/<target>/vpx`. */
+@TaskAction(ExecutionAvoidance.Disabled)
+fun bakeVpx(target: String, repoRoot: String, kotlinVersion: String, @Output outputDir: Path) {
+    Bakes.vpx(File(repoRoot), desktop(target), kotlinVersion)
+    expectTree(outputDir)
+}
+
+/**
+ * Bakes the LGPL FFmpeg of one target into `native-libs/lgpl/<target>`. dav1d, libopus and LAME come
+ * first, and on the desktop libvpx, whose folder [videoEncoderTrees] lists.
+ */
 @TaskAction(ExecutionAvoidance.Disabled)
 fun bakeFFmpeg(
     target: String,
@@ -46,6 +56,7 @@ fun bakeFFmpeg(
     @Input dav1dTree: Path,
     @Input opusTree: Path,
     @Input lameTree: Path,
+    @Input videoEncoderTrees: List<Path>,
     @Output outputDir: Path,
 ) {
     Bakes.ffmpeg(File(repoRoot), triple(target), kotlinVersion = kotlinVersion)
@@ -92,6 +103,9 @@ fun bakeFFmpegWasm(variant: String, repoRoot: String, @Output outputDir: Path) {
 
 private fun triple(name: String): TargetTriple =
     TargetTriple.entries.firstOrNull { it.commandSuffix == name } ?: throw BuildFailure("Unknown target $name.")
+
+private fun desktop(name: String): TargetTriple =
+    triple(name).also { if (!it.isDesktop) throw BuildFailure("Only the desktop targets bundle libvpx, not ${it.dirName}.") }
 
 private fun expectTree(dir: Path) {
     if (!dir.toFile().isDirectory) throw BuildFailure("The bake left no folder at $dir.")

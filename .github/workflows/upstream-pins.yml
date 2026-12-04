@@ -1,6 +1,6 @@
 # Compares each pinned native library with the newest release of its upstream, once a week.
 #
-# The published artifacts embed FFmpeg, dav1d, libopus, LAME and the libass chain (libass,
+# The published artifacts embed FFmpeg, dav1d, libopus, LAME, libvpx and the libass chain (libass,
 # FreeType, HarfBuzz and FriBidi). A pin that falls behind can miss a security fix, and SECURITY.md
 # says how such a fix ships. This job builds nothing. It reads the pins from the build recipes, lists
 # the upstream tags with git ls-remote (for LAME, the SourceForge RSS feed), and opens an issue
@@ -61,7 +61,7 @@ jobs:
             echo
             echo "Check the upstream changes of each library that is behind for a security fix."
             echo "SECURITY.md says how a fix in a vendored library ships."
-            echo "The pins are in build-plugins/native-build/src: BuildFFmpegTask.kt, BuildDav1dTask.kt, BuildOpusTask.kt, BuildLameTask.kt and BuildAssChainTask.kt."
+            echo "The pins are in build-plugins/native-build/src: BuildFFmpegTask.kt, BuildDav1dTask.kt, BuildOpusTask.kt, BuildLameTask.kt, BuildVpxTask.kt and BuildAssChainTask.kt."
             echo
             echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           } > "${body}"

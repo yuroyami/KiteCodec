@@ -55,7 +55,7 @@ for patch in "$ROOT"/native/patches/ffmpeg/*.patch; do
 done
 
 # The profile flags of the recipe, one per line, without its toolchain and its libraries outside
-# FFmpeg: dav1d, libopus and LAME. The fuzzers decode, so they need none of them.
+# FFmpeg: dav1d, libopus, LAME and libvpx. The fuzzers decode, so they need none of them.
 python3 -I - "$RECIPE" > "$WORK/profile.txt" <<'EOF'
 import shlex, sys
 tokens = shlex.split(open(sys.argv[1]).read())[1:]
@@ -63,7 +63,8 @@ toolchain = {"--cc", "--cxx", "--ar", "--nm", "--ranlib", "--host-cc", "--prefix
              "--sysroot", "--arch", "--target-os", "--extra-cflags", "--extra-ldflags", "--extra-libs"}
 dropped = {"--enable-cross-compile", "--enable-libdav1d", "--enable-decoder=libdav1d",
            "--enable-libopus", "--enable-encoder=libopus", "--disable-decoder=libopus",
-           "--enable-libmp3lame", "--enable-encoder=libmp3lame"}
+           "--enable-libmp3lame", "--enable-encoder=libmp3lame",
+           "--enable-libvpx", "--enable-encoder=libvpx_vp9", "--disable-decoder=libvpx_vp8,libvpx_vp9"}
 for token in tokens:
     if token in dropped or token.split("=", 1)[0] in toolchain:
         continue

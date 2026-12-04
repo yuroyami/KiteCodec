@@ -21,7 +21,8 @@ product:
 description: >-
   KiteFFmpeg: a coroutine-first Kotlin Multiplatform API for video and audio: demux, decode, filter, encode,
   mux, transcode and remux, over FFmpeg's libav* libraries. FFmpeg (LGPL), the dav1d AV1 decoder and the
-  libopus and LAME encoders are embedded in the published native artifacts, so no FFmpeg install, Gradle plugin or linker setup is needed.
+  libopus and LAME encoders are embedded in the published native artifacts, and the desktop ones add the libvpx VP9
+  encoder, so no FFmpeg install, Gradle plugin or linker setup is needed.
   Hardware video via VideoToolbox and MediaCodec.
 
 apply:
@@ -80,7 +81,7 @@ settings:
     pom:
       name: KiteFFmpeg
       # The native klibs and the JVM native libraries embed compiled FFmpeg (LGPL), dav1d (BSD), libopus (BSD)
-      # and LAME (LGPL).
+      # and LAME (LGPL). The macOS, Linux and Windows ones also embed libvpx (BSD).
       # The complete corresponding source is attached to the matching v-tag GitHub release.
       licenses:
         - name: The Apache License, Version 2.0
@@ -93,6 +94,8 @@ settings:
           url: https://gitlab.xiph.org/xiph/opus/-/blob/v1.6.1/COPYING
         - name: GNU Library General Public License, Version 2 or later (bundled LAME)
           url: https://www.gnu.org/licenses/old-licenses/lgpl-2.0.txt
+        - name: BSD 3-Clause License (bundled libvpx, desktop builds)
+          url: https://chromium.googlesource.com/webm/libvpx/+/refs/tags/v1.17.0/LICENSE
 
 # -Xexport-kdoc keeps the KDoc in the native klibs, as the Gradle build did.
 settings@native:

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Compares each pinned native library with the newest release tag of its upstream repository.
 #
-# The pins come from the build recipes: FFmpeg and dav1d from their DEFAULT_SOURCE_REF, libopus and
-# LAME from the version of their PinnedTarball, the libass chain from BuildAssChainTask.SOURCES. The
+# The pins come from the build recipes: FFmpeg and dav1d from their DEFAULT_SOURCE_REF, libopus,
+# LAME and libvpx from the version of their PinnedTarball, the libass chain from
+# BuildAssChainTask.SOURCES. The
 # script prints a Markdown table with one row per library. LAME has no git repository, so its
 # releases are the version folders of its SourceForge file list, read from the RSS feed.
 #
@@ -36,13 +37,16 @@ pins() {
     [ -n "$dav1d" ] || error "BuildDav1dTask.kt holds no DEFAULT_SOURCE_REF"
     printf 'FFmpeg\thttps://github.com/FFmpeg/FFmpeg.git\t%s\n' "$ffmpeg"
     printf 'dav1d\thttps://code.videolan.org/videolan/dav1d.git\t%s\n' "$dav1d"
-    local opus lame
+    local opus lame vpx
     opus=$(sed -n 's/^ *version = "\([^"]*\)",$/\1/p' "$src/BuildOpusTask.kt")
     lame=$(sed -n 's/^ *version = "\([^"]*\)",$/\1/p' "$src/BuildLameTask.kt")
+    vpx=$(sed -n 's/^ *version = "\([^"]*\)",$/\1/p' "$src/BuildVpxTask.kt")
     [ -n "$opus" ] || error "BuildOpusTask.kt holds no PinnedTarball version"
     [ -n "$lame" ] || error "BuildLameTask.kt holds no PinnedTarball version"
+    [ -n "$vpx" ] || error "BuildVpxTask.kt holds no PinnedTarball version"
     printf 'libopus\thttps://gitlab.xiph.org/xiph/opus.git\tv%s\n' "$opus"
     printf 'LAME\thttps://sourceforge.net/projects/lame/rss?path=/lame\t%s\n' "$lame"
+    printf 'libvpx\thttps://chromium.googlesource.com/webm/libvpx\tv%s\n' "$vpx"
     # PinnedSource("name", "url", "tag", "commit") entries, which span several lines.
     perl -0777 -ne 'while (/PinnedSource\(\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"/g) { print "$1\t$2\t$3\n" }' \
         "$src/BuildAssChainTask.kt"
@@ -54,6 +58,7 @@ release_pattern() {
         FFmpeg) echo '^n([0-9]+(\.[0-9]+)*)$' ;;
         fribidi) echo '^v([0-9]+\.[0-9]+\.[0-9]+)$' ;;
         libopus) echo '^v([0-9]+\.[0-9]+(\.[0-9]+)?)$' ;;
+        libvpx) echo '^v([0-9]+\.[0-9]+\.[0-9]+)$' ;;
         LAME) echo '^([0-9]+\.[0-9]+(\.[0-9]+)?)$' ;;
         freetype) echo '^VER-([0-9]+-[0-9]+-[0-9]+)$' ;;
         dav1d | harfbuzz | libass) echo '^([0-9]+\.[0-9]+\.[0-9]+)$' ;;
@@ -81,7 +86,7 @@ upstream_tags() {
     fi
 }
 
-expected="FFmpeg dav1d libopus LAME fribidi freetype harfbuzz libass"
+expected="FFmpeg dav1d libopus LAME libvpx fribidi freetype harfbuzz libass"
 all=$(pins)
 for name in $expected; do
     grep -q "^$name	" <<<"$all" || error "the recipes hold no pin for $name"

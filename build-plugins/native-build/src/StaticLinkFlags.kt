@@ -10,7 +10,8 @@ package io.github.yuroyami.kiteffmpeg.buildtools
  *
  * Since the portable profiles (owner decision 2026-08-22) every target's needs are platform
  * services plus the cross-built third-party archives, all mandatory: dav1d, and libopus and LAME
- * since #220:
+ * since #220, and libvpx in the five desktop trees since #219. libvpx needs only the C library,
+ * maths and threads, which each desktop link already names:
  *  - Apple (macOS, iOS and tvOS): SDK zlib plus the media frameworks the VideoToolbox/AudioToolbox
  *    codecs reference.
  *  - Linux: zlib, maths, dynamic loader, pthreads (all from the konan sysroot / OS).
@@ -35,17 +36,29 @@ object StaticLinkFlags {
      * Archive FILENAMES to bundle into the vendored tree's `lib/`, so it is self-contained.
      * OS/SDK-provided libraries (zlib, iconv) are deliberately excluded: they must come from the
      * platform, not from a copy. These are dav1d (MANDATORY since 2026-08-22), libopus and LAME
-     * (since #220).
+     * (since #220), and on the desktop libvpx (since #219).
      */
-    fun thirdPartyArchives(target: TargetTriple, license: FFmpegLicense): List<String> =
-        BUNDLED_ARCHIVES
+    fun thirdPartyArchives(target: TargetTriple, license: FFmpegLicense): List<String> = bundledArchives(target)
 
-    /** The bundled archives, in link order: libavcodec draws from each, and none from another. */
+    /** The archives that every tree bundles, in link order: libavcodec draws from each, and none from another. */
     val BUNDLED_ARCHIVES: List<String> = listOf("libdav1d.a", "libopus.a", "libmp3lame.a")
+
+    /** The video encoder archives that only the five desktop trees bundle (#219), after [BUNDLED_ARCHIVES]. */
+    val DESKTOP_ARCHIVES: List<String> = BuildFFmpegTask.DESKTOP_VIDEO_DEPS.map { BuildFFmpegTask.BUNDLED_ARCHIVES.getValue(it) }
+
+    /** The desktop video encoder archives that [libDir] holds, or none for a target that is not a desktop one. */
+    fun desktopArchivesIn(target: TargetTriple, libDir: java.io.File): List<String> =
+        if (target.isDesktop) DESKTOP_ARCHIVES.filter { libDir.resolve(it).isFile } else emptyList()
+
+    /** The archives that the tree of [target] bundles, in link order. */
+    fun bundledArchives(target: TargetTriple): List<String> =
+        BUNDLED_ARCHIVES + if (target.isDesktop) DESKTOP_ARCHIVES else emptyList()
 
     /** The `-l` flag of each bundled archive that [libDir] holds, in link order. */
     fun bundledLinkFlags(libDir: java.io.File): List<String> =
-        BUNDLED_ARCHIVES.filter { libDir.resolve(it).isFile }.map { "-l" + it.removePrefix("lib").removeSuffix(".a") }
+        (BUNDLED_ARCHIVES + DESKTOP_ARCHIVES).filter { libDir.resolve(it).isFile }.map(::linkFlag)
+
+    private fun linkFlag(archive: String): String = "-l" + archive.removePrefix("lib").removeSuffix(".a")
 
     /**
      * Extra `-L` search paths for a LOCAL vendored build. Since the portable profiles no target
@@ -67,7 +80,7 @@ object StaticLinkFlags {
         if (!isStaticVendored) return emptyList()
         // The bundled archives first: libavcodec draws from them, and GNU ld resolves static
         // archives left to right.
-        return listOf("-ldav1d", "-lopus", "-lmp3lame") + when {
+        return bundledArchives(target).map(::linkFlag) + when {
             target in APPLE_TARGETS -> listOf(
                 "-lz",
                 // Every Apple profile enables VideoToolbox (decode everywhere, encode outside the

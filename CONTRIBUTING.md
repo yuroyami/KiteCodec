@@ -54,7 +54,7 @@ To work on the static-linking path or the FFmpeg build tasks themselves:
 ```bash
 git clone --depth 1 --branch n9.1 https://github.com/FFmpeg/FFmpeg.git vendor/ffmpeg
 git clone --depth 1 --branch 1.5.5 https://code.videolan.org/videolan/dav1d.git vendor/dav1d
-bash .github/scripts/fetch-pinned-tarballs.sh             # libopus and LAME, pinned by SHA-256
+bash .github/scripts/fetch-pinned-tarballs.sh             # libopus, LAME and libvpx, pinned by SHA-256
 brew install nasm meson ninja                             # nasm for x86_64 asm, meson/ninja for dav1d and libopus
 ./kotlin do buildFFmpegForMacosArm64                     # LGPL, and the only flavor built here
 ```
@@ -66,7 +66,7 @@ build stops and names whatever differs. A change to FFmpeg belongs in a patch un
 A change to libass belongs under `native/patches/libass`, applied and recorded the same way, and
 `scripts/package-ass-chain.sh` refuses a chain whose record differs from that folder. The web
 build of dav1d applies the patches under `native/patches/dav1d` and records them. The native dav1d
-builds, libopus, LAME, FreeType, HarfBuzz and FriBidi carry no patches.
+builds, libopus, LAME, libvpx, FreeType, HarfBuzz and FriBidi carry no patches.
 
 No third-party media library is needed on any target, and there is no GPL build command.
 

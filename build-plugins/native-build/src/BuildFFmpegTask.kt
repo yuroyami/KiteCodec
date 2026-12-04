@@ -138,7 +138,7 @@ open class BuildFFmpegTask : BuildStep() {
             // checkout path can contain a '#', and pkg-config shell-escapes it in emitted -I/-L
             // flags while configure hands them to the compiler unevaluated, which no compiler
             // survives. Inside the scratch there is no '#' to escape.
-            val deps = BUNDLED_DEPS.associateWith { name ->
+            val deps = bundledDeps(target).associateWith { name ->
                 depRoot(target, name).copyRecursively(scratch.resolve("deps/$name").toFile(), overwrite = true)
                 scratch.resolve("deps/$name").toFile()
             }
@@ -260,8 +260,18 @@ open class BuildFFmpegTask : BuildStep() {
         // forced even on cross builds; configureEnv points it at the deps tree and nothing else.
         // The decoder pin makes the intent survive class policy changes like the hwaccel pins do.
         val dav1dArgs = listOf("--enable-libdav1d", "--enable-decoder=libdav1d", "--pkg-config=pkg-config")
-        return sharedCoreArgs() + profileArgs + dav1dArgs + encoderLibraryArgs(lameRoot) + listOf("--prefix=$installPrefix")
+        return sharedCoreArgs() + profileArgs + dav1dArgs + encoderLibraryArgs(lameRoot) + videoEncoderLibraryArgs(target) +
+            listOf("--prefix=$installPrefix")
     }
+
+    /**
+     * libvpx, in the five desktop trees since #219: FFmpeg has no VP9 encoder of its own. Only the
+     * VP9 encoder of libvpx is built, so the libvpx decoders are turned off by name and FFmpeg's own
+     * VP8 and VP9 decoders stay the only ones. pkg-config finds the library. The mobile and web trees
+     * do not carry it.
+     */
+    private fun videoEncoderLibraryArgs(target: TargetTriple): List<String> =
+        if (target.isDesktop) DESKTOP_VIDEO_ENCODER_ARGS else emptyList()
 
     /**
      * libopus and LAME, in every tree since #220: the encoders FFmpeg has no native equivalent of
@@ -296,16 +306,18 @@ open class BuildFFmpegTask : BuildStep() {
     }
 
     /**
-     * Copies the licence texts of libopus and LAME into `lib/kiteffmpeg` of the tree, so the
-     * release zip carries the notice of each library linked into it. dav1d's comes from its
-     * checkout when the zip is packaged.
+     * Copies the licence texts of the bundled libraries other than dav1d into `lib/kiteffmpeg` of
+     * the tree, so the release zip carries the notice of each library linked into it. dav1d's comes
+     * from its checkout when the zip is packaged.
      */
     private fun bundleLicenses(deps: Map<String, File>, install: Path) {
         val evidence = install.resolve("lib/kiteffmpeg").also(Files::createDirectories)
-        BUNDLED_LICENSES.forEach { (name, file) ->
-            val text = deps.getValue(name).resolve(file)
-            check(text.isFile) { "the $name install has no $file; bake it again" }
-            text.copyTo(evidence.resolve(file).toFile(), overwrite = true)
+        deps.forEach { (name, root) ->
+            BUNDLED_LICENSES[name].orEmpty().forEach { file ->
+                val text = root.resolve(file)
+                check(text.isFile) { "the $name install has no $file; bake it again" }
+                text.copyTo(evidence.resolve(file).toFile(), overwrite = true)
+            }
         }
     }
 
@@ -362,7 +374,7 @@ open class BuildFFmpegTask : BuildStep() {
     }
 
     /** Where the static archives live: the cross-built deps tree, nothing host-managed. */
-    private fun thirdPartySearchDirs(target: TargetTriple): List<File> = BUNDLED_DEPS.map { name ->
+    private fun thirdPartySearchDirs(target: TargetTriple): List<File> = bundledDeps(target).map { name ->
         outputDir.get().asFile.parentFile.parentFile.resolve("deps/${target.dirName}/$name/lib")
     } + when (target) {
         TargetTriple.LinuxX64 -> listOf(
@@ -377,12 +389,12 @@ open class BuildFFmpegTask : BuildStep() {
     /**
      * Environment for configure/make. PKG_CONFIG_LIBDIR (not PATH) so the host's own .pc files
      * can never leak into any target's link, macOS included: the only pkg-config lookups any
-     * profile makes are dav1d and libopus, and their deps trees are the whole pkg-config universe.
+     * profile makes are the bundled libraries (all but LAME, which has no .pc file), and their deps
+     * trees are the whole pkg-config universe.
      */
     private fun configureEnv(deps: Map<String, File>): Map<String, String> = mapOf(
-        "PKG_CONFIG_LIBDIR" to listOf("dav1d", "opus").joinToString(File.pathSeparator) { name ->
-            deps.getValue(name).resolve("lib/pkgconfig").absolutePath
-        },
+        "PKG_CONFIG_LIBDIR" to deps.values.map { it.resolve("lib/pkgconfig") }.filter { it.isDirectory }
+            .joinToString(File.pathSeparator) { it.absolutePath },
     )
 
     /** The codec/filter core both profiles share. */
@@ -712,9 +724,9 @@ open class BuildFFmpegTask : BuildStep() {
      * The reduced desktop profile for Linux and Windows (decision W-D4).
      *
      * Software codecs, the desktop compression libraries the sysroots actually carry, and nothing
-     * that needs a cross-built third-party library beyond the ones every tree bundles (dav1d,
-     * libopus and LAME). What it costs, stated rather than hidden: no libsvtav1/libvpx/libaom
-     * ENCODERS, no libwebp, no libass and no drawtext. Decoding is untouched, because the read side is wide
+     * that needs a cross-built third-party library beyond the ones the tree bundles (dav1d, libopus
+     * and LAME, and libvpx on the desktop since #219). What it costs, stated rather than
+     * hidden: no libaom, no libwebp, no libass and no drawtext. Decoding is untouched, because the read side is wide
      * by class in [sharedCoreArgs] and needs no third-party library at all, so the 17.5 conformance
      * matrix plays in full.
      *
@@ -875,8 +887,9 @@ open class BuildFFmpegTask : BuildStep() {
             "--strip=${toolchainBin.resolve("llvm-strip").absolutePath}",
             "--disable-autodetect",
             "--enable-mediacodec", "--enable-jni",
-            // Adds to the dependency-free encoder set in sharedCoreArgs.
-            "--enable-encoder=h264_mediacodec,hevc_mediacodec",
+            // Adds to the dependency-free encoder set in sharedCoreArgs. vp8, vp9 and av1 joined in
+            // #219, so Android encodes VP9 and AV1 where the device has the hardware.
+            "--enable-encoder=h264_mediacodec,hevc_mediacodec,vp8_mediacodec,vp9_mediacodec,av1_mediacodec",
             // Adds to the shared sw set. av1/vp9/vp8 ride along because FFmpeg has NO native
             // software AV1 decoder (av1dec.c is a hwaccel shell): on Android the MediaCodec
             // wrappers are the only AV1 route this profile can offer, and most devices carry
@@ -1106,17 +1119,34 @@ open class BuildFFmpegTask : BuildStep() {
         /** The libraries built into `native-libs/deps/<target>/<name>` and bundled into every tree. */
         val BUNDLED_DEPS: List<String> = listOf("dav1d", "opus", "lame")
 
-        /** The static archive of each of [BUNDLED_DEPS]. */
-        val BUNDLED_ARCHIVES: Map<String, String> =
-            mapOf("dav1d" to "libdav1d.a", "opus" to "libopus.a", "lame" to "libmp3lame.a")
+        /** The video encoder libraries that only the five desktop trees bundle (#219). */
+        val DESKTOP_VIDEO_DEPS: List<String> = listOf("vpx")
 
-        /** The command name of each of [BUNDLED_DEPS], as in `buildOpusFor<Target>`. */
+        /** The configure arguments of [DESKTOP_VIDEO_DEPS]. */
+        val DESKTOP_VIDEO_ENCODER_ARGS: List<String> = listOf(
+            "--enable-libvpx", "--enable-encoder=libvpx_vp9", "--disable-decoder=libvpx_vp8,libvpx_vp9",
+        )
+
+        /** The libraries that the tree of [target] bundles, in link order. */
+        fun bundledDeps(target: TargetTriple): List<String> =
+            BUNDLED_DEPS + if (target.isDesktop) DESKTOP_VIDEO_DEPS else emptyList()
+
+        /** The static archive of each bundled library. */
+        val BUNDLED_ARCHIVES: Map<String, String> = mapOf(
+            "dav1d" to "libdav1d.a", "opus" to "libopus.a", "lame" to "libmp3lame.a",
+            "vpx" to "libvpx.a",
+        )
+
+        /** The command name of each bundled library, as in `buildOpusFor<Target>`. */
         private val BUNDLED_COMMANDS: Map<String, String> =
-            mapOf("dav1d" to "Dav1d", "opus" to "Opus", "lame" to "Lame")
+            mapOf("dav1d" to "Dav1d", "opus" to "Opus", "lame" to "Lame", "vpx" to "Vpx")
 
-        /** The licence text that each deps tree carries and that the bake copies into `lib/kiteffmpeg`. */
-        val BUNDLED_LICENSES: Map<String, String> =
-            mapOf("opus" to BuildOpusTask.LICENSE_FILE, "lame" to BuildLameTask.LICENSE_FILE)
+        /** The licence texts that each deps tree carries and that the bake copies into `lib/kiteffmpeg`. */
+        val BUNDLED_LICENSES: Map<String, List<String>> = mapOf(
+            "opus" to listOf(BuildOpusTask.LICENSE_FILE),
+            "lame" to listOf(BuildLameTask.LICENSE_FILE),
+            "vpx" to listOf(BuildVpxTask.LICENSE_FILE, BuildVpxTask.PATENTS_FILE),
+        )
 
         /** The six libav* archives every profile must produce; a partial install must never ship. */
         val REQUIRED_LIBS = listOf(

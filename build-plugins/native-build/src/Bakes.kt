@@ -47,7 +47,10 @@ object Bakes {
     /** The Kotlin/Native version whose konan sysroots the Linux and Windows bakes compile against. */
     const val KOTLIN_VERSION: String = "2.5.0"
 
-    /** Bakes dav1d, libopus, LAME and then FFmpeg for [target], each only when it is not current. */
+    /**
+     * Bakes dav1d, libopus, LAME, on the desktop libvpx, and then FFmpeg for [target],
+     * each only when it is not current.
+     */
     fun ffmpeg(
         repoRoot: File,
         target: TargetTriple,
@@ -57,6 +60,7 @@ object Bakes {
         dav1d(repoRoot, target, kotlinVersion)
         opus(repoRoot, target, kotlinVersion)
         lame(repoRoot, target, kotlinVersion)
+        if (target.isDesktop) vpx(repoRoot, target, kotlinVersion)
         val task = ffmpegTask(repoRoot, target, selfContained)
         val output = task.outputDir.get().asFile
         // The bundled libraries are inputs too: a new release of one must reach the tree that
@@ -65,7 +69,7 @@ object Bakes {
             "dav1d=${BuildDav1dTask.DEFAULT_SOURCE_REF}@${BuildDav1dTask.DEFAULT_SOURCE_COMMIT}",
             "opus=${BuildOpusTask.SOURCE.version}@${BuildOpusTask.SOURCE.sha256}",
             "lame=${BuildLameTask.SOURCE.version}@${BuildLameTask.SOURCE.sha256}",
-        )
+        ) + desktopBundled(target)
         val inputs = BakeStamp.inputs(
             task.name,
             listOf(target.dirName, task.sourceRef.get(), task.sourceCommit.get(), "selfContained=$selfContained") +
@@ -80,7 +84,7 @@ object Bakes {
             "it has no configure record"
         }
         val required = BuildFFmpegTask.REQUIRED_LIBS.map { "lib/$it.a" } + "include/libavformat/avformat.h" +
-            StaticLinkFlags.BUNDLED_ARCHIVES.map { "lib/$it" }
+            StaticLinkFlags.bundledArchives(target).map { "lib/$it" }
         // A self-contained bake must have run as one: an older tree may link libraries of the host.
         val current = stale == null && if (selfContained) {
             output.resolve(BakeStamp.FILE_NAME).let { it.isFile && it.readText() == inputs }
@@ -149,6 +153,35 @@ object Bakes {
         )
         val required = listOf("lib/libmp3lame.a", "include/lame/lame.h", BuildLameTask.LICENSE_FILE)
         if (BakeStamp.isCurrent(output, inputs, required, "LAME for ${target.dirName}")) return
+        ensureKonanSysroot(target.konanTargetName, kotlinVersion)
+        task.run()
+        BakeStamp.record(output, inputs)
+    }
+
+    /**
+     * The libvpx release that the tree of [target] bundles, as the bake input record names it. Empty
+     * for a tree that is not a desktop one, so the stamps of those trees keep their old inputs.
+     */
+    fun desktopBundled(target: TargetTriple): List<String> =
+        if (target.isDesktop) listOf("vpx=${BuildVpxTask.SOURCE.version}@${BuildVpxTask.SOURCE.sha256}") else emptyList()
+
+    /** Bakes libvpx, with the VP9 encoder only, for a desktop [target] into `native-libs/deps/<target>/vpx` (#219). */
+    fun vpx(repoRoot: File, target: TargetTriple, kotlinVersion: String = KOTLIN_VERSION) {
+        if (target !in BuildVpxTask.SUPPORTED_TARGETS || "vpx" !in BuildFFmpegTask.DESKTOP_VIDEO_DEPS) return
+        val task = BuildVpxTask().apply {
+            name = "buildVpxFor${target.commandSuffix}"
+            this.target.set(target)
+            sourceTarball.set(repoRoot.resolve("vendor/libvpx/${BuildVpxTask.SOURCE.fileName}"))
+            outputDir.set(repoRoot.resolve("native-libs/deps/${target.dirName}/vpx"))
+        }
+        val output = task.outputDir.get().asFile
+        val inputs = BakeStamp.inputs(
+            task.name,
+            listOf(target.dirName, BuildVpxTask.SOURCE.version, BuildVpxTask.SOURCE.sha256, BuildVpxTask.configureTarget(target)) +
+                BuildVpxTask.CONFIGURE_OPTIONS + floors(target) + VendoredTarball.STATIC_PKG_CONFIG,
+        )
+        val required = listOf("lib/libvpx.a", "include/vpx/vp8cx.h", BuildVpxTask.LICENSE_FILE, BuildVpxTask.PATENTS_FILE)
+        if (BakeStamp.isCurrent(output, inputs, required, "libvpx for ${target.dirName}")) return
         ensureKonanSysroot(target.konanTargetName, kotlinVersion)
         task.run()
         BakeStamp.record(output, inputs)

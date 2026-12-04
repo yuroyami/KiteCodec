@@ -5,8 +5,9 @@
 #
 # Every published artifact that runs native code embeds FFmpeg, the dav1d AV1 decoder, the libopus
 # encoder and the LAME MP3 encoder, linked statically: the per-target klibs, the native library in
-# the JVM jar and the JNI libraries in the Android AAR. All four come from the prebuilt archives on
-# this repository's FFmpeg release, one archive for each target. For each archive the document
+# the JVM jar and the JNI libraries in the Android AAR. The desktop ones (macOS, Linux and Windows)
+# also embed the libvpx VP9 encoder. All of them come from the prebuilt
+# archives on this repository's FFmpeg release, one archive for each target. For each archive the document
 # records its download location and its SHA-256 digest. For each library it records the version,
 # the source (a repository and tag, or a release tarball and its digest) and the licence. For FFmpeg it also records each patch that the archives say was applied. For each
 # archive it also records the libraries outside FFmpeg that its configure enabled.
@@ -29,6 +30,8 @@
 #     document then misses a library,
 #   - a dav1d that is not the tag BuildDav1dTask pins,
 #   - a libopus or LAME release that is not the tarball BuildOpusTask or BuildLameTask pins,
+#   - a desktop archive whose libvpx is not the tarball BuildVpxTask pins, and an archive of
+#     another target that holds libvpx,
 #   - archives that disagree on the FFmpeg commit, the dav1d, libopus or LAME version or the patches,
 #   - a patch that native/patches/ffmpeg does not hold at the same digest, because NOTICE promises
 #     every patch in this repository,
@@ -91,6 +94,7 @@ pinned_tarball() {
 }
 read -r opus_version opus_url opus_sha <<<"$(pinned_tarball BuildOpusTask)"
 read -r lame_version lame_url lame_sha <<<"$(pinned_tarball BuildLameTask)"
+read -r vpx_version vpx_url vpx_sha <<<"$(pinned_tarball BuildVpxTask)"
 # The dirName of each TargetTriple entry, for example MacosArm64("macos-arm64", "MacosArm64").
 triples=$(awk '/^enum class TargetTriple/ { inside = 1; next }
     inside && /^    ;/ { exit }
@@ -202,19 +206,45 @@ for triple in $triples; do
     # whole stream: an early exit would end strings with SIGPIPE, which pipefail reports.
     opus_string=$(strings -a "$work/$triple/lib/libopus.a" | { grep -x "libopus $opus_version" || true; } | sort -u)
     [ -n "$opus_string" ] || refuse "$asset holds a libopus.a that is not libopus $opus_version"
+
+    # The desktop video encoders (#219): the archives that ExternalLibraries.EXPECTED gives libvpx.
+    vpx=""
+    case " $libraries " in
+        *" libvpx "*)
+            vpx=$(field "libvpx" <<<"$info")
+            [ "$vpx" = "$vpx_version (${vpx_url##*/}, SHA-256 $vpx_sha)" ] ||
+                refuse "$asset names libvpx '${vpx:-nothing}', but BuildVpxTask pins $vpx_version at $vpx_sha"
+            unzip -o -q "$archives/$asset" lib/libvpx.a -d "$work/$triple" ||
+                refuse "$asset holds no lib/libvpx.a"
+            # The VP9 encoder names itself with the release. A bare "v1.17.0" can run into the byte before it.
+            vpx_string=$(strings -a "$work/$triple/lib/libvpx.a" | { grep -F "WebM Project VP9 Encoder v$vpx_version" || true; } | sort -u)
+            [ -n "$vpx_string" ] || refuse "$asset holds a libvpx.a that is not libvpx $vpx_version"
+            ;;
+        *)
+            if unzip -Z1 "$archives/$asset" | grep -qx 'lib/libvpx\.a'; then
+                refuse "$asset holds libvpx, which only the desktop archives carry"
+            fi
+            ;;
+    esac
     rm -rf "${work:?}/$triple"
 
     jq -cn --arg asset "$asset" --arg triple "$triple" --arg url "$url" --arg digest "$digest" \
         --arg commit "$commit" --arg dav1d "$dav1d" --arg patches "$patches" \
-        --arg opus "$opus" --arg lame "$lame" \
+        --arg opus "$opus" --arg lame "$lame" --arg vpx "$vpx" \
         --arg libraries "$libraries" --arg hardware "$hardware" \
         '{asset: $asset, triple: $triple, url: $url, digest: $digest, libraries: $libraries, hardware: $hardware,
+          desktop: ($vpx != ""), video: {vpx: $vpx},
           built: {commit: $commit, dav1d: $dav1d, opus: $opus, lame: $lame, patches: $patches}}' >> "$records"
 done
 
 if [ "$(jq -c '.built' "$records" | sort -u | wc -l | tr -d ' ')" != 1 ]; then
     echo "native-sbom.sh: the archives were not built from the same sources:" >&2
     jq -r '"  \(.triple): \(.built)"' "$records" >&2
+    exit 1
+fi
+if [ "$(jq -c 'select(.desktop) | .video' "$records" | sort -u | wc -l | tr -d ' ')" != 1 ]; then
+    echo "native-sbom.sh: the desktop archives disagree on libvpx, or none carries it:" >&2
+    jq -r 'select(.desktop) | "  \(.triple): \(.video)"' "$records" >&2
     exit 1
 fi
 commit=$(head -1 "$records" | jq -r '.built.commit')
@@ -270,6 +300,7 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
     --arg commit "$commit" --arg dav1d_tag "$dav1d_tag" --arg dav1d "$dav1d" \
     --arg opus_version "$opus_version" --arg opus_url "$opus_url" --arg opus_sha "$opus_sha" \
     --arg lame_version "$lame_version" --arg lame_url "$lame_url" --arg lame_sha "$lame_sha" \
+    --arg vpx_version "$vpx_version" --arg vpx_url "$vpx_url" --arg vpx_sha "$vpx_sha" \
     --arg namespace "${namespace_id:-$(date -u +%Y%m%d%H%M%S)}" \
     --arg created "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
     def plain: sub("^n"; "");
@@ -294,7 +325,11 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
         {id: "lame", name: "LAME", version: $lame_version, download: $lame_url, sha256: $lame_sha,
          homepage: "https://lame.sourceforge.io",
          licence: "LGPL-2.0-or-later", cpe: "cpe:2.3:a:lame_project:lame:\($lame_version):*:*:*:*:*:*:*",
-         sourceInfo: "Built unchanged from the release tarball \($lame_url) (SHA-256 \($lame_sha)): the libmp3lame library only. The KiteFFmpeg release attaches the same tarball."}
+         sourceInfo: "Built unchanged from the release tarball \($lame_url) (SHA-256 \($lame_sha)): the libmp3lame library only. The KiteFFmpeg release attaches the same tarball."},
+        {id: "libvpx", name: "libvpx", version: $vpx_version, download: $vpx_url, sha256: $vpx_sha, desktopOnly: true,
+         homepage: "https://www.webmproject.org",
+         licence: "BSD-3-Clause", cpe: "cpe:2.3:a:webmproject:libvpx:\($vpx_version):*:*:*:*:*:*:*",
+         sourceInfo: "Built unchanged from the release tarball \($vpx_url) (SHA-256 \($vpx_sha)), with the VP9 encoder only: no VP8 and no decoder. Only the desktop archives carry it."}
     ];
     {
         spdxVersion: "SPDX-2.3",
@@ -341,7 +376,7 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
                 licenseConcluded: "NOASSERTION",
                 copyrightText: "NOASSERTION",
                 filesAnalyzed: false,
-                comment: "Static FFmpeg, dav1d, libopus and LAME libraries for \(.triple), built by the release-binaries workflow of this repository. Its BUILD-INFO.txt names the FFmpeg commit, the configure line and the libopus and LAME releases. Its FFmpeg configure enabled these libraries outside FFmpeg: \(.libraries); for hardware acceleration: \(.hardware). Apart from dav1d, libopus and LAME, they come from the platform and are not in the archive."
+                comment: "Static FFmpeg, dav1d, libopus and LAME libraries\(if .desktop then ", and libvpx," else "" end) for \(.triple), built by the release-binaries workflow of this repository. Its BUILD-INFO.txt names the FFmpeg commit, the configure line and the releases of the bundled libraries. Its FFmpeg configure enabled these libraries outside FFmpeg: \(.libraries); for hardware acceleration: \(.hardware). Apart from the bundled ones, they come from the platform and are not in the archive."
             }]
             + [$web[] | {
                 SPDXID: "SPDXRef-\(.id)",
@@ -371,7 +406,8 @@ jq -n --slurpfile archives "$records" --slurpfile patches "$patch_records" --slu
               relatedSpdxElement: "SPDXRef-kiteffmpeg"}]
             + [libraries[] | {spdxElementId: "SPDXRef-kiteffmpeg",
                 relationshipType: "STATIC_LINK", relatedSpdxElement: "SPDXRef-\(.id)"}]
-            + [$archives[] as $archive | libraries[] | {spdxElementId: "SPDXRef-archive-\($archive.triple)",
+            + [$archives[] as $archive | libraries[] | select(($archive.desktop) or (.desktopOnly | not)) |
+                {spdxElementId: "SPDXRef-archive-\($archive.triple)",
                 relationshipType: "CONTAINS", relatedSpdxElement: "SPDXRef-\(.id)"}]
             + [$archives[] | {spdxElementId: "SPDXRef-archive-\(.triple)",
                 relationshipType: "BUILD_DEPENDENCY_OF", relatedSpdxElement: "SPDXRef-kiteffmpeg"}]

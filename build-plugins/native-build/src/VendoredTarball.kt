@@ -64,6 +64,24 @@ object VendoredTarball {
         if (process.waitFor() != 0) throw BuildFailure("tar could not unpack $file: $output")
     }
 
+    /** Names the [staticPkgConfig] rule in the bake stamps, so a change to the rule bakes again. */
+    const val STATIC_PKG_CONFIG: String = "pkg-config: relative prefix, Libs.private on Libs"
+
+    /**
+     * The .pc file of a static library, as FFmpeg's configure needs it: a prefix relative to the file,
+     * and the Libs.private flags on the Libs line, because configure asks pkg-config without --static.
+     */
+    fun staticPkgConfig(text: String): String {
+        val multiline = setOf(RegexOption.MULTILINE)
+        val private = Regex("^Libs\\.private:(.*)$", multiline).find(text)?.groupValues?.get(1).orEmpty()
+        return text
+            .replace(Regex("^prefix=.*$", multiline)) { "prefix=\${pcfiledir}/../.." }
+            .replace(Regex("^Libs:(.*)$", multiline)) { line ->
+                val flags = "${line.groupValues[1]} $private".split(Regex("\\s+")).filter { it.isNotEmpty() }.distinct()
+                "Libs: ${flags.joinToString(" ")}"
+            }
+    }
+
     fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->

@@ -471,9 +471,10 @@ class BuildFFmpegTaskTest {
         // By decision, these three triples get the REDUCED desktop profile,
         // because none of these libraries has ever been cross-built for them. If one grows back,
         // configure fails and the cross build dies, so pin its absence. libopus and LAME left
-        // this list in #220: every tree bundles them, as it bundles dav1d.
+        // this list in #220: every tree bundles them, as it bundles dav1d. libvpx left it in #219:
+        // every desktop tree bundles it. SVT-AV1 stays on it, because it costs about 7 MB.
         val forbidden = listOf(
-            "--enable-libsvtav1", "--enable-libvpx", "--enable-libaom",
+            "--enable-libsvtav1", "--enable-libaom",
             "--enable-libwebp",
             "--enable-libfreetype", "--enable-libharfbuzz", "--enable-libfribidi",
             "--enable-libass", "--enable-filter=drawtext", "--enable-gpl",
@@ -542,18 +543,20 @@ class BuildFFmpegTaskTest {
 
     @Test
     fun theBundledArchivesAndLinkFlagsRideEveryProfile() {
-        // Every triple bundles exactly libdav1d.a, libopus.a and libmp3lame.a and leads its link
-        // set with their flags: dav1d is the ONLY software AV1 route FFmpeg has, and libopus and
-        // LAME are its Opus and MP3 encoders (#220). Since FFmpeg was embedded none is optional.
+        // Every triple bundles libdav1d.a, libopus.a and libmp3lame.a and leads its link set with
+        // their flags: dav1d is the ONLY software AV1 route FFmpeg has, and libopus and LAME are
+        // its Opus and MP3 encoders (#220). Since FFmpeg was embedded none is optional. The
+        // desktop triples add libvpx.a (#219).
         TargetTriple.entries.forEach { target ->
+            val video = if (target.isDesktop) listOf("libvpx.a") else emptyList()
             assertEquals(
-                listOf("libdav1d.a", "libopus.a", "libmp3lame.a"),
+                listOf("libdav1d.a", "libopus.a", "libmp3lame.a") + video,
                 StaticLinkFlags.thirdPartyArchives(target, FFmpegLicense.LGPL),
-                "$target must bundle exactly dav1d, libopus and LAME",
+                "$target must bundle exactly dav1d, libopus and LAME, and on the desktop libvpx",
             )
             assertEquals(
-                listOf("-ldav1d", "-lopus", "-lmp3lame"),
-                StaticLinkFlags.forTarget(target, FFmpegLicense.LGPL, isStaticVendored = true).take(3),
+                listOf("-ldav1d", "-lopus", "-lmp3lame") + video.map { "-l" + it.removePrefix("lib").removeSuffix(".a") },
+                StaticLinkFlags.forTarget(target, FFmpegLicense.LGPL, isStaticVendored = true).take(3 + video.size),
                 "$target must name the bundled archives first, before anything that draws from them",
             )
             assertEquals(
@@ -589,11 +592,15 @@ class BuildFFmpegTaskTest {
             TargetTriple.TvosArm64, TargetTriple.TvosSimulatorArm64,
             TargetTriple.MacosArm64, TargetTriple.MacosX64,
         ).forEach { target ->
-            assertEquals(listOf("libdav1d.a", "libopus.a", "libmp3lame.a"), StaticLinkFlags.thirdPartyArchives(target, FFmpegLicense.LGPL))
+            // The two macOS triples also bundle the desktop video encoders (#219).
+            val video = if (target.isDesktop) listOf("libvpx.a") else emptyList()
+            val videoFlags = if (target.isDesktop) listOf("-lvpx") else emptyList()
+            assertEquals(listOf("libdav1d.a", "libopus.a", "libmp3lame.a") + video, StaticLinkFlags.thirdPartyArchives(target, FFmpegLicense.LGPL))
             assertEquals(emptyList(), StaticLinkFlags.hostFallbackSearchFlags(target, "/host", true))
             assertEquals(
                 listOf(
                     "-ldav1d", "-lopus", "-lmp3lame",
+                ) + videoFlags + listOf(
                     "-lz",
                     "-framework", "CoreFoundation",
                     "-framework", "CoreMedia",
@@ -1119,7 +1126,7 @@ class BuildFFmpegTaskTest {
     ) + trailing + listOf(
         // dav1d is MANDATORY since 2026-08-22; every recipe carries these three.
         "--enable-libdav1d", "--enable-decoder=libdav1d", "--pkg-config=pkg-config",
-    ) + ENCODER_LIBRARY_ARGUMENTS + "--prefix=$installPrefix"
+    ) + ENCODER_LIBRARY_ARGUMENTS + DESKTOP_VIDEO_ENCODER_ARGUMENTS + "--prefix=$installPrefix"
 
     private fun expectedAndroidArguments(
         toolchainBin: String,
@@ -1142,7 +1149,8 @@ class BuildFFmpegTaskTest {
             "--disable-autodetect",
             "--enable-mediacodec",
             "--enable-jni",
-            "--enable-encoder=h264_mediacodec,hevc_mediacodec",
+            // vp8, vp9 and av1 joined the hardware encoders in #219.
+            "--enable-encoder=h264_mediacodec,hevc_mediacodec,vp8_mediacodec,vp9_mediacodec,av1_mediacodec",
             // av1/vp9/vp8 joined here because FFmpeg has no native software AV1 decoder, so on
             // Android the MediaCodec wrappers are the only AV1 route this profile can offer.
             "--enable-decoder=h264_mediacodec,hevc_mediacodec,av1_mediacodec,vp9_mediacodec,vp8_mediacodec",
@@ -1321,6 +1329,11 @@ class BuildFFmpegTaskTest {
     }
 
 }
+
+/** The libvpx arguments that the five desktop recipes carry after the audio ones (#219). */
+private val DESKTOP_VIDEO_ENCODER_ARGUMENTS = listOf(
+    "--enable-libvpx", "--enable-encoder=libvpx_vp9", "--disable-decoder=libvpx_vp8,libvpx_vp9",
+)
 
 /** The libopus and LAME arguments every recipe carries after dav1d's (#220), with the stub LAME folder. */
 private val ENCODER_LIBRARY_ARGUMENTS = listOf(

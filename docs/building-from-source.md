@@ -56,13 +56,14 @@ Kotlin/Native links against its own glibc 2.19 sysroot.
 ## Build the FFmpeg trees
 
 The commands expect git checkouts of FFmpeg at `vendor/ffmpeg` and of dav1d at `vendor/dav1d`, and
-the release tarballs of libopus and LAME under `vendor/opus` and `vendor/lame`. Every FFmpeg build
-compiles dav1d, libopus and LAME first, so fetch all four before anything else:
+the release tarballs of libopus, LAME and libvpx under `vendor/opus`, `vendor/lame` and
+`vendor/libvpx`. Every FFmpeg build compiles dav1d, libopus and LAME first. The desktop builds
+(macOS, Linux and Windows) also compile libvpx first. Fetch all of them before anything else:
 
 ```bash
 git clone --depth 1 --branch n9.1 https://github.com/FFmpeg/FFmpeg.git vendor/ffmpeg
 git clone --depth 1 --branch 1.5.5 https://code.videolan.org/videolan/dav1d.git vendor/dav1d
-bash .github/scripts/fetch-pinned-tarballs.sh   # libopus and LAME, checked against their SHA-256
+bash .github/scripts/fetch-pinned-tarballs.sh   # libopus, LAME and libvpx, checked against their SHA-256
 
 ./kotlin do buildFFmpegForMacosArm64
 # or all thirteen native targets:

@@ -23,7 +23,9 @@
 #     W-D3), which is the toolchain the consumer's Kotlin/Native link uses. The konan warmup step
 #     is what drops that toolchain into ~/.konan/dependencies.
 # Every job cross-builds dav1d first (meson/ninja/nasm) and bakes it into libavcodec: FFmpeg
-# has no native software AV1 decoder, so dav1d is the recipe, not an option.
+# has no native software AV1 decoder, so dav1d is the recipe, not an option. The five desktop
+# jobs (macOS, Linux and Windows) also build the libvpx VP9 encoder, because FFmpeg has no VP9
+# encoder of its own.
 #
 # Manual trigger only: this is a release pipeline, not a per-push check.
 name: Release FFmpeg binaries
@@ -75,8 +77,9 @@ jobs:
         run: git clone --depth 1 --branch ${{ github.event.inputs.ffmpeg_version }} https://github.com/FFmpeg/FFmpeg.git vendor/ffmpeg
       - name: Clone dav1d ${{ github.event.inputs.dav1d_version }}
         run: git clone --depth 1 --branch ${{ github.event.inputs.dav1d_version }} https://code.videolan.org/videolan/dav1d.git vendor/dav1d
-      # libopus and LAME build from release tarballs, pinned by SHA-256 in their build tasks.
-      - name: Fetch the libopus and LAME tarballs
+      # libopus, LAME and libvpx build from release tarballs, pinned by SHA-256 in their build
+      # tasks. Only the desktop bakes use the libvpx tarball.
+      - name: Fetch the pinned release tarballs
         run: bash .github/scripts/fetch-pinned-tarballs.sh
       # The bake builds dav1d first since FFmpeg was embedded, so one command builds both.
       - name: Build FFmpeg (NDK, dav1d inside)
@@ -117,16 +120,17 @@ jobs:
           - { triple: macos-x64,            task: MacosX64 }
     steps:
       - uses: actions/checkout@v7
-      # meson/ninja are dav1d's build system; nasm assembles the x86_64 asm for BOTH dav1d and
-      # FFmpeg on the two Intel triples, so it is installed unconditionally.
+      # meson/ninja are dav1d's build system; nasm assembles the x86_64 asm for dav1d, FFmpeg
+      # and libvpx on the Intel triples, so it is installed unconditionally.
       - name: Install build deps
         run: brew install meson ninja nasm
       - name: Clone FFmpeg ${{ github.event.inputs.ffmpeg_version }}
         run: git clone --depth 1 --branch ${{ github.event.inputs.ffmpeg_version }} https://github.com/FFmpeg/FFmpeg.git vendor/ffmpeg
       - name: Clone dav1d ${{ github.event.inputs.dav1d_version }}
         run: git clone --depth 1 --branch ${{ github.event.inputs.dav1d_version }} https://code.videolan.org/videolan/dav1d.git vendor/dav1d
-      # libopus and LAME build from release tarballs, pinned by SHA-256 in their build tasks.
-      - name: Fetch the libopus and LAME tarballs
+      # libopus, LAME and libvpx build from release tarballs, pinned by SHA-256 in their build
+      # tasks. Only the desktop bakes use the libvpx tarball.
+      - name: Fetch the pinned release tarballs
         run: bash .github/scripts/fetch-pinned-tarballs.sh
       # The bake builds dav1d first since FFmpeg was embedded, so one command builds both.
       # KITEFFMPEG_FFMPEG_SELF_CONTAINED=true: a Release asset must link on a machine that has
@@ -167,8 +171,8 @@ jobs:
           - { triple: mingw-x64,   task: MingwX64 }
     steps:
       - uses: actions/checkout@v7
-      # nasm assembles FFmpeg's and dav1d's x86 asm; meson/ninja are dav1d's build system.
-      # clang is the --host-cc that compiles configure's host-side probe tools.
+      # nasm assembles the x86 asm of FFmpeg, dav1d and libvpx; meson/ninja are dav1d's build
+      # system. clang is the --host-cc that compiles configure's host-side probe tools.
       - name: Install build deps
         run: |
           sudo apt-get update
@@ -177,8 +181,9 @@ jobs:
         run: git clone --depth 1 --branch ${{ github.event.inputs.ffmpeg_version }} https://github.com/FFmpeg/FFmpeg.git vendor/ffmpeg
       - name: Clone dav1d ${{ github.event.inputs.dav1d_version }}
         run: git clone --depth 1 --branch ${{ github.event.inputs.dav1d_version }} https://code.videolan.org/videolan/dav1d.git vendor/dav1d
-      # libopus and LAME build from release tarballs, pinned by SHA-256 in their build tasks.
-      - name: Fetch the libopus and LAME tarballs
+      # libopus, LAME and libvpx build from release tarballs, pinned by SHA-256 in their build
+      # tasks. Only the desktop bakes use the libvpx tarball.
+      - name: Fetch the pinned release tarballs
         run: bash .github/scripts/fetch-pinned-tarballs.sh
       # The bake builds dav1d first since FFmpeg was embedded, so one command builds both
       # (dav1d cross-compiles with the same konan toolchain).
