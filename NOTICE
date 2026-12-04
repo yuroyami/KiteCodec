@@ -40,7 +40,8 @@ klibs, the JVM jar's bundled native library, and the Android AAR's JNI
 libraries) EMBED compiled FFmpeg with the dav1d AV1 decoder. From 0.3.0 to 0.5.1
 the `web` zip of the wasmJs publication (kite.mjs and kite.wasm) embeds compiled
 FFmpeg too, without dav1d, and carries the LGPL text under licenses/. After 0.5.1
-the kiteffmpeg-web and kiteffmpeg-web-async jars carry the same files. Those FFmpeg
+the kiteffmpeg-web and kiteffmpeg-web-async jars carry the same files, and after
+0.6.0 they embed dav1d as well. Those FFmpeg
 portions remain LGPL-2.1-or-later (dav1d: BSD-2-Clause); the artifact POMs
 declare all three licences, the JVM jar carries the licence texts under
 META-INF/licenses/kiteffmpeg-ffmpeg/, and the complete corresponding FFmpeg
@@ -153,9 +154,10 @@ following, its licence and its obligations become yours, not this project's.
 dav1d's licence, which every binary redistribution must reproduce
 --------------------------------------------------------------------------------
 
-dav1d 1.5.5 is linked into every release zip, native klib, JVM jar and Android
-library. The jar and the Android library carry this text as
-META-INF/licenses/kiteffmpeg-ffmpeg/COPYING.dav1d, and each release zip as
+dav1d 1.5.5 is linked into every release zip, native klib, JVM jar, Android
+library and web jar. The jar and the Android library carry this text as
+META-INF/licenses/kiteffmpeg-ffmpeg/COPYING.dav1d, the web jars as
+licenses/COPYING.dav1d, and each release zip as
 COPYING.dav1d; the native klibs have no place for it, so an application linked
 from them reproduces it from here:
 

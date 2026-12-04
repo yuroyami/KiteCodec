@@ -49,12 +49,15 @@ one.
 
 The web module carries a smaller set of formats than the other builds:
 
-- **Decoders:** H.264, HEVC, VP9, AAC, MP3, FLAC, Opus, Vorbis, AC-3, E-AC-3 and PCM, and the
-  subtitle and caption decoders for Blu-ray (PGS), DVB, DVD, DivX (XSUB) and CEA-608. There is no
-  AV1 decoder.
+- **Decoders:** H.264, HEVC, VP9, VP8, MPEG-4 Part 2, AV1 (dav1d on one thread), AAC, MP3,
+  FLAC, Opus, Vorbis, AC-3, E-AC-3 and PCM, and the subtitle and caption decoders for Blu-ray (PGS),
+  DVB, DVD, DivX (XSUB) and CEA-608.
 - **Demuxers:** MP4 and MOV, Matroska and WebM, MP3, FLAC, Ogg, WAV, AVI, HLS (with MPEG-TS and raw
   AAC, AC-3 and E-AC-3 segments) and WebVTT.
 - **Filters:** the few a decode needs, and `bwdif` for deinterlacing.
+
+The AV1, VP8 and MPEG-4 Part 2 decoders add about 320 KB to `kite.wasm` and `kite-jspi.wasm` and
+about 370 KB to `kite-asyncify.wasm`, measured gzipped. That is about 19 percent of each module.
 
 ## What each build carries
 

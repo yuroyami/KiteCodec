@@ -14,13 +14,18 @@ class WebPackageTest {
             modules.resolve("kite.wasm").writeText("wasm")
             modules.resolve("kite.mjs").writeText("mjs")
             val tree = root.resolve("wasm32")
-            tree.resolve("lib/kiteffmpeg").apply { mkdirs() }.resolve("web-build-info.txt").writeText("info")
+            val record = tree.resolve("lib/kiteffmpeg").apply { mkdirs() }
+            record.resolve("web-build-info.txt").writeText("info")
+            record.resolve("dav1d-patches.txt").writeText("patches")
             val license = root.resolve("COPYING.LGPLv2.1").apply { writeText("lgpl") }
 
             val entries = webPackageEntries(modules, tree, listOf(license))
 
             assertEquals(
-                listOf("kite.mjs", "kite.wasm", "build-info/web-build-info.txt", "licenses/COPYING.LGPLv2.1"),
+                listOf(
+                    "kite.mjs", "kite.wasm", "build-info/web-build-info.txt", "build-info/dav1d-patches.txt",
+                    "licenses/COPYING.LGPLv2.1",
+                ),
                 entries.map { it.first },
             )
         } finally {

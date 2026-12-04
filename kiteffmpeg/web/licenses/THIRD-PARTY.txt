@@ -1,6 +1,6 @@
 kite.mjs and kite.wasm, the KiteFFmpeg web codec module, contain compiled FFmpeg libraries
-(LGPL-2.1-or-later). KiteFFmpeg's own code is Apache-2.0. The web build contains no dav1d and
-no zlib.
+(LGPL-2.1-or-later) and the dav1d AV1 decoder (BSD-2-Clause). KiteFFmpeg's own code is
+Apache-2.0. The web build contains no zlib.
 
 FFmpeg source (the exact tag this build was compiled from, with KiteFFmpeg's patches applied;
 the two together are the complete corresponding source):
@@ -9,7 +9,11 @@ the two together are the complete corresponding source):
   https://github.com/yuroyami/KiteFFmpeg/tree/main/native/patches/ffmpeg  (the patches)
   https://github.com/FFmpeg/FFmpeg
 
-COPYING.LGPLv2.1 applies to the FFmpeg portions. Consumer obligations (notice, source offer,
+dav1d source (the tag this build was compiled from, with one build-file patch applied):
+  https://code.videolan.org/videolan/dav1d
+  https://github.com/yuroyami/KiteFFmpeg/tree/main/native/patches/dav1d  (the patch)
+
+COPYING.LGPLv2.1 applies to the FFmpeg portions. COPYING.dav1d applies to the dav1d portions. Consumer obligations (notice, source offer,
 LGPL section 6) are summarised in the repository NOTICE and README:
 https://github.com/yuroyami/KiteFFmpeg
 

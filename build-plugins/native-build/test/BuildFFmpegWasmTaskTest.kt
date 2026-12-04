@@ -90,10 +90,10 @@ class BuildFFmpegWasmTaskTest {
      * rediscovered by a user. Silencing a NEW gap means editing this set and its comment, which is
      * a decision with a name on it rather than a list that quietly never mentioned the codec.
      */
-    private val knownAbsent: Map<String, String> = mapOf(
-        "av1" to "no dav1d for wasm (it wants pthreads, and the default artifact must run without " +
-            "cross-origin isolation); av1.mkv is a MustPlay row that this tier cannot serve",
-    )
+    private val knownAbsent: Map<String, String> = emptyMap()
+
+    /** The decoder that serves a codec of a MustPlay row when its name is not the codec's. */
+    private val decoderFor: Map<String, String> = mapOf("av1" to "libdav1d")
 
     /**
      * The web tier must serve the 17.5 matrix rows it claims, and this pins the REASON rather than
@@ -111,11 +111,12 @@ class BuildFFmpegWasmTaskTest {
         matrixRowCodecs.forEach { (row, codecs) ->
             codecs.forEach { codec ->
                 val absentOnPurpose = knownAbsent[codec]
+                val decoder = decoderFor[codec] ?: codec
                 if (absentOnPurpose == null) {
-                    assertTrue(codec in decoders, "$codec missing: the MustPlay row $row needs it")
+                    assertTrue(decoder in decoders, "$decoder missing: the MustPlay row $row needs it")
                 } else {
                     assertFalse(
-                        codec in decoders,
+                        decoder in decoders,
                         "$codec is enabled but still listed as knownAbsent; delete its entry, " +
                             "because a stale exemption hides the next real gap",
                     )
@@ -159,6 +160,29 @@ class BuildFFmpegWasmTaskTest {
             .substringAfter("=").split(",").toSet()
         listOf("opus", "vorbis", "aac", "flac").forEach {
             assertTrue(it in parsers, "$it parser missing: its decoder cannot be framed")
+        }
+    }
+
+    /**
+     * AV1 on the web is dav1d on one thread (#211). Only the base variant takes it, because the
+     * dav1d build is single-threaded and the threaded variant shares memory.
+     */
+    @Test
+    fun theBaseVariantDecodesAv1WithDav1dAndTheThreadedOneDoesNot() {
+        val base = args("base")
+        assertTrue("--enable-libdav1d" in base)
+        assertTrue("--pkg-config=pkg-config" in base)
+        assertTrue("libdav1d" in base.single { it.startsWith("--enable-decoder=") })
+        assertFalse(args("mt").any { "libdav1d" in it })
+    }
+
+    /** VP8 and MPEG-4 Part 2 join the web set beside AV1 (#211). */
+    @Test
+    fun everyVariantDecodesVp8AndMpeg4() {
+        BuildFFmpegWasmTask.VARIANTS.forEach { variant ->
+            val decoders = args(variant).single { it.startsWith("--enable-decoder=") }
+                .substringAfter("=").split(",").toSet()
+            assertTrue("vp8" in decoders && "mpeg4" in decoders, "$variant lacks vp8 or mpeg4")
         }
     }
 

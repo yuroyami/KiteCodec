@@ -63,6 +63,14 @@ open class LinkKiteFFmpegWasmModuleTask : BuildStep() {
         /** The FFmpeg libraries, in the order the linker resolves them. */
         val FFMPEG_LIBS = listOf("avfilter", "avformat", "avcodec", "swscale", "swresample", "avutil")
 
+        /**
+         * The archives of the FFmpeg tree in link order: [FFMPEG_LIBS], then `libdav1d.a` when the
+         * tree carries it. Only the `base` tree does, for AV1 (#211), and libavcodec calls into it.
+         */
+        fun ffmpegArchives(ffmpegLibDir: File): List<String> =
+            FFMPEG_LIBS.map { ffmpegLibDir.resolve("lib$it.a").path } +
+                listOfNotNull(ffmpegLibDir.resolve("libdav1d.a").takeIf { it.isFile }?.path)
+
         /** Every exported C name: the generated binding's helpers plus [EXTRA_EXPORTS]. */
         fun exports(signatureBaseline: String): List<String> =
             GenerateWasmBindingTask.parse(signatureBaseline)
@@ -71,7 +79,7 @@ open class LinkKiteFFmpegWasmModuleTask : BuildStep() {
 
         fun command(emcc: String, helperArchive: File, ffmpegLibDir: File, exportsFile: File, output: File): List<String> =
             listOf(emcc, "-O3", helperArchive.path) +
-                FFMPEG_LIBS.map { ffmpegLibDir.resolve("lib$it.a").path } +
+                ffmpegArchives(ffmpegLibDir) +
                 listOf(
                     "-sEXPORTED_FUNCTIONS=@${exportsFile.path}",
                     "-sEXPORTED_RUNTIME_METHODS=${RUNTIME_METHODS.joinToString(",", "[", "]") { "\"$it\"" }}",

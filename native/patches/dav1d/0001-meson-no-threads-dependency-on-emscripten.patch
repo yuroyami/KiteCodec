@@ -1,0 +1,29 @@
+Build dav1d for a web module without the threads dependency.
+
+dav1d's meson.build takes dependency('threads') on every host but Windows. For emscripten that
+dependency compiles every object with -pthread, which turns on the atomics and bulk-memory
+features, and a web module without shared memory refuses to link such objects. The web codec
+module of KiteFFmpeg has no shared memory, so on emscripten the dependency is now empty. dav1d
+starts a worker thread only for a thread count above one. The web decoder opens every codec with
+one thread, so dav1d starts none. A thread count above one fails the open, because the web module
+cannot create a thread.
+
+Applied by BuildDav1dWasmTask only. The native dav1d builds carry no patch.
+
+--- a/meson.build
++++ b/meson.build
+@@ -149,7 +149,13 @@
+     rc_data.set('API_VERSION_REVISION', dav1d_api_version_revision)
+     rc_data.set('COPYRIGHT_YEARS', '2018-2026')
+ else
+-    thread_dependency = dependency('threads')
++    if host_machine.system() == 'emscripten'
++        # A web module without shared memory runs on one thread. The threads dependency would
++        # compile every object with -pthread, which such a module refuses to link.
++        thread_dependency = declare_dependency()
++    else
++        thread_dependency = dependency('threads')
++    endif
+     thread_compat_dep = []
+ 
+     rt_dependency = []

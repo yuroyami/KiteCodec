@@ -63,8 +63,9 @@ which the build recipe pins beside the tag, with nothing changed, added or ignor
 build stops and names whatever differs. A change to FFmpeg belongs in a patch under
 `native/patches/ffmpeg`, which every build applies to its own copy of the source and records.
 A change to libass belongs under `native/patches/libass`, applied and recorded the same way, and
-`scripts/package-ass-chain.sh` refuses a chain whose record differs from that folder. dav1d,
-FreeType, HarfBuzz and FriBidi carry no patches.
+`scripts/package-ass-chain.sh` refuses a chain whose record differs from that folder. The web
+build of dav1d applies the patches under `native/patches/dav1d` and records them. The native dav1d
+builds, FreeType, HarfBuzz and FriBidi carry no patches.
 
 No third-party media library is needed on any target, and there is no GPL build command.
 

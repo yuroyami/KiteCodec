@@ -205,9 +205,8 @@ open class BuildDav1dTask : BuildStep() {
             }
             else -> throw BuildFailure(
                 "BuildDav1dTask has no cross file for $target. Supported: $SUPPORTED_TARGETS. " +
-                    "wasm32 is deliberately absent and is not a TargetTriple: dav1d needs pthreads " +
-                    "(its meson.build takes dependency('threads') on every non-Windows host), while " +
-                    "the shipped wasm profile is the single-threaded 'base' variant.",
+                    "wasm32 is not a TargetTriple: BuildDav1dWasmTask builds dav1d for the web " +
+                    "(./kotlin do buildDav1dForWasm32).",
             )
         }
         val file = scratch.resolve("cross-${target.dirName}.txt")
@@ -275,8 +274,8 @@ open class BuildDav1dTask : BuildStep() {
          * refusal above, because the two drifting apart produces the worst shape of this bug: a
          * task that exists, runs, and dies on "needs its cross file written first".
          *
-         * wasm32 is absent by nature rather than by omission: it is not a [TargetTriple] at all,
-         * and dav1d could not join the shipped wasm profile anyway (see the refusal message).
+         * wasm32 is absent because it is not a [TargetTriple]. [BuildDav1dWasmTask] builds dav1d
+         * for the web.
          */
         val SUPPORTED_TARGETS: Set<TargetTriple> = TargetTriple.entries.toSet()
     }

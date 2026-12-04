@@ -557,6 +557,11 @@ tasks:
       repoRoot: ${project.rootDir}
       outputDir: ${project.rootDir}/native-libs/deps/wasm32/ass-chain
 
+  bakeDav1dWasm32:
+    action: !io.github.yuroyami.kiteffmpeg.plugin.bakeDav1dWasm
+      repoRoot: ${project.rootDir}
+      outputDir: ${project.rootDir}/native-libs/deps/wasm32/dav1d
+
   bakeFFmpegWasm:
     action: !io.github.yuroyami.kiteffmpeg.plugin.bakeFFmpegWasm
       variant: base
@@ -619,6 +624,7 @@ tasks:
       licenseFiles:
         - ${module.rootDir}/resources@jvm/META-INF/licenses/kiteffmpeg-ffmpeg/COPYING.LGPLv2.1
         - ${module.rootDir}/resources@jvm/META-INF/licenses/kiteffmpeg-ffmpeg/FFMPEG-LICENSE.md
+        - ${module.rootDir}/resources@jvm/META-INF/licenses/kiteffmpeg-ffmpeg/COPYING.dav1d
         - ${module.rootDir}/web/licenses/THIRD-PARTY.txt
       version: ${module.settings.publishing.version}
       classifier: web
@@ -631,6 +637,7 @@ tasks:
       licenseFiles:
         - ${module.rootDir}/resources@jvm/META-INF/licenses/kiteffmpeg-ffmpeg/COPYING.LGPLv2.1
         - ${module.rootDir}/resources@jvm/META-INF/licenses/kiteffmpeg-ffmpeg/FFMPEG-LICENSE.md
+        - ${module.rootDir}/resources@jvm/META-INF/licenses/kiteffmpeg-ffmpeg/COPYING.dav1d
         - ${module.rootDir}/web/licenses/THIRD-PARTY.txt
       version: ${module.settings.publishing.version}
       classifier: web-async
@@ -766,6 +773,8 @@ commands:
     performedBy: bakeAllFFmpeg
   - name: buildAssChainForWasm32
     performedBy: bakeAssChainWasm32
+  - name: buildDav1dForWasm32
+    performedBy: bakeDav1dWasm32
   - name: buildFFmpegForWasm
     performedBy: bakeFFmpegWasm
   - name: buildFFmpegForWasmSimd

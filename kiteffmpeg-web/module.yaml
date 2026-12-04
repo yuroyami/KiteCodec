@@ -14,12 +14,14 @@ settings:
   publishing:
     pom:
       name: KiteFFmpeg web codec module
-      # The web build links FFmpeg alone, without dav1d.
+      # The web build links FFmpeg (LGPL) and dav1d (BSD) for AV1.
       licenses:
         - name: The Apache License, Version 2.0
           url: https://www.apache.org/licenses/LICENSE-2.0.txt
         - name: GNU Lesser General Public License, Version 2.1 or later (bundled FFmpeg)
           url: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt
+        - name: BSD 2-Clause License (bundled dav1d)
+          url: https://code.videolan.org/videolan/dav1d/-/blob/master/COPYING
 
 plugins:
   # Links the codec module with emscripten into the root of this jar. See build-plugins/web-package.

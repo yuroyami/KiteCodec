@@ -133,8 +133,31 @@ object Bakes {
         BakeStamp.record(output, inputs)
     }
 
-    /** The web FFmpeg tree of one [variant]: `base`, `simd` or `mt`. */
+    /** The single-threaded wasm dav1d that the `base` web FFmpeg tree links (#211). */
+    fun dav1dWasm(repoRoot: File) {
+        val task = dav1dWasmTask(repoRoot)
+        val output = task.outputDir.get().asFile
+        val inputs = BakeStamp.inputs(task.name, listOf(task.sourceRef.get(), task.sourceCommit.get()), task.sourcePatches.files)
+        if (BakeStamp.isCurrent(output, inputs, listOf("lib/libdav1d.a", "include/dav1d/dav1d.h"), "the web dav1d")) return
+        task.run()
+        BakeStamp.record(output, inputs)
+    }
+
+    private fun dav1dWasmTask(repoRoot: File): BuildDav1dWasmTask = BuildDav1dWasmTask().apply {
+        name = "buildDav1dForWasm32"
+        sourceRef.set(BuildDav1dTask.DEFAULT_SOURCE_REF)
+        sourceCommit.set(BuildDav1dTask.DEFAULT_SOURCE_COMMIT)
+        sourceDir.set(repoRoot.resolve("vendor/dav1d"))
+        sourcePatches.from(patches(repoRoot, "dav1d"))
+        outputDir.set(repoRoot.resolve("native-libs/deps/wasm32/dav1d"))
+    }
+
+    /**
+     * The web FFmpeg tree of one [variant]: `base`, `simd` or `mt`. A stale `base` tree bakes dav1d
+     * first. A current one needs no dav1d, so a tree restored from a cache links without it.
+     */
     fun ffmpegWasm(repoRoot: File, variant: String) {
+        val takesDav1d = BuildFFmpegWasmTask.takesDav1d(variant)
         val task = BuildFFmpegWasmTask().apply {
             name = "buildFFmpegForWasm" + if (variant == "base") "" else variant.replaceFirstChar(Char::uppercase)
             this.variant.set(variant)
@@ -145,12 +168,22 @@ object Bakes {
                 System.getenv(EMSCRIPTEN_LLVM_BIN_ENV)?.takeIf { it.isNotBlank() } ?: BuildFFmpegWasmTask.DEFAULT_EMSCRIPTEN_LLVM_BIN,
             )
             sourceDir.set(repoRoot.resolve("vendor/ffmpeg"))
+            dav1dDir.set(repoRoot.resolve("native-libs/deps/wasm32/dav1d"))
             outputDir.set(wasmTree(repoRoot, variant))
         }
         val output = task.outputDir.get().asFile
-        val inputs = BakeStamp.inputs(task.name, listOf(variant, task.sourceRef.get(), task.sourceCommit.get()), task.sourcePatches.files)
-        val required = BuildFFmpegTask.REQUIRED_LIBS.map { "lib/$it.a" } + "include/libavformat/avformat.h"
+        // A new dav1d tag or patch rebuilds the tree that carries dav1d.
+        val dav1d = if (takesDav1d) dav1dWasmTask(repoRoot) else null
+        val inputs = BakeStamp.inputs(
+            task.name,
+            listOf(variant, task.sourceRef.get(), task.sourceCommit.get()) +
+                listOfNotNull(dav1d?.let { "dav1d=${it.sourceRef.get()}@${it.sourceCommit.get()}" }),
+            task.sourcePatches.files + dav1d?.sourcePatches?.files.orEmpty(),
+        )
+        val required = BuildFFmpegTask.REQUIRED_LIBS.map { "lib/$it.a" } + "include/libavformat/avformat.h" +
+            listOfNotNull("lib/libdav1d.a".takeIf { takesDav1d })
         if (BakeStamp.isCurrent(output, inputs, required, "the web FFmpeg tree ($variant)")) return
+        if (takesDav1d) dav1dWasm(repoRoot)
         task.run()
         BakeStamp.record(output, inputs)
     }

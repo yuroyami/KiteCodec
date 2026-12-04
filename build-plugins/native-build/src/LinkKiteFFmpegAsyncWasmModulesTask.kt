@@ -125,7 +125,7 @@ open class LinkKiteFFmpegAsyncWasmModulesTask : BuildStep() {
             output: File,
         ): List<String> =
             listOf(emcc, "-O3", bridgeObject.path, helperArchive.path) +
-                LinkKiteFFmpegWasmModuleTask.FFMPEG_LIBS.map { ffmpegLibDir.resolve("lib$it.a").path } +
+                LinkKiteFFmpegWasmModuleTask.ffmpegArchives(ffmpegLibDir) +
                 listOf(
                     "--js-library", importsLibrary.path,
                     "-Wl,--wrap=av_usleep",

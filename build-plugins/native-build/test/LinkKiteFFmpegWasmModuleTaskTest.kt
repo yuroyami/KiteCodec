@@ -51,4 +51,28 @@ class LinkKiteFFmpegWasmModuleTaskTest {
         }
         assertEquals(listOf("-o", "/out/kite.mjs"), command.takeLast(2))
     }
+
+    /** A tree with dav1d links it after the FFmpeg libraries, both modules alike (#211). */
+    @Test
+    fun aTreeThatCarriesDav1dLinksItAfterFFmpeg() {
+        val tree = kotlin.io.path.createTempDirectory("kite-wasm-tree").toFile()
+        try {
+            val plain = LinkKiteFFmpegWasmModuleTask.ffmpegArchives(tree)
+            assertTrue(plain.none { "dav1d" in it }, "a tree without dav1d links no dav1d")
+            tree.resolve("libdav1d.a").writeText("")
+            val withDav1d = LinkKiteFFmpegWasmModuleTask.ffmpegArchives(tree)
+            assertEquals(tree.resolve("libdav1d.a").path, withDav1d.last())
+            val module = LinkKiteFFmpegWasmModuleTask.command(
+                "emcc", File("/k/libkitecodec.a"), tree, File("/t/exports.json"), File("/out/kite.mjs"),
+            )
+            assertEquals(tree.resolve("libdav1d.a").path, module[9])
+            val async = LinkKiteFFmpegAsyncWasmModulesTask.command(
+                "emcc", LinkKiteFFmpegAsyncWasmModulesTask.Strategy.Jspi, File("/b/bridge.o"), File("/k/libkitecodec.a"),
+                tree, File("/i/imports.js"), File("/t/exports.json"), File("/out/kite-jspi.mjs"),
+            )
+            assertTrue(tree.resolve("libdav1d.a").path in async, "the async modules link no dav1d")
+        } finally {
+            tree.deleteRecursively()
+        }
+    }
 }

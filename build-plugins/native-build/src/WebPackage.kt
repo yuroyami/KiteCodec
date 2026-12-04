@@ -70,4 +70,4 @@ fun webPackageEntries(moduleDir: File, ffmpegTree: File, licenseFiles: List<File
 }
 
 /** The build record files that the web FFmpeg tree keeps under `lib/kiteffmpeg/`. */
-val WEB_BUILD_INFO_FILES = listOf("web-build-info.txt", "ffmpeg-patches.txt")
+val WEB_BUILD_INFO_FILES = listOf("web-build-info.txt", "ffmpeg-patches.txt", "dav1d-patches.txt")

@@ -19,6 +19,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   The transcode logs which decoder runs. The C ABI is 6.4, with the new
   `ffkmp_codecctx_add_fallback` and `ffkmp_codecctx_route_state`.
 
+- The web codec modules decode AV1, VP8 and MPEG-4 Part 2 (#211). AV1 goes through dav1d, built for
+  the web on one thread. A patch under `native/patches/dav1d` removes the threads dependency from
+  dav1d's build file for the web build only. The native builds take dav1d as it is. The web jars
+  now carry `COPYING.dav1d` and the record `build-info/dav1d-patches.txt`. The modules grow by
+  about 19 percent gzipped:
+
+  | Module | Before (gzip -9) | After (gzip -9) | Change |
+  | --- | --- | --- | --- |
+  | `kite.wasm` | 1,633,443 bytes | 1,954,957 bytes | +321,514 bytes |
+  | `kite-jspi.wasm` | 1,656,503 bytes | 1,975,563 bytes | +319,060 bytes |
+  | `kite-asyncify.wasm` | 1,976,777 bytes | 2,345,503 bytes | +368,726 bytes |
+
 - `MediaSource.cancelRead()` and `AsyncMediaSource.cancelRead()` cut the read or seek in flight
   short without ending the source, so a player can seek during a slow network read. Before, the
   only way was `interrupt()`, which ends the source for good (#284). A source whose

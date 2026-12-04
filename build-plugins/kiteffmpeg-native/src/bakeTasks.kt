@@ -54,7 +54,14 @@ fun bakeAssChainWasm(repoRoot: String, @Output outputDir: Path) {
     expectTree(outputDir)
 }
 
-/** Bakes one web FFmpeg variant (`base`, `simd` or `mt`) into `native-libs/lgpl/wasm32[-<variant>]`. */
+/** Bakes the single-threaded web dav1d into `native-libs/deps/wasm32/dav1d`. */
+@TaskAction(ExecutionAvoidance.Disabled)
+fun bakeDav1dWasm(repoRoot: String, @Output outputDir: Path) {
+    Bakes.dav1dWasm(File(repoRoot))
+    expectTree(outputDir)
+}
+
+/** Bakes one web FFmpeg variant (`base`, `simd` or `mt`) into `native-libs/lgpl/wasm32[-<variant>]`. `base` bakes the web dav1d first. */
 @TaskAction(ExecutionAvoidance.Disabled)
 fun bakeFFmpegWasm(variant: String, repoRoot: String, @Output outputDir: Path) {
     Bakes.ffmpegWasm(File(repoRoot), variant)

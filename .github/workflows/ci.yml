@@ -316,17 +316,20 @@ jobs:
           "${RUNNER_TEMP}/emsdk/upstream/emscripten/emcc" --version | sed -n 1p
           echo "version=${EMSCRIPTEN_VERSION}" >> "$GITHUB_OUTPUT"
       # A web FFmpeg is only as good as the compiler that built it, so the key carries the emcc
-      # version as well as the build recipe, the source patches and the FFmpeg tag.
+      # version as well as the build recipes, the source patches and the FFmpeg and dav1d tags.
       - name: Cache the web FFmpeg build
         id: ffmpeg-web
         uses: actions/cache@v6
         with:
           path: native-libs/lgpl/wasm32
-          key: ffmpeg-wasm32-lgpl-n9.1-emcc-${{ steps.emscripten.outputs.version }}-${{ hashFiles('build-plugins/native-build/src/BuildFFmpegWasmTask.kt', 'native/patches/ffmpeg/*.patch') }}
+          key: ffmpeg-wasm32-lgpl-n9.1-dav1d-1.5.5-emcc-${{ steps.emscripten.outputs.version }}-${{ hashFiles('build-plugins/native-build/src/BuildFFmpegWasmTask.kt', 'build-plugins/native-build/src/BuildDav1dWasmTask.kt', 'native/patches/ffmpeg/*.patch', 'native/patches/dav1d/*.patch') }}
+      # The bake builds dav1d first, on one thread, with meson and ninja (#211).
       - name: Build the web FFmpeg from source
         if: steps.ffmpeg-web.outputs.cache-hit != 'true'
         run: |
+          brew install meson ninja pkgconf
           git clone --depth 1 --branch n9.1 https://github.com/FFmpeg/FFmpeg.git vendor/ffmpeg
+          git clone --depth 1 --branch 1.5.5 https://code.videolan.org/videolan/dav1d vendor/dav1d
           # shellcheck disable=SC1010
           ./kotlin do buildFFmpegForWasm
       # The bake skips itself when the restored tree is complete, so this links the module only.
@@ -399,17 +402,21 @@ jobs:
           "${RUNNER_TEMP}/emsdk/upstream/emscripten/emcc" --version | sed -n 1p
           echo "version=${EMSCRIPTEN_VERSION}" >> "$GITHUB_OUTPUT"
       # A web FFmpeg is only as good as the compiler that built it, so the key carries the emcc
-      # version as well as the build recipe, the source patches and the FFmpeg tag.
+      # version as well as the build recipes, the source patches and the FFmpeg and dav1d tags.
       - name: Cache the web FFmpeg build
         id: ffmpeg-web
         uses: actions/cache@v6
         with:
           path: native-libs/lgpl/wasm32
-          key: ffmpeg-wasm32-lgpl-linux-n9.1-emcc-${{ steps.emscripten.outputs.version }}-${{ hashFiles('build-plugins/native-build/src/BuildFFmpegWasmTask.kt', 'native/patches/ffmpeg/*.patch') }}
+          key: ffmpeg-wasm32-lgpl-linux-n9.1-dav1d-1.5.5-emcc-${{ steps.emscripten.outputs.version }}-${{ hashFiles('build-plugins/native-build/src/BuildFFmpegWasmTask.kt', 'build-plugins/native-build/src/BuildDav1dWasmTask.kt', 'native/patches/ffmpeg/*.patch', 'native/patches/dav1d/*.patch') }}
+      # The bake builds dav1d first, on one thread, with meson and ninja (#211).
       - name: Build the web FFmpeg from source
         if: steps.ffmpeg-web.outputs.cache-hit != 'true'
         run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build pkg-config
           git clone --depth 1 --branch n9.1 https://github.com/FFmpeg/FFmpeg.git vendor/ffmpeg
+          git clone --depth 1 --branch 1.5.5 https://code.videolan.org/videolan/dav1d vendor/dav1d
           # shellcheck disable=SC1010
           ./kotlin do buildFFmpegForWasm
       # The bake skips itself when the restored tree is complete, so this links the module only.

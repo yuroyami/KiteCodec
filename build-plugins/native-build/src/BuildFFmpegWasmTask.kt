@@ -54,6 +54,12 @@ open class BuildFFmpegWasmTask : BuildStep() {
      */
     val emscriptenLlvmBin = Property<String>("emscriptenLlvmBin")
 
+    /**
+     * The single-threaded wasm dav1d from [BuildDav1dWasmTask], `native-libs/deps/wasm32/dav1d`.
+     * Only the `base` variant links it (#211). See [takesDav1d].
+     */
+    val dav1dDir = DirectoryProperty()
+
     val outputDir = DirectoryProperty()
 
     fun run() {
@@ -87,7 +93,22 @@ open class BuildFFmpegWasmTask : BuildStep() {
             val patches = BuildFFmpegTask.orderedPatches(sourcePatches.files)
             patches.forEach { patchFile -> runIn(build.toFile(), BuildFFmpegTask.patchCommand(patchFile), emptyMap()) }
 
-            val env = mapOf("PATH" to "${emscriptenLlvmBin.get()}:${System.getenv("PATH").orEmpty()}")
+            // The dav1d install rides to the scratch for the '#' reason above: pkg-config escapes
+            // it in the -I and -L flags it emits. PKG_CONFIG_LIBDIR makes dav1d the only package
+            // configure can find, as in the native bakes.
+            val dav1d = if (takesDav1d(variantName)) {
+                val real = dav1dDir.get().asFile
+                check(real.resolve("lib/libdav1d.a").isFile) {
+                    "$real/lib/libdav1d.a does not exist. Run ./kotlin do buildDav1dForWasm32 first."
+                }
+                workspace.resolve("deps").toFile().also { real.copyRecursively(it, overwrite = true) }
+            } else {
+                null
+            }
+            val env = buildMap {
+                put("PATH", "${emscriptenLlvmBin.get()}:${System.getenv("PATH").orEmpty()}")
+                if (dav1d != null) put("PKG_CONFIG_LIBDIR", dav1d.resolve("lib/pkgconfig").absolutePath)
+            }
             runIn(build.toFile(), listOf("./configure") + configureArgs(variantName, prefix), env)
             runIn(build.toFile(), listOf("make", "-j", Runtime.getRuntime().availableProcessors().toString()), env)
             runIn(build.toFile(), listOf("make", "install"), env)
@@ -95,6 +116,7 @@ open class BuildFFmpegWasmTask : BuildStep() {
             BuildFFmpegTask.writeConfigureEvidence(build.resolve("ffbuild/config.log"), prefix)
             BuildFFmpegTask.writePatchEvidence(patches, prefix)
             writeWebBuildInfo(emcc, prefix)
+            if (dav1d != null) bundleDav1d(dav1d, prefix)
             verifyWasmInstall(prefix)
 
             install.deleteRecursively()
@@ -107,6 +129,8 @@ open class BuildFFmpegWasmTask : BuildStep() {
     }
 
     internal fun configureArgs(variantName: String, prefix: Path): List<String> {
+        val decoders = if (takesDav1d(variantName)) "$DECODERS,libdav1d" else DECODERS
+        val dav1dArgs = if (takesDav1d(variantName)) listOf("--enable-libdav1d", "--pkg-config=pkg-config") else emptyList()
         val common = listOf(
             // emscripten cross-compile
             "--target-os=none", "--arch=wasm32", "--enable-cross-compile",
@@ -123,7 +147,7 @@ open class BuildFFmpegWasmTask : BuildStep() {
             "--disable-sdl2", "--disable-xlib",
             "--disable-vaapi", "--disable-vdpau", "--disable-videotoolbox", "--disable-audiotoolbox",
             "--disable-runtime-cpudetect",
-            "--enable-decoder=$DECODERS",
+            "--enable-decoder=$decoders",
             "--enable-demuxer=$DEMUXERS",
             "--enable-parser=$PARSERS",
             "--enable-bsf=$BSFS",
@@ -146,7 +170,18 @@ open class BuildFFmpegWasmTask : BuildStep() {
             "mt" -> "-O3 -pthread"
             else -> "-O3"
         }
-        return common + perVariant + listOf("--extra-cflags=$flags", "--extra-ldflags=$flags")
+        return common + dav1dArgs + perVariant + listOf("--extra-cflags=$flags", "--extra-ldflags=$flags")
+    }
+
+    /**
+     * Copies `libdav1d.a` into the tree, so the module links from the tree alone, and the record
+     * of the dav1d patches beside the FFmpeg one. `make install` installs only FFmpeg's libraries.
+     */
+    private fun bundleDav1d(dav1d: File, prefix: Path) {
+        dav1d.resolve("lib/libdav1d.a").copyTo(prefix.resolve("lib/libdav1d.a").toFile(), overwrite = true)
+        val evidence = dav1d.resolve("lib/kiteffmpeg/${BuildDav1dWasmTask.PATCH_EVIDENCE}")
+        check(evidence.isFile) { "the wasm dav1d install has no ${BuildDav1dWasmTask.PATCH_EVIDENCE}" }
+        evidence.copyTo(prefix.resolve("lib/kiteffmpeg/${BuildDav1dWasmTask.PATCH_EVIDENCE}").toFile(), overwrite = true)
     }
 
     /**
@@ -221,6 +256,12 @@ open class BuildFFmpegWasmTask : BuildStep() {
     companion object {
         val VARIANTS = listOf("base", "simd", "mt")
 
+        /**
+         * Whether [variant] carries dav1d for AV1 (#211). Only `base`, the variant that ships: the
+         * wasm dav1d is built on one thread, and the `mt` variant shares memory with pthreads.
+         */
+        fun takesDav1d(variant: String): Boolean = variant == "base"
+
         /** Homebrew's emscripten layout; overridable for an emsdk checkout. */
         const val DEFAULT_EMSCRIPTEN_LLVM_BIN = "/opt/homebrew/opt/emscripten/libexec/llvm/bin"
 
@@ -235,8 +276,11 @@ open class BuildFFmpegWasmTask : BuildStep() {
          * and `av1.mkv` both carry an opus track, so the tier decoded the picture of two MustPlay
          * rows and silently dropped their sound. vorbis rides along because it is webm's other
          * audio codec and a file using it would fail the same inaudible way.
+         *
+         * vp8 and mpeg4 (MPEG-4 Part 2) cover older WebM and AVI files (#211). AV1 is not in this
+         * list: the `base` variant adds `libdav1d`, see [takesDav1d].
          */
-        const val DECODERS = "h264,hevc,vp9,aac,aac_latm,aac_fixed,mp3,mp3float,mp3adu,mp3adufloat,flac," +
+        const val DECODERS = "h264,hevc,vp9,vp8,mpeg4,aac,aac_latm,aac_fixed,mp3,mp3float,mp3adu,mp3adufloat,flac," +
             "opus,vorbis,ac3,eac3," +
             "pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_u8,pcm_s8," +
             "pcm_f32le,pcm_f64le,pcm_alaw,pcm_mulaw," +
