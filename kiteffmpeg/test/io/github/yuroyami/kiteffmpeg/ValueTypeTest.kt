@@ -65,4 +65,17 @@ class ValueTypeTest {
             assertEquals(value.hashCode(), value.copy().hashCode())
         }
     }
+
+    @Test
+    fun transcodeProgressCarriesItsVideoFramePath() {
+        val memory = TranscodeProgress(framesEncoded = 30, outputMicros = 1_200_000, percent = 0.5)
+        assertEquals(VideoFramePath.Memory, memory.videoFramePath)
+        val device = memory.copy(videoFramePath = VideoFramePath.Device)
+        assertNotEquals(memory, device)
+        assertEquals(memory, device.copy(videoFramePath = VideoFramePath.Memory))
+        assertEquals(
+            "TranscodeProgress(framesEncoded=30, outputMicros=1200000, percent=0.5, videoFramePath=Device)",
+            device.toString(),
+        )
+    }
 }

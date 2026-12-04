@@ -439,6 +439,17 @@ final enum class io.github.yuroyami.kiteffmpeg/VideoDecoding : kotlin/Enum<io.gi
     final fun values(): kotlin/Array<io.github.yuroyami.kiteffmpeg/VideoDecoding> // io.github.yuroyami.kiteffmpeg/VideoDecoding.values|values#static(){}[0]
 }
 
+final enum class io.github.yuroyami.kiteffmpeg/VideoFramePath : kotlin/Enum<io.github.yuroyami.kiteffmpeg/VideoFramePath> { // io.github.yuroyami.kiteffmpeg/VideoFramePath|null[0]
+    enum entry Device // io.github.yuroyami.kiteffmpeg/VideoFramePath.Device|null[0]
+    enum entry Memory // io.github.yuroyami.kiteffmpeg/VideoFramePath.Memory|null[0]
+
+    final val entries // io.github.yuroyami.kiteffmpeg/VideoFramePath.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.kiteffmpeg/VideoFramePath> // io.github.yuroyami.kiteffmpeg/VideoFramePath.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.kiteffmpeg/VideoFramePath // io.github.yuroyami.kiteffmpeg/VideoFramePath.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.kiteffmpeg/VideoFramePath> // io.github.yuroyami.kiteffmpeg/VideoFramePath.values|values#static(){}[0]
+}
+
 final enum class io.github.yuroyami.kiteffmpeg/Vp9BitDepth : kotlin/Enum<io.github.yuroyami.kiteffmpeg/Vp9BitDepth> { // io.github.yuroyami.kiteffmpeg/Vp9BitDepth|null[0]
     enum entry Eight // io.github.yuroyami.kiteffmpeg/Vp9BitDepth.Eight|null[0]
     enum entry Ten // io.github.yuroyami.kiteffmpeg/Vp9BitDepth.Ten|null[0]
@@ -2723,6 +2734,7 @@ final class io.github.yuroyami.kiteffmpeg/TrackSelector { // io.github.yuroyami.
 
 final class io.github.yuroyami.kiteffmpeg/TranscodeProgress { // io.github.yuroyami.kiteffmpeg/TranscodeProgress|null[0]
     constructor <init>(kotlin/Long, kotlin/Long, kotlin/Double?) // io.github.yuroyami.kiteffmpeg/TranscodeProgress.<init>|<init>(kotlin.Long;kotlin.Long;kotlin.Double?){}[0]
+    constructor <init>(kotlin/Long, kotlin/Long, kotlin/Double?, io.github.yuroyami.kiteffmpeg/VideoFramePath = ...) // io.github.yuroyami.kiteffmpeg/TranscodeProgress.<init>|<init>(kotlin.Long;kotlin.Long;kotlin.Double?;io.github.yuroyami.kiteffmpeg.VideoFramePath){}[0]
 
     final val framesEncoded // io.github.yuroyami.kiteffmpeg/TranscodeProgress.framesEncoded|{}framesEncoded[0]
         final fun <get-framesEncoded>(): kotlin/Long // io.github.yuroyami.kiteffmpeg/TranscodeProgress.framesEncoded.<get-framesEncoded>|<get-framesEncoded>(){}[0]
@@ -2730,8 +2742,11 @@ final class io.github.yuroyami.kiteffmpeg/TranscodeProgress { // io.github.yuroy
         final fun <get-outputMicros>(): kotlin/Long // io.github.yuroyami.kiteffmpeg/TranscodeProgress.outputMicros.<get-outputMicros>|<get-outputMicros>(){}[0]
     final val percent // io.github.yuroyami.kiteffmpeg/TranscodeProgress.percent|{}percent[0]
         final fun <get-percent>(): kotlin/Double? // io.github.yuroyami.kiteffmpeg/TranscodeProgress.percent.<get-percent>|<get-percent>(){}[0]
+    final val videoFramePath // io.github.yuroyami.kiteffmpeg/TranscodeProgress.videoFramePath|{}videoFramePath[0]
+        final fun <get-videoFramePath>(): io.github.yuroyami.kiteffmpeg/VideoFramePath // io.github.yuroyami.kiteffmpeg/TranscodeProgress.videoFramePath.<get-videoFramePath>|<get-videoFramePath>(){}[0]
 
     final fun copy(kotlin/Long = ..., kotlin/Long = ..., kotlin/Double? = ...): io.github.yuroyami.kiteffmpeg/TranscodeProgress // io.github.yuroyami.kiteffmpeg/TranscodeProgress.copy|copy(kotlin.Long;kotlin.Long;kotlin.Double?){}[0]
+    final fun copy(kotlin/Long = ..., kotlin/Long = ..., kotlin/Double? = ..., io.github.yuroyami.kiteffmpeg/VideoFramePath = ...): io.github.yuroyami.kiteffmpeg/TranscodeProgress // io.github.yuroyami.kiteffmpeg/TranscodeProgress.copy|copy(kotlin.Long;kotlin.Long;kotlin.Double?;io.github.yuroyami.kiteffmpeg.VideoFramePath){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kiteffmpeg/TranscodeProgress.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // io.github.yuroyami.kiteffmpeg/TranscodeProgress.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.kiteffmpeg/TranscodeProgress.toString|toString(){}[0]

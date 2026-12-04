@@ -2079,13 +2079,18 @@ public final class io/github/yuroyami/kiteffmpeg/TrackSelector$Companion {
 }
 
 public final class io/github/yuroyami/kiteffmpeg/TranscodeProgress {
-	public fun <init> (JJLjava/lang/Double;)V
-	public final fun copy (JJLjava/lang/Double;)Lio/github/yuroyami/kiteffmpeg/TranscodeProgress;
+	public synthetic fun <init> (JJLjava/lang/Double;)V
+	public fun <init> (JJLjava/lang/Double;Lio/github/yuroyami/kiteffmpeg/VideoFramePath;)V
+	public synthetic fun <init> (JJLjava/lang/Double;Lio/github/yuroyami/kiteffmpeg/VideoFramePath;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final synthetic fun copy (JJLjava/lang/Double;)Lio/github/yuroyami/kiteffmpeg/TranscodeProgress;
+	public final fun copy (JJLjava/lang/Double;Lio/github/yuroyami/kiteffmpeg/VideoFramePath;)Lio/github/yuroyami/kiteffmpeg/TranscodeProgress;
 	public static synthetic fun copy$default (Lio/github/yuroyami/kiteffmpeg/TranscodeProgress;JJLjava/lang/Double;ILjava/lang/Object;)Lio/github/yuroyami/kiteffmpeg/TranscodeProgress;
+	public static synthetic fun copy$default (Lio/github/yuroyami/kiteffmpeg/TranscodeProgress;JJLjava/lang/Double;Lio/github/yuroyami/kiteffmpeg/VideoFramePath;ILjava/lang/Object;)Lio/github/yuroyami/kiteffmpeg/TranscodeProgress;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getFramesEncoded ()J
 	public final fun getOutputMicros ()J
 	public final fun getPercent ()Ljava/lang/Double;
+	public final fun getVideoFramePath ()Lio/github/yuroyami/kiteffmpeg/VideoFramePath;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -2180,6 +2185,14 @@ public final class io/github/yuroyami/kiteffmpeg/VideoEncoderSpec {
 	public final fun getWidth ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/kiteffmpeg/VideoFramePath : java/lang/Enum {
+	public static final field Device Lio/github/yuroyami/kiteffmpeg/VideoFramePath;
+	public static final field Memory Lio/github/yuroyami/kiteffmpeg/VideoFramePath;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kiteffmpeg/VideoFramePath;
+	public static fun values ()[Lio/github/yuroyami/kiteffmpeg/VideoFramePath;
 }
 
 public final class io/github/yuroyami/kiteffmpeg/VideoInput {
