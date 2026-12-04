@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Compares each pinned native library with the newest release tag of its upstream repository.
+#
+# The pins come from the build recipes: FFmpeg and dav1d from their DEFAULT_SOURCE_REF, the libass
+# chain from BuildAssChainTask.SOURCES. The script prints a Markdown table with one row per library.
+#
+# Exit code: 0 when every pin is the newest release, 2 when a pin is behind, 1 on an error (a pin
+# that the recipes do not hold, or an upstream that does not answer).
+#
+# Usage: scripts/check-upstream-pins.sh [--root DIR] [--tags-from DIR]
+#   --root DIR       read the recipes under DIR instead of this repository (for tests)
+#   --tags-from DIR  read the tags of each library from DIR/<library> instead of git ls-remote
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tags_from=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --root) root="$2"; shift 2 ;;
+        --tags-from) tags_from="$2"; shift 2 ;;
+        *) echo "unknown argument: $1" >&2; exit 1 ;;
+    esac
+done
+
+src="$root/build-plugins/native-build/src"
+error() { echo "check-upstream-pins: $*" >&2; exit 1; }
+
+# "name<TAB>url<TAB>tag" for each pin.
+pins() {
+    local ffmpeg dav1d
+    ffmpeg=$(sed -n 's/.*const val DEFAULT_SOURCE_REF = "\([^"]*\)".*/\1/p' "$src/BuildFFmpegTask.kt")
+    dav1d=$(sed -n 's/.*const val DEFAULT_SOURCE_REF = "\([^"]*\)".*/\1/p' "$src/BuildDav1dTask.kt")
+    [ -n "$ffmpeg" ] || error "BuildFFmpegTask.kt holds no DEFAULT_SOURCE_REF"
+    [ -n "$dav1d" ] || error "BuildDav1dTask.kt holds no DEFAULT_SOURCE_REF"
+    printf 'FFmpeg\thttps://github.com/FFmpeg/FFmpeg.git\t%s\n' "$ffmpeg"
+    printf 'dav1d\thttps://code.videolan.org/videolan/dav1d.git\t%s\n' "$dav1d"
+    # PinnedSource("name", "url", "tag", "commit") entries, which span several lines.
+    perl -0777 -ne 'while (/PinnedSource\(\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"/g) { print "$1\t$2\t$3\n" }' \
+        "$src/BuildAssChainTask.kt"
+}
+
+# The release tags of a library match this pattern. The first group is its version.
+release_pattern() {
+    case "$1" in
+        FFmpeg) echo '^n([0-9]+(\.[0-9]+)*)$' ;;
+        fribidi) echo '^v([0-9]+\.[0-9]+\.[0-9]+)$' ;;
+        freetype) echo '^VER-([0-9]+-[0-9]+-[0-9]+)$' ;;
+        dav1d | harfbuzz | libass) echo '^([0-9]+\.[0-9]+\.[0-9]+)$' ;;
+        *) error "no release pattern for $1" ;;
+    esac
+}
+
+# The version in a tag, with dots, or nothing when the tag is not a release.
+version_of() {
+    printf '%s\n' "$2" | perl -ne "if (/$(release_pattern "$1")/) { (\$v = \$1) =~ s/-/./g; print \$v }"
+}
+
+upstream_tags() {
+    if [ -n "$tags_from" ]; then
+        local file
+        file="$tags_from/$(echo "$1" | tr '[:upper:]' '[:lower:]')"
+        [ -f "$file" ] || error "no tag file for $1 in $tags_from"
+        cat "$file"
+    else
+        git ls-remote --tags --refs "$2" | sed 's#.*refs/tags/##' || error "$2 did not answer"
+    fi
+}
+
+expected="FFmpeg dav1d fribidi freetype harfbuzz libass"
+all=$(pins)
+for name in $expected; do
+    grep -q "^$name	" <<<"$all" || error "the recipes hold no pin for $name"
+done
+
+behind=0
+echo "| Library | Pin | Latest release | State |"
+echo "| --- | --- | --- | --- |"
+while IFS=$'\t' read -r name url tag; do
+    pinned=$(version_of "$name" "$tag")
+    [ -n "$pinned" ] || error "the $name pin $tag is not a release tag"
+    tags=$(upstream_tags "$name" "$url")
+    latest_tag=""
+    latest=""
+    while IFS= read -r candidate; do
+        v=$(version_of "$name" "$candidate")
+        [ -n "$v" ] || continue
+        if [ -z "$latest" ] || [ "$(printf '%s\n%s\n' "$latest" "$v" | sort -V | tail -1)" = "$v" ]; then
+            latest="$v"
+            latest_tag="$candidate"
+        fi
+    done <<<"$tags"
+    [ -n "$latest" ] || error "$url has no release tag"
+    if [ "$pinned" = "$latest" ] || [ "$(printf '%s\n%s\n' "$pinned" "$latest" | sort -V | tail -1)" = "$pinned" ]; then
+        state="current"
+    else
+        state="behind"
+        behind=1
+    fi
+    echo "| $name | $tag | $latest_tag | $state |"
+done <<<"$(grep -E "^($(echo "$expected" | tr ' ' '|'))	" <<<"$all")"
+
+[ "$behind" = 0 ] || exit 2

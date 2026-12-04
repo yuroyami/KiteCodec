@@ -33,6 +33,46 @@ release.
 | Older `kiteffmpeg` releases | No. Update to the latest release. |
 | The earlier `kitecodec-core` artifact | No. It was renamed to `kiteffmpeg`; move to that. |
 
+## Vendored libraries
+
+The published artifacts embed native libraries that this repository builds from pinned upstream
+tags:
+
+| Library | Pin | Where it is |
+|---|---|---|
+| FFmpeg | `n9.1` (`BuildFFmpegTask.kt`) | every published artifact, the web jars included |
+| dav1d | `1.5.5` (`BuildDav1dTask.kt`) | every published artifact, the web jars included |
+| libass | `0.17.5` (`BuildAssChainTask.kt`) | the `ass-chain-<target>.zip` release assets, which KitePlayer's `kiteplayer-libass` module embeds |
+| FreeType | `VER-2-15-0` (`BuildAssChainTask.kt`) | the same assets |
+| HarfBuzz | `15.2.0` (`BuildAssChainTask.kt`) | the same assets |
+| FriBidi | `v1.0.18` (`BuildAssChainTask.kt`) | the same assets |
+
+Three more libraries come from the toolchain sysroots, not from a pin of this repository: zlib and
+GNU libiconv 1.16 in the Windows builds, and the compiler-rt helpers in the `androidNativeArm64`
+klib. They move with the Kotlin and Android NDK versions. [Licensing](docs/licensing.md) lists
+where each one is.
+
+**A reachable CVE in a vendored library ships before any feature work.** The maintainer reads
+each advisory and decides two things:
+
+- Is the affected code in our build? The recipes enable a small set of FFmpeg components, so many
+  FFmpeg CVEs name code that we do not compile.
+- Can media or a call through the KiteFFmpeg API reach it?
+
+When both answers are yes, the fix ships as a patch rebake:
+
+1. Add the upstream fix as a patch under `native/patches/<library>`, or move the pin to the release
+   that has the fix.
+2. Rebuild every tree that embeds the library, and publish the prebuilt trees as a new release.
+3. Publish a KiteFFmpeg patch release that links the new trees, with an advisory.
+
+Feature work waits until that release is out. When the code is not in the build or cannot be
+reached, the fix goes in with the next regular release, and the advisory says why.
+
+The weekly workflow `upstream-pins.yml` compares each pin in the table above with the newest
+release of its upstream. It opens an issue when a pin is behind, so a fix released upstream does
+not go unnoticed. `scripts/check-upstream-pins.sh` runs the same comparison on your machine.
+
 ## Hardening notes for integrators
 
 - The published artifacts embed a pinned FFmpeg (`n9.1`, with a small encoder and filter set) plus dav1d, so your exposure is exactly what the artifact version names, and you can audit it from that. There is no download step and no checksum for a consumer to verify or bypass.
