@@ -80,6 +80,23 @@ Multi-input graphs take a push callback rather than a `Flow`. Label inputs `[in0
 !!! tip "Single-input filters use a Flow"
     For a one-input chain (scale, hue, format), build with `FilterGraph.buildVideo(...)` and call `process(input: Flow<Frame>): Flow<Frame>` instead. See [Filtering](filtering.md).
 
+## HDR to SDR with `scale`
+
+The `scale` filter converts PQ (HDR10) and HLG video to BT.709 SDR. Tell it the colour of the input and of the output:
+
+```kotlin
+val toSdr = "scale=in_color_matrix=bt2020:out_color_matrix=bt709:" +
+    "in_primaries=bt2020:out_primaries=bt709:" +
+    "in_transfer=smpte2084:out_transfer=bt709:intent=perceptual,format=yuv420p"
+```
+
+- For HLG input, write `in_transfer=arib-std-b67`.
+- The SDR white is 203 nits, as BT.2408 sets it. An input grey of 203 nits comes out white.
+- `intent=perceptual` tone-maps the highlights above SDR white and keeps them apart. Without it, `scale` uses `relative_colorimetric`, which keeps every grey up to 203 nits exact and clips the rest to white.
+- The builds carry no `tonemap` filter, because `scale` does the same work.
+
+`HdrToSdrScaleContractTest` checks greys of 0 to 4000 nits against the BT.2408 and BT.1886 values, within two 8-bit codes.
+
 ## Audio-only: mp3 to aac
 
 ```kotlin
