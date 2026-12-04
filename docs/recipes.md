@@ -80,6 +80,42 @@ Multi-input graphs take a push callback rather than a `Flow`. Label inputs `[in0
 !!! tip "Single-input filters use a Flow"
     For a one-input chain (scale, hue, format), build with `FilterGraph.buildVideo(...)` and call `process(input: Flow<Frame>): Flow<Frame>` instead. See [Filtering](filtering.md).
 
+## Text and subtitles over video
+
+The builds carry no text filter: no `drawtext`, `subtitles` or `ass`, because each one needs a font library. Your app renders the text, and the graph lays the result over the video with `overlay`:
+
+1. Render the text into an RGBA picture with a transparent background. Use any renderer: Skia, Android `Canvas`, Core Text, or libass for ASS subtitles.
+2. Wrap the pixels with `Frame.ofVideo(bytes, width, height, PixelFormat.Rgba, ptsMicros)`. Give the picture the timestamp of the video frame that it belongs on.
+3. Feed the video to input 0 and the text to input 1 of an `overlay` graph.
+
+```kotlin
+val graph = FilterGraph.buildVideoMulti(
+    description = "[in0][in1]overlay=x=40:y=H-h-40,format=yuv420p[out]",
+    inputs = listOf(
+        VideoInput(1920, 1080, PixelFormat.Yuv420p, Rational.Tb_us, Rational.Fps30),
+        VideoInput(textWidth, textHeight, PixelFormat.Rgba, Rational.Tb_us, Rational.Fps30),
+    ),
+)
+
+graph.feedInput(0, videoFrame) { composited -> /* encode composited */ }
+graph.feedInput(1, textFrame) { composited -> /* encode composited */ }
+```
+
+- `overlay` blends by the alpha channel. A transparent pixel keeps the video, and a half-transparent glyph edge mixes with it.
+- `overlay` holds the last text picture until the next one arrives. To remove the text, send a fully transparent picture.
+- For libass, draw each `ASS_Image` of a frame into one RGBA picture first. libass gives a colour and an 8-bit coverage mask per image.
+
+`RotateAndTextOverlayContractTest` runs this graph and checks the opaque, the half-transparent and the transparent pixels.
+
+## Rotate by any angle
+
+`transpose` turns a picture by a quarter turn. `rotate` turns it by any angle, in radians, clockwise:
+
+```kotlin
+val quarterTurn = "rotate=PI/2:ow=ih:oh=iw"   // swap the output width and height
+val tilt = "rotate=PI/36:fillcolor=black"      // 5 degrees, the uncovered corners filled black
+```
+
 ## HDR to SDR with `scale`
 
 The `scale` filter converts PQ (HDR10) and HLG video to BT.709 SDR. Tell it the colour of the input and of the output:
