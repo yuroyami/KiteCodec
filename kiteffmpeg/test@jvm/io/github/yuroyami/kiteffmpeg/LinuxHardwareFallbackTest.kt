@@ -14,31 +14,42 @@ import kotlin.test.assertTrue
  * libva and no NVIDIA driver, a decoder opened with either fails typed, and a hardware decode
  * falls back to software. CI sets KITEFFMPEG_EXPECT_NO_GPU=1 on its Linux runners, which have no
  * GPU, so there both refusals are required. Elsewhere a machine with a device may open one.
+ * The decoder refusal check runs on every JVM. The two transcode checks run on Linux only.
  */
 class LinuxHardwareFallbackTest {
 
     private val noGpu = System.getenv("KITEFFMPEG_EXPECT_NO_GPU") == "1"
-    private val linux = "linux" in System.getProperty("os.name").orEmpty().lowercase()
+    private val os = System.getProperty("os.name").orEmpty().lowercase()
+    private val linux = "linux" in os
+    private val windows = "windows" in os
 
     private companion object {
         /** The contract clip is 16 x 16, and an encoder refuses a frame of another size. */
         const val SCALE = "scale=160:120"
     }
 
+    /**
+     * Runs on every JVM, because every build answers a request for CUDA or VA-API:
+     * - The Linux builds carry both device types. CI's Linux runners have no GPU, so both refuse there.
+     * - The Windows build carries the CUDA device for NVENC and no VA-API. Without `nvcuda.dll`, the
+     *   CUDA device does not create.
+     * - The macOS builds carry neither, so both refuse with ENOSYS.
+     *
+     * Every refusal is Unsupported, whether the build or the machine lacks the device.
+     */
     @Test
-    fun cudaAndVaapiFailTypedWhereTheyCannotOpen() {
-        val built = "--enable-vaapi" in FFmpeg.buildConfiguration
+    fun cudaAndVaapiAreRefusedAsUnsupportedWhereTheyCannotOpen() {
         val path = materializeContractMedia(ContractMedia.bytes, ContractMedia.sha256)
         MediaSource.open(path).use { source ->
             val stream = source.primaryVideo ?: error("the contract clip has no video stream")
             listOf(HardwareAccel.Cuda, HardwareAccel.Vaapi).forEach { accel ->
-                val outcome = runCatching { source.openDecoder(stream, hardware = accel).close() }
-                val error = outcome.exceptionOrNull()
+                val error = runCatching { source.openDecoder(stream, hardware = accel).close() }.exceptionOrNull()
                 println("${accel.name}: ${error?.let { "refused with ${(it as? FFmpegException)?.error}" } ?: "opened"}")
-                when {
-                    !built -> assertIs<FFmpegError.Unsupported>((error as? FFmpegException)?.error, "${accel.name} on a build without it")
-                    noGpu -> assertIs<FFmpegException>(error, "${accel.name} opened on a machine without a GPU")
-                    error != null -> assertIs<FFmpegException>(error, "${accel.name} failed untyped")
+                val buildCarriesIt = linux || windows && accel == HardwareAccel.Cuda
+                if (noGpu || !buildCarriesIt) assertIs<FFmpegException>(error, "${accel.name} opened where it cannot")
+                if (error != null) {
+                    val refusal = assertIs<FFmpegException>(error, "${accel.name} failed untyped").error
+                    assertIs<FFmpegError.Unsupported>(refusal, "${accel.name} was refused as $refusal")
                 }
             }
         }
