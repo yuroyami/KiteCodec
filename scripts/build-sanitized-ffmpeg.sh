@@ -56,6 +56,8 @@ done
 
 # The profile flags of the recipe, one per line, without its toolchain and its libraries outside
 # FFmpeg: dav1d, libopus, LAME and libvpx. The fuzzers decode, so they need none of them.
+# The hardware decoders and encoders go too (#217): configure needs the NVIDIA and libva headers
+# for them, and the fuzzers run on a machine without a GPU, where they cannot open.
 python3 -I - "$RECIPE" > "$WORK/profile.txt" <<'EOF'
 import shlex, sys
 tokens = shlex.split(open(sys.argv[1]).read())[1:]
@@ -64,10 +66,19 @@ toolchain = {"--cc", "--cxx", "--ar", "--nm", "--ranlib", "--host-cc", "--prefix
 dropped = {"--enable-cross-compile", "--enable-libdav1d", "--enable-decoder=libdav1d",
            "--enable-libopus", "--enable-encoder=libopus", "--disable-decoder=libopus",
            "--enable-libmp3lame", "--enable-encoder=libmp3lame",
-           "--enable-libvpx", "--enable-encoder=libvpx_vp9", "--disable-decoder=libvpx_vp8,libvpx_vp9"}
+           "--enable-libvpx", "--enable-encoder=libvpx_vp9", "--disable-decoder=libvpx_vp8,libvpx_vp9",
+           "--enable-ffnvcodec", "--enable-cuda", "--enable-nvdec", "--enable-nvenc", "--enable-vaapi"}
+hardware = ("_nvdec", "_nvenc", "_cuvid", "_vaapi")
+listed = {"--enable-hwaccel", "--enable-decoder", "--enable-encoder"}
 for token in tokens:
-    if token in dropped or token.split("=", 1)[0] in toolchain:
+    flag, _, value = token.partition("=")
+    if token in dropped or flag in toolchain:
         continue
+    if flag in listed and value:
+        names = [name for name in value.split(",") if not name.endswith(hardware)]
+        if not names:
+            continue
+        token = flag + "=" + ",".join(names)
     print(token)
 EOF
 profile=()
