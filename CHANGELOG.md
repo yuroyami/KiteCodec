@@ -395,6 +395,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A decoder opened with a `HardwareAccel` whose device the build carries and the machine cannot
+  create now fails with `FFmpegError.Unsupported`, as the `HardwareAccel` documentation says
+  (#217). Before, the class came from the device's own error code, so a machine without a GPU
+  gave a different class per device type. CUDA without `libcuda.so.1` or `nvcuda.dll` answered -1, which read as
+  `PermissionDenied`. VA-API without libva answered `AVERROR_EXTERNAL`, which read as `External`.
+  Direct3D 11 on a CI runner without a GPU answered `AVERROR_UNKNOWN`, which read as `AvError`.
+  `FFmpegError.code` still keeps the device's own error. A failed allocation stays `OutOfMemory`.
+  The error map for other calls is unchanged, so -1 from a file is still `PermissionDenied`.
+
 - The Windows JNI library `kitecodec_jni.dll` now exports `JNI_OnLoad` only, as the Linux, macOS
   and Android libraries do (#301). Before, it also exported every `KC_API` function of the C layer
   and 63 libopus functions, because both marked their functions `dllexport` on Windows. Nothing

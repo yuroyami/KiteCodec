@@ -34,6 +34,25 @@ class ErrorsTest {
         assertIs<FFmpegError.ProtocolNotFound>(FFmpegError.fromCode(FFmpegError.AVERROR_PROTOCOL_NOT_FOUND, "pro"))
     }
 
+    /**
+     * A device that the build carries and the machine cannot create is refused as Unsupported,
+     * whatever code its device type answers. The codes are those of a Windows runner without a GPU.
+     */
+    @Test
+    fun aDeviceThatDoesNotCreateIsRefusedAsUnsupportedWithItsCodeKept() {
+        val avErrorUnknown = -1313558101 // FFERRTAG('U','N','K','N'), the d3d11va answer
+        val codes = listOf(-1, avErrorUnknown, FFmpegError.AVERROR_EXTERNAL, -5, -22, -platformErrno.ENOSYS)
+        codes.forEach { code ->
+            val refusal = deviceAttachRefusal(code, "device attach ($code)")
+            assertIs<FFmpegError.Unsupported>(refusal, "code $code gave $refusal")
+            assertEquals(code, refusal.code)
+            assertEquals("device attach ($code)", refusal.message)
+        }
+        assertIs<FFmpegError.OutOfMemory>(deviceAttachRefusal(-12, "oom"))
+        // The global map is unchanged: EPERM outside a device attach is still a permission error.
+        assertIs<FFmpegError.PermissionDenied>(FFmpegError.fromCode(-1, "eperm"))
+    }
+
     /** The numbers that differ by C library are read from this platform's own (#245). */
     @Test
     fun platformErrnoCodesClassify() {

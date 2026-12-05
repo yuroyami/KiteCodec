@@ -671,12 +671,16 @@ public actual class StreamDecoder internal constructor(
 /** Attaches [hardware] to an allocated, not yet opened context, or throws its typed refusal. */
 internal fun attachHardware(codecCtx: CPointer<kc_codec_ctx>, hardware: HardwareAccel) {
     when (hardware) {
-        HardwareAccel.VideoToolbox -> check0(ffkmp_codecctx_use_videotoolbox(codecCtx), "videotoolbox device attach")
-        HardwareAccel.D3d11va -> check0(ffkmp_codecctx_use_d3d11va(codecCtx), "d3d11va device attach")
+        HardwareAccel.VideoToolbox -> checkAttach(ffkmp_codecctx_use_videotoolbox(codecCtx), "videotoolbox device attach")
+        HardwareAccel.D3d11va -> checkAttach(ffkmp_codecctx_use_d3d11va(codecCtx), "d3d11va device attach")
         HardwareAccel.Cuda, HardwareAccel.Vaapi ->
-            check0(ffkmp_codecctx_use_hw_device(codecCtx, hardware.name), "${hardware.name} device attach")
+            checkAttach(ffkmp_codecctx_use_hw_device(codecCtx, hardware.name), "${hardware.name} device attach")
         else -> throw unattachableHardware(hardware)
     }
+}
+
+private fun checkAttach(rc: Int, label: String) {
+    if (rc < 0) throw FFmpegException(deviceAttachRefusal(rc, "$label: ${avError(rc).message}"))
 }
 
 /**

@@ -401,12 +401,16 @@ private val FREE_PACKET: (Long) -> Unit = { Internals.packetFree(it) }
 /** Attaches [hardware] to an allocated, not yet opened context, or throws its typed refusal. */
 internal fun attachHardware(context: Long, hardware: HardwareAccel) {
     when (hardware) {
-        HardwareAccel.VideoToolbox -> check0(Internals.codecCtxUseVideoToolbox(context), "videotoolbox device attach")
-        HardwareAccel.D3d11va -> check0(Internals.codecCtxUseD3d11va(context), "d3d11va device attach")
+        HardwareAccel.VideoToolbox -> checkAttach(Internals.codecCtxUseVideoToolbox(context), "videotoolbox device attach")
+        HardwareAccel.D3d11va -> checkAttach(Internals.codecCtxUseD3d11va(context), "d3d11va device attach")
         HardwareAccel.Cuda, HardwareAccel.Vaapi ->
-            check0(Internals.codecCtxUseHwDevice(context, hardware.name), "${hardware.name} device attach")
+            checkAttach(Internals.codecCtxUseHwDevice(context, hardware.name), "${hardware.name} device attach")
         else -> throw unattachableHardware(hardware)
     }
+}
+
+private fun checkAttach(code: Int, label: String) {
+    if (code < 0) throw FFmpegException(deviceAttachRefusal(code, "$label: ${avError(code).message}"))
 }
 
 /**

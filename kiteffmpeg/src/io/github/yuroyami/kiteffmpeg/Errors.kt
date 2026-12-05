@@ -81,6 +81,9 @@ public sealed class FFmpegError(public val code: Int, public val message: String
     /**
      * Feature not implemented in FFmpeg (`AVERROR_PATCHWELCOME`), or not in this build
      * (`AVERROR(ENOSYS)`), which is how a hardware decoder this build does not carry is refused.
+     * A [HardwareAccel] device that the build carries and this machine cannot create is refused
+     * with this class too. [code] then keeps the device's own error, such as -1 for CUDA without
+     * its driver library.
      */
     public class Unsupported(code: Int, message: String) : FFmpegError(code, message)
 

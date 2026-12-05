@@ -188,7 +188,8 @@ decoder opens with `HardwareAccel.Cuda`. For VA-API, the Linux builds carry a sm
 `native/vaapi-shim`, in place of libva. It opens `libva.so.2` and `libva-drm.so.2` on first use
 and answers `VA_STATUS_ERROR_UNIMPLEMENTED` when they are missing. So the JNI library and the
 klibs load on a machine without a GPU driver, and a decoder opened with either device there fails
-typed at open. `VideoDecoding.Hardware` tries NVDEC first, VA-API second and software last. The
+at open with `FFmpegError.Unsupported`. Its `code` keeps the error of the device, which differs per
+device type. `VideoDecoding.Hardware` tries NVDEC first, VA-API second and software last. The
 Linux builds have no Vulkan video decoding.
 
 FFmpeg uses a MediaCodec decoder only when you ask for it by name, for example

@@ -22,7 +22,9 @@ import kotlin.jvm.JvmInline
  *
  * Capability honesty: requesting an acceleration the running FFmpeg or KiteFFmpeg cannot attach
  * fails TYPED at open as [FFmpegError.Unsupported] (FFmpeg's ENOSYS on a build without the
- * framework, whose number each platform's C library sets differently), never silently. A build
+ * framework, whose number each platform's C library sets differently), never silently. A device
+ * that the build carries and the machine cannot create, for example without its driver, is
+ * refused with the same class, and [FFmpegError.code] keeps the device's own error. A build
  * that carries it can still refuse a particular stream at decode time; that refusal arrives as
  * software frames, visible per frame through [FrameInfo.isHardware], which is what a player's
  * fallback logic reads.
@@ -45,10 +47,12 @@ public value class HardwareAccel(public val name: String) {
 
         /**
          * NVIDIA's video decoder (NVDEC) through CUDA on Linux, attached as a device context behind
-         * the ordinary decoders. Only the Linux builds carry it: the `linuxX64` and `linuxArm64`
+         * the ordinary decoders. Only the Linux builds decode with it: the `linuxX64` and `linuxArm64`
          * targets and the JVM on Linux. They load `libcuda.so.1` and `libnvcuvid.so.1` when a decoder
          * opens with it, so a machine without the NVIDIA driver fails typed at open. Its frames stay
          * in GPU memory ([FrameInfo.isHardware]) until [Frame.downloadFromHardware] copies them.
+         * The Windows build carries the CUDA device for NVENC, but no NVDEC decoder. There a machine
+         * without `nvcuda.dll` fails typed at open, and a machine with it decodes in software.
          */
         public val Cuda: HardwareAccel = HardwareAccel("cuda")
 
@@ -72,3 +76,16 @@ internal fun unattachableHardware(hardware: HardwareAccel): FFmpegException = FF
             "${HardwareAccel.Cuda.name} and ${HardwareAccel.Vaapi.name}.",
     ),
 )
+
+/**
+ * The typed refusal of a failed device attach, from the [code] that the attach answered. A device
+ * that the build carries and the machine cannot create, such as CUDA without `nvcuda.dll`, fails
+ * with a code of its own per device type: -1, `AVERROR_UNKNOWN`, `AVERROR_EXTERNAL` or an errno.
+ * Each of them is [FFmpegError.Unsupported] here, with the code kept. A failed allocation stays
+ * [FFmpegError.OutOfMemory].
+ */
+internal fun deviceAttachRefusal(code: Int, message: String): FFmpegError =
+    when (val error = FFmpegError.fromCode(code, message)) {
+        is FFmpegError.Unsupported, is FFmpegError.OutOfMemory -> error
+        else -> FFmpegError.Unsupported(code, message)
+    }
