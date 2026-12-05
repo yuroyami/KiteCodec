@@ -494,10 +494,13 @@ jobs:
       # The JVM tests load the linux-x64 JNI library that the desktop jar ships, cross-linked from
       # this same tree, and run the JNI boundary harness and the contract suite on it. Before this
       # no job ever opened the Linux or Windows library in a JVM (#203).
+      # DesktopNativesConsumerTest must run here: a child JVM loads the library from the linux-x64
+      # jar on the classpath, once with every desktop jar and once with that jar alone (#290).
       - name: JVM tests on the Linux JNI library
         env:
           LANG: C.UTF-8
           LC_ALL: C.UTF-8
+          KITEFFMPEG_EXPECT_DESKTOP_BUNDLE: "1"
         run: ./kotlin test -m kiteffmpeg -p jvm
       # This runner has no GPU. The Linux JNI library must load with no libva and no NVIDIA driver,
       # name neither as a dependency, and fall back to software when NVDEC and VAAPI refuse (#217).
@@ -528,10 +531,20 @@ jobs:
           dll='build/tasks/_kiteffmpeg-natives-windows-x64_jni@desktop-jni/resources/kiteffmpeg-native/windows-x64/kitecodec_jni.dll'
           test -f "${dll}"
           scripts/check-runtime-loaded-libraries.sh "${dll}"
+          # The jar that a release publishes as kiteffmpeg-natives-windows-x64. The Windows job loads
+          # the library from it with no override (#290).
+          ./kotlin task ':kiteffmpeg-natives-windows-x64:jarJvm'
+          test -f 'build/tasks/_kiteffmpeg-natives-windows-x64_jarJvm/kiteffmpeg-natives-windows-x64-jvm.jar'
       - uses: actions/upload-artifact@v7
         with:
           name: windows-x64-jni
           path: build/tasks/_kiteffmpeg-natives-windows-x64_jni@desktop-jni/resources/kiteffmpeg-native/windows-x64/
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64-natives-jar
+          path: build/tasks/_kiteffmpeg-natives-windows-x64_jarJvm/kiteffmpeg-natives-windows-x64-jvm.jar
           if-no-files-found: error
           retention-days: 3
       # Kotlin/Native does not run on a Linux arm64 host, so the linux-arm64 JNI library is
@@ -550,12 +563,28 @@ jobs:
           rm -f "${asset}"
           ./kotlin task ':kiteffmpeg-natives-linux-arm64:jni@desktop-jni'
           test -f 'build/tasks/_kiteffmpeg-natives-linux-arm64_jni@desktop-jni/resources/kiteffmpeg-native/linux-arm64/libkitecodec_jni.so'
+          ./kotlin task ':kiteffmpeg-natives-linux-arm64:jarJvm'
+          test -f 'build/tasks/_kiteffmpeg-natives-linux-arm64_jarJvm/kiteffmpeg-natives-linux-arm64-jvm.jar'
       - uses: actions/upload-artifact@v7
         with:
           name: linux-arm64-jni
           path: build/tasks/_kiteffmpeg-natives-linux-arm64_jni@desktop-jni/resources/kiteffmpeg-native/linux-arm64/
           if-no-files-found: error
           retention-days: 3
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-arm64-natives-jar
+          path: build/tasks/_kiteffmpeg-natives-linux-arm64_jarJvm/kiteffmpeg-natives-linux-arm64-jvm.jar
+          if-no-files-found: error
+          retention-days: 3
+      # The check that a release runs before it publishes, on the three libraries this job links:
+      # each natives module carries its one library, a complete manifest and the licence texts (#290).
+      # The macOS libraries link on a Mac only, so their two modules are not checked here.
+      - name: Check the Linux and Windows natives modules
+        run: >-
+          ./kotlin task ':kiteffmpeg-natives-linux-x64:checkJni@desktop-jni'
+          ':kiteffmpeg-natives-linux-arm64:checkJni@desktop-jni'
+          ':kiteffmpeg-natives-windows-x64:checkJni@desktop-jni'
       - name: Link sample
         run: ./kotlin build -m kiteffmpeg-sample-linux -p linuxX64
       - name: End-to-end transcode
@@ -598,19 +627,27 @@ jobs:
         with:
           name: linux-arm64-jni
           path: linux-arm64-jni
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-arm64-natives-jar
+          path: linux-arm64-natives-jar
       - name: Check that the library is an arm64 library
         run: |
           uname -m
           file linux-arm64-jni/libkitecodec_jni.so | tee /dev/stderr | grep -q 'ARM aarch64'
       # This runner has no GPU either, so NVDEC and VAAPI must refuse typed here too (#217).
+      # DesktopNativesConsumerTest starts its consumers without kiteffmpeg.jni.path. They load the
+      # library from the linux-arm64 natives jar that the Linux x64 job built (#290).
       - name: JVM tests on the Linux arm64 JNI library
         env:
           LANG: C.UTF-8
           LC_ALL: C.UTF-8
           KITEFFMPEG_EXPECT_NO_GPU: "1"
+          KITEFFMPEG_EXPECT_DESKTOP_BUNDLE: "1"
         run: |
           scripts/check-runtime-loaded-libraries.sh linux-arm64-jni/libkitecodec_jni.so
           export JAVA_TOOL_OPTIONS="-Dkiteffmpeg.jni.path=${PWD}/linux-arm64-jni/libkitecodec_jni.so"
+          export KITEFFMPEG_NATIVES_JAR="${PWD}/linux-arm64-natives-jar/kiteffmpeg-natives-linux-arm64-jvm.jar"
           ./kotlin test -m kiteffmpeg -p jvm
       - name: Upload build reports
         if: failure()
@@ -989,14 +1026,23 @@ jobs:
       # The windows-x64 JNI library, which the Linux job linked from the same tree, loaded in a JVM
       # with the JNI boundary harness and the contract suite (#203). A Windows host does not link
       # the desktop libraries itself, so the tests take it through kiteffmpeg.jni.path.
+      # DesktopNativesConsumerTest starts its consumers without that property. They load the library
+      # from the windows-x64 natives jar that the Linux job built, the jar a release publishes (#290).
       - uses: actions/download-artifact@v8
         with:
           name: windows-x64-jni
           path: windows-x64-jni
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-x64-natives-jar
+          path: windows-x64-natives-jar
       - name: JVM tests on the Windows JNI library
         shell: cmd
+        env:
+          KITEFFMPEG_EXPECT_DESKTOP_BUNDLE: "1"
         run: |
           set "JAVA_TOOL_OPTIONS=-Dkiteffmpeg.jni.path=%CD%\windows-x64-jni\kitecodec_jni.dll"
+          set "KITEFFMPEG_NATIVES_JAR=%CD%\windows-x64-natives-jar\kiteffmpeg-natives-windows-x64-jvm.jar"
           kotlin.bat test -m kiteffmpeg -p jvm
       - name: Link sample
         shell: cmd
