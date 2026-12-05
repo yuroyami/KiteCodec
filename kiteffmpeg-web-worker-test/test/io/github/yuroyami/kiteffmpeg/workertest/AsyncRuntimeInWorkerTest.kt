@@ -41,7 +41,8 @@ class AsyncRuntimeInWorkerTest {
         assertTrue(beats >= 20, "$name: another coroutine ran $beats times in 1 s of the wait")
         val unwind = facts.getValue("unwindMillis").toInt()
         assertTrue(unwind < 1000, "$name: the cancelled wait took $unwind ms to unwind")
-        assertEquals("Interrupted", facts["readAfterCancel"], "$name: a read after the cancel")
+        // A live HLS input recovers from a cancel (#299), so reads fail this way until a seek.
+        assertEquals("ReadCancelled", facts["readAfterCancel"], "$name: a read after the cancel")
         assertEquals("true", facts["eachLiveClosedOnce"], "$name: closes of each nested source")
     }
 
