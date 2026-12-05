@@ -101,8 +101,9 @@ if [ -n "${KC_FFMPEG_PREFIX:-}" ]; then
     FF_LIBS="-lavformat -lavcodec -lavfilter -lavutil -lswscale -lswresample"
     # A prefix is a static tree, such as the prebuilt ones this repository ships, so the archives
     # bring no dependencies of their own: dav1d, libopus, LAME and libvpx when the tree carries
-    # them, and the system libraries FFmpeg's objects call (#205).
-    for bundled in dav1d opus mp3lame vpx; do
+    # them, and the system libraries FFmpeg's objects call (#205). A Linux tree also carries the
+    # libva loader, which defines the libva entry points of FFmpeg's VAAPI code (#217).
+    for bundled in dav1d opus mp3lame vpx kiteffmpeg_va; do
         if [ -f "$KC_FFMPEG_PREFIX/lib/lib$bundled.a" ]; then FF_LIBS="$FF_LIBS -l$bundled"; fi
     done
     FF_LIBS="$FF_LIBS -lz -lm -lpthread -ldl -latomic"
