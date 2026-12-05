@@ -201,6 +201,13 @@ private fun lockFully(channel: FileChannel): FileLock {
  * target needs. A library does not: Kotlin/Native 2.4.21 builds a klib without the sysroot (#235).
  * The warmup runs under [konanSetup], as konan unpacks into one shared folder.
  */
+/**
+ * The Kotlin/Native target the warmup of [ensureKonanSysroot] compiles for. Kotlin/Native 2.5.0 has no
+ * macos_x64 target, and the Intel Mac builds need only the LLVM package, so macos_arm64 stands in for it.
+ */
+internal fun konanWarmupTarget(konanTarget: String): String =
+    if (konanTarget == "macos_x64") "macos_arm64" else konanTarget
+
 fun ensureKonanSysroot(konanTarget: String, kotlinVersion: String) {
     val sysroot = CompileKiteFFmpegCTask.specFor(konanTarget).konanSysroot
     fun present(): Boolean {
@@ -219,7 +226,7 @@ fun ensureKonanSysroot(konanTarget: String, kotlinVersion: String) {
         try {
             val source = work.resolve("warmup.kt").apply { writeText("fun main() {}\n") }
             val arguments = listOf(
-                "-target", konanTarget, "-produce", "program",
+                "-target", konanWarmupTarget(konanTarget), "-produce", "program",
                 "-o", work.resolve("warmup").absolutePath, source.absolutePath,
             )
             ExecOperations().exec {
