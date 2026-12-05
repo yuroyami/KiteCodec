@@ -32,7 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The libass chain (libass, FreeType, HarfBuzz and FriBidi) now builds for `iosX64`, `tvosArm64`,
   `tvosSimulatorArm64` and the Intel Mac (#285). `./kotlin do buildAssChainFor<Target>` builds each
   one on an arm64 Mac, and the "Release libass chain" workflow builds all four. The chain release
-  that carries them, `ass-chain-r3`, is not cut yet.
+  `ass-chain-r3` carries a zip and a `.sha256` for each of them.
 
 - The Linux and Windows builds encode H.264, HEVC and AV1 in hardware (#218). Linux has NVENC
   (`h264_nvenc`, `hevc_nvenc`, `av1_nvenc`) and VA-API (`h264_vaapi`, `hevc_vaapi`,
