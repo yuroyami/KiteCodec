@@ -111,16 +111,20 @@ not list is not in the build.
 ### Encoders
 
 These lists come from the encoders that each shipped `libavcodec.a` registers. The "Run on" column
-says where an encoder has encoded media: a CI job of `ci.yml`, or a named device. "Built, not run"
-means that the encoder is in the build and has not encoded anything yet.
+says where an encoder has encoded media: a CI job of `ci.yml`, or a named device with the commit
+of the run. "Built, not run" means that the encoder is in the build and has not encoded anything yet.
+A CI job in the column ran at commit `a47c3504`, in CI run 47532324275, on these runner images:
+`macos-arm64` and `vendored-lgpl` on `macos-26-arm64`, `linux-x64` on `ubuntu-26.04`, `linux-arm64`
+on `ubuntu-26.04-arm` and `windows-x64` on `windows-2025-vs2026`. The `linux-arm64` job runs the
+JVM tests only.
 
 | | macOS | iPhone and Apple TV | iOS and tvOS simulators | Linux and Windows | Android | Run on |
 | --- | --- | --- | --- | --- | --- | --- |
-| Video, software | `mpeg4`, `h263`, `mjpeg`, `png` | same | same | same | same | `mpeg4` and `mjpeg`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. `h263`, `png`, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
-| Video, software libraries | `libvpx-vp9` | none | none | `libvpx-vp9` | none | `libvpx-vp9`: an M2 Mac on the JVM and on macOS arm64 (2026-12-04). macOS x64, Linux and Windows: built, not run. |
-| Video, hardware | `h264_videotoolbox`, `hevc_videotoolbox` | `h264_videotoolbox`, `hevc_videotoolbox` | none | Linux: `h264_nvenc`, `hevc_nvenc`, `av1_nvenc`, `h264_vaapi`, `hevc_vaapi`, `av1_vaapi`. Windows: the three NVENC encoders, `h264_amf`, `hevc_amf`, `av1_amf`, `h264_mf`, `hevc_mf`, `av1_mf` | `h264_mediacodec`, `hevc_mediacodec`, `vp8_mediacodec`, `vp9_mediacodec`, `av1_mediacodec` | `h264_videotoolbox` on macOS: the `macos-arm64` and `vendored-lgpl` jobs. `hevc_videotoolbox`, the iPhone and Apple TV encoders, the Linux and Windows encoders and the MediaCodec encoders: built, not run. |
-| Audio | `aac`, `libopus`, `opus`, `libmp3lame`, `flac`, `alac`, `ac3`, `eac3`, `pcm_s16le`, `pcm_s24le`, `pcm_f32le` | same | same | same | same | `aac`, `flac` and `pcm_s16le`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. `libopus` and `libmp3lame`: an M2 Mac on the JVM and on macOS arm64 (2026-12-04). The other encoders, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
-| Subtitles | `mov_text`, `srt`, `subrip`, `ass`, `webvtt` | same | same | same | same | `mov_text`: the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. The other encoders, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
+| Video, software | `mpeg4`, `h263`, `mjpeg`, `png` | same | same | same | same | `mpeg4` and `mjpeg`: CI at `a47c3504`, the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. `h263`, `png`, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
+| Video, software libraries | `libvpx-vp9` | none | none | `libvpx-vp9` | none | `libvpx-vp9`: CI at `a47c3504`, the `macos-arm64`, `vendored-lgpl`, `linux-x64`, `linux-arm64` and `windows-x64` jobs. macOS x64: built, not run. |
+| Video, hardware | `h264_videotoolbox`, `hevc_videotoolbox` | `h264_videotoolbox`, `hevc_videotoolbox` | none | Linux: `h264_nvenc`, `hevc_nvenc`, `av1_nvenc`, `h264_vaapi`, `hevc_vaapi`, `av1_vaapi`. Windows: the three NVENC encoders, `h264_amf`, `hevc_amf`, `av1_amf`, `h264_mf`, `hevc_mf`, `av1_mf` | `h264_mediacodec`, `hevc_mediacodec`, `vp8_mediacodec`, `vp9_mediacodec`, `av1_mediacodec` | `h264_videotoolbox` on macOS: CI at `a47c3504`, the `macos-arm64` and `vendored-lgpl` jobs. `hevc_videotoolbox`, the iPhone and Apple TV encoders, the Linux and Windows encoders and the MediaCodec encoders: built, not run. |
+| Audio | `aac`, `libopus`, `opus`, `libmp3lame`, `flac`, `alac`, `ac3`, `eac3`, `pcm_s16le`, `pcm_s24le`, `pcm_f32le` | same | same | same | same | `aac`, `flac` and `pcm_s16le`: CI at `a47c3504`, the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. `libopus` and `libmp3lame`: CI at `a47c3504`, the `macos-arm64`, `vendored-lgpl`, `linux-x64`, `linux-arm64` and `windows-x64` jobs. The other encoders, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
+| Subtitles | `mov_text`, `srt`, `subrip`, `ass`, `webvtt` | same | same | same | same | `mov_text`: CI at `a47c3504`, the `macos-arm64`, `vendored-lgpl`, `linux-x64` and `windows-x64` jobs. The other encoders, and every encoder on iPhone, Apple TV, the simulators and Android: built, not run. |
 
 Two encoder libraries are linked into every build: libopus (`libopus`) and LAME (`libmp3lame`).
 The desktop builds (macOS, Linux and Windows) link one video encoder library: libvpx for VP9
@@ -162,14 +166,15 @@ hardware encoder always has one.
 
 The "Run on" column says where a hardware decoder has decoded media: a CI job of `ci.yml`, or a
 named device with the commit of the run. "Built, not run" means that the decoder is in the build
-and has not decoded anything yet.
+and has not decoded anything yet. The CI jobs and their runner images are those of the
+[encoder table](#encoders).
 
 | Platform | Hardware decoders | Run on |
 | --- | --- | --- |
-| macOS, iOS, tvOS | VideoToolbox for H.264, HEVC and AV1. On macOS 11 and later, also VP9. | H.264 on macOS: the `macos-arm64` and `vendored-lgpl` jobs, and an M2 Mac at commit `8a68a55c` (2026-12-03). AV1 on the M2 Mac fell back to `libdav1d` at commit `a7618b79` (2026-12-04), because the M2 has no AV1 decoder. HEVC, VP9, AV1 in hardware, iOS and tvOS: built, not run. |
-| Windows | Direct3D 11 for H.264, HEVC, VP9, AV1, MPEG-2, VC-1 and WMV3. | Built, not run. |
+| macOS, iOS, tvOS | VideoToolbox for H.264, HEVC and AV1. On macOS 11 and later, also VP9. | H.264 on macOS: CI at `a47c3504`, the `macos-arm64` and `vendored-lgpl` jobs, and an M2 Mac at commit `8a68a55c` (2026-12-03). AV1 on the M2 Mac fell back to `libdav1d` at commit `a7618b79` (2026-12-04), because the M2 has no AV1 decoder. HEVC, VP9, AV1 in hardware, iOS and tvOS: built, not run. |
+| Windows | Direct3D 11 for H.264, HEVC, VP9, AV1, MPEG-2, VC-1 and WMV3. | Built, not run. The `windows-x64` job at `a47c3504` has no GPU, and checks that the request refuses typed and that a hardware transcode of AV1 decodes in software. |
 | Android | MediaCodec for H.264, HEVC, AV1, VP8, VP9, MPEG-2, MPEG-4, AAC, MP3, AMR-NB and AMR-WB. A transcode decodes a source of more than 8 bits on the CPU. The decoder option `p010_output` asks a decoder that lists P010 for 10-bit pictures, from Android 13. | Built, not run. |
-| Linux | NVDEC through CUDA (`HardwareAccel.Cuda`) and VA-API (`HardwareAccel.Vaapi`) for H.264, HEVC, VP9 and AV1, among others. V4L2 M2M decoders for H.263, H.264, HEVC, MPEG-1, MPEG-2, MPEG-4, VC-1, VP8 and VP9, which you ask for by name, for example `DecoderId("h264_v4l2m2m")`. They need a board whose kernel has a V4L2 memory-to-memory decoder. | NVDEC and VA-API: built, not run. A CI runner without a GPU checks that both refuse typed and that the decode falls back to software. V4L2 M2M: built, not run. |
+| Linux | NVDEC through CUDA (`HardwareAccel.Cuda`) and VA-API (`HardwareAccel.Vaapi`) for H.264, HEVC, VP9 and AV1, among others. V4L2 M2M decoders for H.263, H.264, HEVC, MPEG-1, MPEG-2, MPEG-4, VC-1, VP8 and VP9, which you ask for by name, for example `DecoderId("h264_v4l2m2m")`. They need a board whose kernel has a V4L2 memory-to-memory decoder. | NVDEC and VA-API: built, not run. The `linux-x64` and `linux-arm64` jobs at `a47c3504` have no GPU, and check that both refuse typed and that a hardware transcode decodes in software. V4L2 M2M: built, not run. |
 
 AV1 reaches VideoToolbox or Direct3D 11 through a route of its own. Looked up by codec, AV1 answers
 `libdav1d`, which has no hardware path. So a decoder opened with a `HardwareAccel` and no decoder
@@ -204,7 +209,7 @@ and encodes them, as [Transcoding](transcoding.md#keep-the-pictures-on-the-devic
 
 | Platform | Device path | Run on |
 | --- | --- | --- |
-| macOS | H.264 and HEVC, with no filter or with `scale_vt` | An M2 Mac on the JVM and on macOS arm64 (2026-12-04). macOS x64: built, not run. |
+| macOS | H.264 and HEVC, with no filter or with `scale_vt` | An M2 Mac on the JVM and on macOS arm64, at commit `ea7b7103` (2026-12-04). macOS x64: built, not run. |
 | iOS, tvOS | H.264 and HEVC, with no filter. These builds have no `scale_vt`, because it needs iOS and tvOS 16. | Built, not run. |
 | Android, Windows, Linux | None. Each picture goes through main memory. Android waits on a relay through OpenGL (#289). | Not applicable. |
 
