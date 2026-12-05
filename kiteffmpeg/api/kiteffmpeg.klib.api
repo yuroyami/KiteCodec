@@ -2734,8 +2734,8 @@ final class io.github.yuroyami.kiteffmpeg/TrackSelector { // io.github.yuroyami.
 
 final class io.github.yuroyami.kiteffmpeg/TranscodeProgress { // io.github.yuroyami.kiteffmpeg/TranscodeProgress|null[0]
     constructor <init>(kotlin/Long, kotlin/Long, kotlin/Double?) // io.github.yuroyami.kiteffmpeg/TranscodeProgress.<init>|<init>(kotlin.Long;kotlin.Long;kotlin.Double?){}[0]
-    constructor <init>(kotlin/Long, kotlin/Long, kotlin/Double?, io.github.yuroyami.kiteffmpeg/VideoFramePath) // io.github.yuroyami.kiteffmpeg/TranscodeProgress.<init>|<init>(kotlin.Long;kotlin.Long;kotlin.Double?;io.github.yuroyami.kiteffmpeg.VideoFramePath){}[0]
     constructor <init>(kotlin/Long, kotlin/Long, kotlin/Double?, io.github.yuroyami.kiteffmpeg/VideoFramePath = ..., io.github.yuroyami.kiteffmpeg/EncoderId? = ...) // io.github.yuroyami.kiteffmpeg/TranscodeProgress.<init>|<init>(kotlin.Long;kotlin.Long;kotlin.Double?;io.github.yuroyami.kiteffmpeg.VideoFramePath;io.github.yuroyami.kiteffmpeg.EncoderId?){}[0]
+    constructor <init>(kotlin/Long, kotlin/Long, kotlin/Double?, io.github.yuroyami.kiteffmpeg/VideoFramePath) // io.github.yuroyami.kiteffmpeg/TranscodeProgress.<init>|<init>(kotlin.Long;kotlin.Long;kotlin.Double?;io.github.yuroyami.kiteffmpeg.VideoFramePath){}[0]
 
     final val framesEncoded // io.github.yuroyami.kiteffmpeg/TranscodeProgress.framesEncoded|{}framesEncoded[0]
         final fun <get-framesEncoded>(): kotlin/Long // io.github.yuroyami.kiteffmpeg/TranscodeProgress.framesEncoded.<get-framesEncoded>|<get-framesEncoded>(){}[0]
