@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
  * A 4:4:4 stream forces the fallback on every machine: FFmpeg's native AV1 decoder offers no
  * hardware format for it. A 4:2:0 stream takes the hardware path on an Apple chip with AV1
  * decode and falls back on any other, an M2 among them. Both run where the build carries an
- * accelerator, VideoToolbox or Direct3D 11, and the host has an AV1 encoder for the clips.
+ * accelerator, VideoToolbox or Direct3D 11. The clips are embedded in [Av1RouteMedia].
  */
 class Av1HardwareRouteContractTest {
     private val paths = mutableListOf<String>()
@@ -37,18 +37,9 @@ class Av1HardwareRouteContractTest {
         else -> null
     }
 
-    /** Twelve AV1 pictures of moving test pattern in [pixelFormat], or null without a host encoder. */
-    private fun av1Clip(pixelFormat: String): String? {
-        val out = contractOutputPath("mkv").also(paths::add)
-        val made = MediaOracle.generate(
-            listOf(
-                "-f", "lavfi", "-i", "testsrc2=size=128x96:rate=24:duration=0.5",
-                "-c:v", "libaom-av1", "-cpu-used", "8", "-g", "6", "-pix_fmt", pixelFormat,
-            ),
-            out,
-        )
-        return out.takeIf { made }
-    }
+    /** Twelve AV1 pictures of moving test pattern from [clip], written to a file. */
+    private fun av1Clip(clip: Av1RouteMedia.Clip): String =
+        materializeContractMedia(clip.bytes, clip.sha256).also(paths::add)
 
     private class Decoded(val route: Int, val hardware: List<Boolean>, val pictures: List<Pair<Long?, ByteArray>>)
 
@@ -92,7 +83,7 @@ class Av1HardwareRouteContractTest {
     @Test
     fun aStreamWithNoHardwareFormatFallsBackToDav1dWithEveryPicture() {
         val accel = accel() ?: return println("AV1 route degraded: this build carries no accelerator")
-        val clip = av1Clip("yuv444p") ?: return println("AV1 route degraded: no host AV1 encoder")
+        val clip = av1Clip(Av1RouteMedia.yuv444p)
         val plain = decode(clip, hardware = null)
         assertEquals(12, plain.pictures.size, "pictures of a plain dav1d decode")
         val routed = decode(clip, accel)
@@ -103,7 +94,7 @@ class Av1HardwareRouteContractTest {
     @Test
     fun aMainProfileStreamDecodesInHardwareOrFallsBackWithEveryPicture() {
         val accel = accel() ?: return println("AV1 route degraded: this build carries no accelerator")
-        val clip = av1Clip("yuv420p") ?: return println("AV1 route degraded: no host AV1 encoder")
+        val clip = av1Clip(Av1RouteMedia.yuv420p)
         val plain = decode(clip, hardware = null)
         val routed = decode(clip, accel)
         if (routed.route == HardwareRouteState.HARDWARE) {
@@ -120,7 +111,7 @@ class Av1HardwareRouteContractTest {
     @Test
     fun aHardwareTranscodeOfAnAv1StreamTheHardwareRefusesLogsTheFallback() {
         val accel = accel() ?: return println("AV1 route degraded: this build carries no accelerator")
-        val clip = av1Clip("yuv444p") ?: return println("AV1 route degraded: no host AV1 encoder")
+        val clip = av1Clip(Av1RouteMedia.yuv444p)
         val lines = mutableListOf<String>()
         val output = contractOutputPath("mkv").also(paths::add)
         FFmpeg.addLogListener(FFmpegLogLevel.Warning) { _, component, message ->
