@@ -17,10 +17,12 @@
 # Android NDK targets get compile checks: each ABI builds its (self-contained, cached) LGPL
 # FFmpeg and compiles the klib.
 #
-# Not covered (yet): no job runs the tests of iosArm64, iosSimulatorArm64, iosX64 or linuxArm64.
-# The ratchets job compiles their klibs for the public API check, which is a compile claim only.
-# Kotlin/Native does not run on a Linux arm64 host, so the linuxArm64 tests cannot run on the arm64
-# runner. The linux-arm64 job runs the JVM tests there on the linux-arm64 JNI library instead (#291).
+# Not covered (yet): no job runs the tests of iosArm64, iosSimulatorArm64 or iosX64. The ratchets
+# job compiles their klibs for the public API check, which is a compile claim only.
+#
+# The linux-arm64 job runs the JVM tests on the linux-arm64 JNI library on an arm64 runner (#291).
+# Kotlin/Native does not run on a Linux arm64 host, so the tests of the linuxArm64 klib itself do not
+# run there. The ratchets job compiles that klib for the public API check.
 name: CI
 
 on:
