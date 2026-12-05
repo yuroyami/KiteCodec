@@ -55,6 +55,16 @@ GNU libiconv 1.16 in the Windows builds, and the compiler-rt helpers in the `and
 klib. They move with the Kotlin and Android NDK versions. [Licensing](docs/licensing.md) lists
 where each one is.
 
+Three header packages are compiled into FFmpeg too. Each one is pinned by SHA-256:
+
+| Header package | Pin | Where it is |
+|---|---|---|
+| nv-codec-headers | `13.1.15.0` (`NvCodecHeaders.kt`) | the Linux and Windows klibs and the Linux and Windows libraries in the desktop JVM jars |
+| AMF headers | `1.5.3` (`AmfHeaders.kt`) | the Windows klib and the Windows library in the desktop JVM jars |
+| libva headers | `2.24.1` (`LibvaHeaders.kt`) | the Linux klibs and the Linux libraries in the desktop JVM jars, also in the loader of `native/vaapi-shim` |
+
+The weekly workflow below does not check these three header packages.
+
 **A reachable CVE in a vendored library ships before any feature work.** The maintainer reads
 each advisory and decides two things:
 
