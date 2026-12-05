@@ -42,7 +42,7 @@ class WindowsHardwareCheckTest {
         }
     }
 
-    /** 320 x 240, because some hardware encoders refuse pictures as small as the 160 x 120 contract clip. */
+    /** 320 x 240, because some hardware encoders refuse pictures as small as the 16 x 16 contract clip. */
     private fun spec(codec: CodecId) = VideoEncoderSpec(codec, width = 320, height = 240, frameRate = Rational(25, 1))
 
     private companion object {
