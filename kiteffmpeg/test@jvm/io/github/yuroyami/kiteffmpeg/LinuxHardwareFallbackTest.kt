@@ -20,6 +20,11 @@ class LinuxHardwareFallbackTest {
     private val noGpu = System.getenv("KITEFFMPEG_EXPECT_NO_GPU") == "1"
     private val linux = "linux" in System.getProperty("os.name").orEmpty().lowercase()
 
+    private companion object {
+        /** The contract clip is 16 x 16, and an encoder refuses a frame of another size. */
+        const val SCALE = "scale=160:120"
+    }
+
     @Test
     fun cudaAndVaapiFailTypedWhereTheyCannotOpen() {
         val built = "--enable-vaapi" in FFmpeg.buildConfiguration
@@ -51,6 +56,7 @@ class LinuxHardwareFallbackTest {
                         input = input,
                         output = output,
                         spec = VideoEncoderSpec(CodecId.Mpeg4, width = 160, height = 120, frameRate = Rational(25, 1)),
+                        videoFilter = SCALE,
                         videoDecoding = decoding,
                     )
                 }
@@ -76,7 +82,7 @@ class LinuxHardwareFallbackTest {
             val output = contractOutputPath("mkv")
             val progress = mutableListOf<TranscodeProgress>()
             val outcome = try {
-                runCatching { runBlocking { Transcoder.transcode(input = input, output = output, spec = spec.copy(encoder = named), onProgress = { progress += it }) } }
+                runCatching { runBlocking { Transcoder.transcode(input = input, output = output, spec = spec.copy(encoder = named), videoFilter = SCALE, onProgress = { progress += it }) } }
             } finally {
                 deleteContractPath(output)
             }
